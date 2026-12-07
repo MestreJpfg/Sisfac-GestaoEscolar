@@ -95,5 +95,10 @@ service cloud.firestore {
       allow read, list: if isSignedIn();
       allow write: if hasPermission('manage:announcements');
     }
+
+    // Históricos Salvos
+    match /transcripts/{transcriptId} {
+      allow read, list, write: if hasPermission('manage:transcript');
+    }
   }
 }

@@ -97,6 +97,23 @@
       },
        "required": ["id", "rm", "nome"]
     },
+    "Transcript": {
+        "title": "Transcript",
+        "type": "object",
+        "description": "A saved academic transcript record.",
+        "properties": {
+            "id": { "type": "string" },
+            "rm": { "type": "string" },
+            "nome": { "type": "string" },
+            "data_nascimento": { "type": "string" },
+            "filiacao_1": { "type": "string" },
+            "filiacao_2": { "type": "string" },
+            "cpf_aluno": { "type": "string" },
+            "trajectoryData": { "type": "array" },
+            "boletim": { "type": "object" },
+            "updatedAt": { "type": "string", "format": "date-time" }
+        }
+    },
     "Servidor": {
       "title": "Servidor",
       "type": "object",
@@ -291,6 +308,10 @@
       {
         "path": "/announcements/{announcementId}",
         "definition": { "schema": { "$ref": "#/entities/Announcement" } }
+      },
+      {
+        "path": "/transcripts/{transcriptId}",
+        "definition": { "schema": { "$ref": "#/entities/Transcript" } }
       }
     ]
   }
