@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo, useEffect, useState } from 'react';
@@ -68,7 +69,7 @@ export default function DashboardPage() {
   const isPermissionsLoading = isUserLoading || isProfileLoading || isProfileDetailsLoading;
 
   const isAdmin = useMemo(() => {
-    const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com'];
+    const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com', 'mestrejp@hotmail.com'];
     if (user?.email && adminEmails.includes(user.email.toLowerCase())) return true;
     return userProfile?.profileId === 'Administrador' || userProfile?.profileId === 'Administrador(a)';
   }, [user, userProfile]);

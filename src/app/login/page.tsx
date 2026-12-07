@@ -63,7 +63,7 @@ export default function LoginPage() {
     const userDocRef = doc(firestore, 'users', user.uid);
     const userDoc = await getDoc(userDocRef);
 
-    const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com']; 
+    const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com', 'mestrejp@hotmail.com']; 
     const userEmail = user.email?.toLowerCase() || '';
     const shouldBeAdmin = adminEmails.includes(userEmail);
 

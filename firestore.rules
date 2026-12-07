@@ -9,12 +9,23 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Função para verificar se o utilizador é administrador mestre por e-mail
+    function isMasterAdmin() {
+      return isSignedIn() && (
+        request.auth.token.get('email', '').lower() in [
+          'mestrejpfg@gmail.com', 
+          'fortalezaem@gmail.com', 
+          'mestrejp@hotmail.com'
+        ]
+      );
+    }
+
     // Função para verificar se o utilizador é administrador (por e-mail ou perfil)
     function isAdmin() {
-      return isSignedIn() && (
-        (request.auth.token.get('email', '').lower() in ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com']) ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('profileId', '') in ['Administrador', 'Administrador(a)'])
+      return isMasterAdmin() || (
+        isSignedIn() && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('profileId', '') in ['Administrador', 'Administrador(a)']
       );
     }
     
@@ -39,7 +50,7 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // Regras específicas por coleção (para utilizadores não-admin com permissões)
+    // Regras específicas por coleção
 
     // Usuários
     match /users/{userId} {
@@ -72,7 +83,7 @@ service cloud.firestore {
       allow read, list, write: if hasPermission('manage:occurrences');
     }
 
-    // Notas e Desempenho (Boletins Individuais)
+    // Notas e Desempenho
     match /grades/{gradeId} {
        allow read, list, write: if hasPermission('manage:grades');
     }
