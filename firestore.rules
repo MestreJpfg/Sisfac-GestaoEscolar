@@ -10,7 +10,7 @@ service cloud.firestore {
 
     function isAdmin() {
       if (!isSignedIn()) return false;
-      // Super-admins por email (acesso imediato)
+      // Super-admins por email (acesso imediato e absoluto)
       if (request.auth.token.email.lower() in ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com']) return true;
       
       // Admin por perfil no Firestore
@@ -96,7 +96,7 @@ service cloud.firestore {
       allow write: if hasPermission('manage:announcements');
     }
 
-    // Históricos Salvos
+    // Históricos Salvos (Transcripts)
     match /transcripts/{transcriptId} {
       allow read, list, write: if hasPermission('manage:transcript');
     }
