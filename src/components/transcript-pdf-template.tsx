@@ -4,7 +4,7 @@
 import Image from "next/image";
 import { Input } from "./ui/input";
 import { cn } from "@/lib/utils";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { municipios } from "@/lib/municipios";
 import escolasData from "@/lib/escolas.json";
 import { Card, CardContent } from "./ui/card";
@@ -340,56 +340,72 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
     const ninthGradeRow = student.trajectoryData?.find((row: any) => row.anoSerie === '9º ANO');
     const isNinthGradeApproved = ninthGradeRow?.resultado?.toLowerCase() === 'aprovado';
 
-    const handleDetailChange = (field: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
-        let value = e.target.value;
+    const handleDetailChange = useCallback((field: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
+        let val = e.target.value;
         if (field === 'data_nascimento') {
-            value = value.replace(/\D/g, '')
+            val = val.replace(/\D/g, '')
                         .replace(/(\d{2})(\d)/, '$1/$2')
                         .replace(/(\d{2})\/(\d{2})(\d)/, '$1/$2/$3')
                         .slice(0, 10);
         }
-        onStudentChange?.({ ...student, [field]: value });
-    };
+        
+        onStudentChange?.((prev: any) => {
+            if (!prev) return prev;
+            return { ...prev, [field]: val };
+        });
+    }, [onStudentChange]);
 
-    const handleTrajectoryChange = (index: number, field: string, value: string) => {
-        const anosSeriesTemplate = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
-        const currentTrajectory = student.trajectoryData || anosSeriesTemplate.map(serie => ({ anoSerie: serie, anoCivil: '', estabelecimento: 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', municipioUF: 'Fortaleza/CE', resultado: 'Aprovado' }));
-        
-        const newSeriesData = [...currentTrajectory];
-        newSeriesData[index] = { ...newSeriesData[index], [field]: value };
-        
-        onStudentChange?.({ ...student, trajectoryData: newSeriesData });
-    };
+    const handleTrajectoryChange = useCallback((index: number, field: string, value: string) => {
+        onStudentChange?.((prev: any) => {
+            if (!prev) return prev;
+            const anosSeriesTemplate = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
+            const currentTrajectory = prev.trajectoryData || anosSeriesTemplate.map(serie => ({ 
+                anoSerie: serie, 
+                anoCivil: '', 
+                estabelecimento: 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', 
+                municipioUF: 'Fortaleza/CE', 
+                resultado: 'Aprovado' 
+            }));
+            
+            const newSeriesData = [...currentTrajectory];
+            newSeriesData[index] = { ...newSeriesData[index], [field]: value };
+            
+            return { ...prev, trajectoryData: newSeriesData };
+        });
+    }, [onStudentChange]);
     
-    const handleGradeChange = (serie: string, disciplina: string, value: string) => {
-        const newBoletim = JSON.parse(JSON.stringify(student.boletim || {}));
-        
-        let targetYear: string | undefined = Object.keys(newBoletim).find(y => newBoletim[y]?.info?.serie === serie);
+    const handleGradeChange = useCallback((serie: string, disciplina: string, value: string) => {
+        onStudentChange?.((prev: any) => {
+            if (!prev) return prev;
+            const newBoletim = JSON.parse(JSON.stringify(prev.boletim || {}));
+            
+            let targetYear: string | undefined = Object.keys(newBoletim).find(y => newBoletim[y]?.info?.serie === serie);
 
-        if (!targetYear) {
-            const trajectoryRow = student.trajectoryData?.find((row: any) => row.anoSerie === serie);
-            targetYear = trajectoryRow?.anoCivil;
             if (!targetYear) {
-                 const tempYear = new Date().getFullYear().toString();
-                 if (!newBoletim[tempYear]) newBoletim[tempYear] = { info: { serie }, notas: {} };
-                 targetYear = tempYear;
+                const trajectoryRow = prev.trajectoryData?.find((row: any) => row.anoSerie === serie);
+                targetYear = trajectoryRow?.anoCivil;
+                if (!targetYear) {
+                    const tempYear = new Date().getFullYear().toString();
+                    if (!newBoletim[tempYear]) newBoletim[tempYear] = { info: { serie }, notas: {} };
+                    targetYear = tempYear;
+                }
             }
-        }
-        
-        if (!targetYear) return;
+            
+            if (!targetYear) return prev;
 
-        if (!newBoletim[targetYear]) newBoletim[targetYear] = { info: { serie }, notas: {} };
-        if (!newBoletim[targetYear].info) newBoletim[targetYear].info = { serie };
-        if (!newBoletim[targetYear].notas) newBoletim[targetYear].notas = {};
-        
-        const normalizedDiscKey = normalizeString(disciplina);
-        if (!newBoletim[targetYear].notas[normalizedDiscKey]) newBoletim[targetYear].notas[normalizedDiscKey] = {};
-        
-        const numericValue = parseFloat(value.replace(',', '.'));
-        newBoletim[targetYear].notas[normalizedDiscKey].mediaFinal = isNaN(numericValue) ? null : numericValue;
+            if (!newBoletim[targetYear]) newBoletim[targetYear] = { info: { serie }, notas: {} };
+            if (!newBoletim[targetYear].info) newBoletim[targetYear].info = { serie };
+            if (!newBoletim[targetYear].notas) newBoletim[targetYear].notas = {};
+            
+            const normalizedDiscKey = normalizeString(disciplina);
+            if (!newBoletim[targetYear].notas[normalizedDiscKey]) newBoletim[targetYear].notas[normalizedDiscKey] = {};
+            
+            const numericValue = parseFloat(value.replace(',', '.'));
+            newBoletim[targetYear].notas[normalizedDiscKey].mediaFinal = isNaN(numericValue) ? null : numericValue;
 
-        onStudentChange?.({ ...student, boletim: newBoletim });
-    };
+            return { ...prev, boletim: newBoletim };
+        });
+    }, [onStudentChange]);
 
     return (
         <div>
