@@ -3,7 +3,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, getDocs, query, doc, deleteDoc } from 'firebase/firestore';
+import { collection, query, doc, deleteDoc } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useToast } from '@/hooks/use-toast';
@@ -22,8 +22,15 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    const [allTranscripts, setAllTranscripts] = useState<any[]>([]);
-    const [isLoadingTranscripts, setIsLoadingTranscripts] = useState(true);
+    // Estado para Históricos Salvos
+    const transcriptsQuery = useMemo(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'transcripts'));
+    }, [firestore]);
+
+    const { data: allTranscriptsData, isLoading: isLoadingTranscripts } = useCollection(transcriptsQuery);
+    const allTranscripts = useMemo(() => allTranscriptsData || [], [allTranscriptsData]);
+
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState<any[]>([]);
     const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
@@ -40,26 +47,6 @@ export default function TranscriptGenerator() {
 
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
-
-    // Carregar Históricos Salvos
-    useEffect(() => {
-        const fetchTranscripts = async () => {
-            if (!firestore) return;
-            setIsLoadingTranscripts(true);
-            try {
-                const q = query(collection(firestore, 'transcripts'));
-                const snapshot = await getDocs(q);
-                const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                setAllTranscripts(data);
-            } catch (error) {
-                console.error("Error fetching saved transcripts:", error);
-                toast({ variant: 'destructive', title: 'Erro ao carregar históricos salvos' });
-            } finally {
-                setIsLoadingTranscripts(false);
-            }
-        };
-        fetchTranscripts();
-    }, [firestore, toast]);
 
     // Pesquisa de Históricos Salvos
     useEffect(() => {
@@ -78,6 +65,8 @@ export default function TranscriptGenerator() {
         const fetchStudents = async () => {
             setIsSearchingStudents(true);
             try {
+                // Aqui podemos usar uma busca pontual em vez de useCollection para não pesar o app
+                const { getDocs } = await import('firebase/firestore');
                 const q = query(collection(firestore, 'alunos'));
                 const snapshot = await getDocs(q);
                 setAllStudents(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
@@ -163,11 +152,6 @@ export default function TranscriptGenerator() {
             
             setDocumentNonBlocking(docRef, saveData, { merge: true });
             
-            setAllTranscripts(prev => {
-                const filtered = prev.filter(t => t.id !== id);
-                return [saveData, ...filtered].sort((a,b) => a.nome.localeCompare(b.nome));
-            });
-
             toast({ title: "Histórico Guardado", description: "O documento foi salvo no banco de dados." });
             setIsEditing(false);
         } catch (error) {
@@ -181,7 +165,6 @@ export default function TranscriptGenerator() {
         if (!firestore || !deletingTranscript) return;
         try {
             await deleteDoc(doc(firestore, 'transcripts', deletingTranscript.id));
-            setAllTranscripts(prev => prev.filter(t => t.id !== deletingTranscript.id));
             if (selectedStudent?.id === deletingTranscript.id) {
                 setSelectedStudent(null);
                 setSearchTerm('');
@@ -299,9 +282,9 @@ export default function TranscriptGenerator() {
                                 trajectoryData: Array.from({ length: 9 }, (_, i) => ({ 
                                     anoSerie: `${i + 1}º ANO`, 
                                     anoCivil: '', 
-                                    estabelecimento: '', 
-                                    municipioUF: '', 
-                                    resultado: '' 
+                                    estabelecimento: 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', 
+                                    municipioUF: 'Fortaleza/CE', 
+                                    resultado: 'Aprovado' 
                                 })), 
                                 boletim: {}
                             });
@@ -355,7 +338,7 @@ export default function TranscriptGenerator() {
                                 <TranscriptPDFTemplate 
                                     student={selectedStudent} 
                                     isEditing={isEditing}
-                                    onStudentChange={onStudentChange || setSelectedStudent}
+                                    onStudentChange={setSelectedStudent}
                                 />
                             </div>
                         </div>
@@ -420,8 +403,4 @@ export default function TranscriptGenerator() {
             </AlertDialog>
         </div>
     );
-}
-
-function onStudentChange(arg0: any): void {
-    throw new Error('Function not implemented.');
 }
