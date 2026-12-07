@@ -290,8 +290,20 @@ export default function TranscriptGenerator() {
                             <UserPlus className="mr-2 h-4 w-4" /> Importar Aluno Matriculado
                         </Button>
                         <Button className="w-full justify-start" variant="outline" onClick={() => {
+                            const rm = `AVULSO_${Date.now()}`;
                             setSelectedStudent({
-                                rm: `AVULSO_${Date.now()}`, nome: '', data_nascimento: '', trajectoryData: Array.from({ length: 9 }, (_, i) => ({ anoSerie: `${i + 1}º ANO`, anoCivil: '', estabelecimento: '', municipioUF: '', resultado: '' })), boletim: {}
+                                id: rm,
+                                rm: rm, 
+                                nome: '', 
+                                data_nascimento: '', 
+                                trajectoryData: Array.from({ length: 9 }, (_, i) => ({ 
+                                    anoSerie: `${i + 1}º ANO`, 
+                                    anoCivil: '', 
+                                    estabelecimento: '', 
+                                    municipioUF: '', 
+                                    resultado: '' 
+                                })), 
+                                boletim: {}
                             });
                             setIsEditing(true);
                         }}>
@@ -306,7 +318,7 @@ export default function TranscriptGenerator() {
                     <CardHeader className="border-b bg-muted/30">
                         <div className="flex justify-between items-center flex-wrap gap-4">
                             <div className="flex items-center gap-3">
-                                <Badge className="h-6">{selectedStudent.id.startsWith('AVULSO') ? 'AVULSO' : 'SALVO'}</Badge>
+                                <Badge className="h-6">{(selectedStudent.id || '').startsWith('AVULSO') ? 'AVULSO' : 'SALVO'}</Badge>
                                 <div>
                                     <CardTitle className="text-lg">{selectedStudent.nome || "Novo Documento"}</CardTitle>
                                     <p className="text-xs text-muted-foreground">RM: {selectedStudent.rm}</p>
@@ -343,7 +355,7 @@ export default function TranscriptGenerator() {
                                 <TranscriptPDFTemplate 
                                     student={selectedStudent} 
                                     isEditing={isEditing}
-                                    onStudentChange={setSelectedStudent}
+                                    onStudentChange={onStudentChange || setSelectedStudent}
                                 />
                             </div>
                         </div>
@@ -408,4 +420,8 @@ export default function TranscriptGenerator() {
             </AlertDialog>
         </div>
     );
+}
+
+function onStudentChange(arg0: any): void {
+    throw new Error('Function not implemented.');
 }
