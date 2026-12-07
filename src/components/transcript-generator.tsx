@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
-import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2 } from 'lucide-react';
+import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, Copy } from 'lucide-react';
 import TranscriptPDFTemplate from './transcript-pdf-template';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -84,7 +84,7 @@ export default function TranscriptGenerator() {
 
     const handleSelectSavedTranscript = (transcript: any) => {
         setSelectedStudent(transcript);
-        setSearchTerm(transcript.nome);
+        setSearchTerm(transcript.nome || '');
         setSearchResults([]);
         setIsEditing(false);
     };
@@ -299,7 +299,7 @@ export default function TranscriptGenerator() {
                     <CardHeader className="border-b bg-muted/30">
                         <div className="flex justify-between items-center flex-wrap gap-4">
                             <div className="flex items-center gap-3">
-                                <Badge className="h-6">{String(selectedStudent.id || '').startsWith('AVULSO') ? 'AVULSO' : 'SALVO'}</Badge>
+                                <Badge className="h-6">{(selectedStudent.id || '').startsWith('AVULSO') ? 'AVULSO' : 'SALVO'}</Badge>
                                 <div>
                                     <CardTitle className="text-lg">{selectedStudent.nome || "Novo Documento"}</CardTitle>
                                     <p className="text-xs text-muted-foreground">RM: {selectedStudent.rm || 'N/A'}</p>

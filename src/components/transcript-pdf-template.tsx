@@ -11,7 +11,7 @@ import { Card, CardContent } from "./ui/card";
 interface TranscriptPDFTemplateProps {
     student: any | null;
     isEditing?: boolean;
-    onStudentChange?: (updateFn: (prev: any) => any) => void;
+    onStudentChange?: React.Dispatch<React.SetStateAction<any>>;
 }
 
 const DetailItem = ({ label, value, isEditing, field, onUpdate }: { label: string, value: any, isEditing?: boolean, field: string, onUpdate: (field: string, val: string) => void }) => {
@@ -52,7 +52,7 @@ const normalizeString = (str: string): string => {
 };
 
 
-const GradeMatrix = ({ boletim, isEditing, onGradeChange }: { boletim: any, isEditing?: boolean, onGradeChange?: (year: string, disc: string, value: string) => void }) => {
+const GradeMatrix = ({ boletim, isEditing, onGradeChange }: { boletim: any, isEditing?: boolean, onGradeChange?: (serie: string, disc: string, value: string) => void }) => {
     const disciplinasBase = [
         "Arte", "Ciências", "Educação Física", "Ensino Religioso",
         "Geografia", "História", "Inglês", "Língua Portuguesa", "Matemática",
@@ -145,7 +145,6 @@ const TrajectoryTable = ({ student, isEditing, onTrajectoryChange }: { student: 
     
     const [activeAutocomplete, setActiveAutocomplete] = useState<{ index: number, field: string } | null>(null);
     const [suggestions, setSuggestions] = useState<string[]>([]);
-    const wrapperRef = useRef<HTMLDivElement>(null);
     
     const tableRows = React.useMemo(() => {
         const anosSeriesTemplate = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
@@ -214,7 +213,7 @@ const TrajectoryTable = ({ student, isEditing, onTrajectoryChange }: { student: 
     };
 
     return (
-        <div ref={wrapperRef}>
+        <div>
              <table className="w-full text-[9px] border-collapse" style={{ border: '1px solid black' }}>
                 <thead>
                    <tr className="bg-gray-200">

@@ -9,10 +9,11 @@ service cloud.firestore {
     }
 
     // Verificação de Administradores Mestres (Acesso Total Prioritário)
+    // Usamos UID e Email para garantir que o utilizador nunca fique bloqueado
     function isMasterAdmin() {
       return isSignedIn() && (
         request.auth.uid in ['y7PUkSZf8PUnabDXfCkSl6Oh6fm1', 'bB209s1txzdabvreHR3dooVHctB2'] || 
-        request.auth.token.get('email', '').lower() in [
+        request.auth.token.email.lower() in [
           'mestrejpfg@gmail.com',
           'fortalezaem@gmail.com',
           'mestrejp@hotmail.com'
