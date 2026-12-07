@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -9,22 +8,19 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Verificação de Administradores Mestres (Acesso Total)
+    // Verificação de Administradores Mestres (Acesso Total Prioritário)
     function isMasterAdmin() {
       return isSignedIn() && (
-        request.auth.token.email.lower() in [
+        request.auth.uid in ['y7PUkSZf8PUnabDXfCkSl6Oh6fm1', 'bB209s1txzdabvreHR3dooVHctB2'] || 
+        request.auth.token.get('email', '').lower() in [
           'mestrejpfg@gmail.com',
           'fortalezaem@gmail.com',
           'mestrejp@hotmail.com'
-        ] || 
-        request.auth.uid in [
-          'y7PUkSZf8PUnabDXfCkSl6Oh6fm1',
-          'bB209s1txzdabvreHR3dooVHctB2'
         ]
       );
     }
 
-    // Regra Global de Administração: Se for Master Admin, permite TUDO.
+    // Regra Global de Administração: Se for Master Admin, permite TUDO em qualquer nível.
     match /{document=**} {
       allow read, write: if isMasterAdmin();
     }
@@ -38,23 +34,22 @@ service cloud.firestore {
       );
     }
     
-    // Função genérica para verificar permissões unificadas para utilizadores normais
+    // Função genérica para verificar permissões unificadas
     function hasPermission(permission) {
-      return isSignedIn() && (
-        isAdmin() || (
-          exists(/databases/$(database)/documents/users/$(request.auth.uid)) && (
-            permission in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('customPermissions', []) ||
-            (
-              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('profileId', '') != '' &&
-              exists(/databases/$(database)/documents/profiles/$(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.profileId)) &&
-              get(/databases/$(database)/documents/profiles/$(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.profileId)).data.get('permissions', {}).get(permission, false) == true
-            )
+      return isAdmin() || (
+        isSignedIn() && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && (
+          permission in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('customPermissions', []) ||
+          (
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('profileId', '') != '' &&
+            exists(/databases/$(database)/documents/profiles/$(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.profileId)) &&
+            get(/databases/$(database)/documents/profiles/$(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.profileId)).data.get('permissions', {}).get(permission, false) == true
           )
         )
       );
     }
 
-    // Regras específicas por coleção (para utilizadores que não são Master Admin)
+    // Regras específicas por coleção (para utilizadores não Master Admin)
 
     match /users/{userId} {
       allow get, create, update: if isSignedIn() && (request.auth.uid == userId || hasPermission('manage:users'));

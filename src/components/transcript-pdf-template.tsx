@@ -1,4 +1,3 @@
-
 'use client';
 
 import Image from "next/image";
@@ -12,10 +11,10 @@ import { Card, CardContent } from "./ui/card";
 interface TranscriptPDFTemplateProps {
     student: any | null;
     isEditing?: boolean;
-    onStudentChange?: (student: any) => void;
+    onStudentChange?: (updateFn: (prev: any) => any) => void;
 }
 
-const DetailItem = ({ label, value, isEditing, onChange }: { label: string, value: React.ReactNode, isEditing?: boolean, onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void }) => {
+const DetailItem = ({ label, value, isEditing, field, onUpdate }: { label: string, value: any, isEditing?: boolean, field: string, onUpdate: (field: string, val: string) => void }) => {
     if (!isEditing && (value === null || value === undefined || value === '')) return null;
     return (
         <div>
@@ -27,7 +26,7 @@ const DetailItem = ({ label, value, isEditing, onChange }: { label: string, valu
                         "bg-white text-black border-blue-300 focus:border-blue-500 focus:ring-blue-500"
                     )}
                     value={value as string || ''}
-                    onChange={onChange}
+                    onChange={(e) => onUpdate(field, e.target.value)}
                 />
             ) : (
                 <p className="text-[10px] leading-tight">{value}</p>
@@ -340,10 +339,10 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
     const ninthGradeRow = student.trajectoryData?.find((row: any) => row.anoSerie === '9º ANO');
     const isNinthGradeApproved = ninthGradeRow?.resultado?.toLowerCase() === 'aprovado';
 
-    const handleDetailChange = useCallback((field: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
-        let val = e.target.value;
+    const handleUpdateField = useCallback((field: string, val: string) => {
+        let processedVal = val;
         if (field === 'data_nascimento') {
-            val = val.replace(/\D/g, '')
+            processedVal = processedVal.replace(/\D/g, '')
                         .replace(/(\d{2})(\d)/, '$1/$2')
                         .replace(/(\d{2})\/(\d{2})(\d)/, '$1/$2/$3')
                         .slice(0, 10);
@@ -351,7 +350,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
         
         onStudentChange?.((prev: any) => {
             if (!prev) return prev;
-            return { ...prev, [field]: val };
+            return { ...prev, [field]: processedVal };
         });
     }, [onStudentChange]);
 
@@ -422,12 +421,12 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     <div className="text-center my-1"><h1 className="text-base font-bold tracking-wider uppercase">HISTÓRICO ESCOLAR DO ENSINO FUNDAMENTAL DE 9 (NOVE) ANOS</h1></div>
 
                     <section className="border-t border-b border-black py-1 grid grid-cols-2 gap-x-4 gap-y-0.5">
-                        <DetailItem label="Nome do Aluno(a)" value={student.nome} isEditing={isEditing} onChange={handleDetailChange('nome')} />
-                        <DetailItem label="Registro Acadêmico (RM)" value={student.rm} isEditing={isEditing} onChange={handleDetailChange('rm')} />
-                        <DetailItem label="Data de Nascimento" value={student.data_nascimento} isEditing={isEditing} onChange={handleDetailChange('data_nascimento')} />
-                        <DetailItem label="CPF" value={student.cpf_aluno} isEditing={isEditing} onChange={handleDetailChange('cpf_aluno')} />
-                        <DetailItem label="Mãe" value={student.filiacao_1} isEditing={isEditing} onChange={handleDetailChange('filiacao_1')} />
-                        <DetailItem label="Pai" value={student.filiacao_2} isEditing={isEditing} onChange={handleDetailChange('filiacao_2')} />
+                        <DetailItem label="Nome do Aluno(a)" value={student.nome} isEditing={isEditing} field="nome" onUpdate={handleUpdateField} />
+                        <DetailItem label="Registro Acadêmico (RM)" value={student.rm} isEditing={isEditing} field="rm" onUpdate={handleUpdateField} />
+                        <DetailItem label="Data de Nascimento" value={student.data_nascimento} isEditing={isEditing} field="data_nascimento" onUpdate={handleUpdateField} />
+                        <DetailItem label="CPF" value={student.cpf_aluno} isEditing={isEditing} field="cpf_aluno" onUpdate={handleUpdateField} />
+                        <DetailItem label="Mãe" value={student.filiacao_1} isEditing={isEditing} field="filiacao_1" onUpdate={handleUpdateField} />
+                        <DetailItem label="Pai" value={student.filiacao_2} isEditing={isEditing} field="filiacao_2" onUpdate={handleUpdateField} />
                     </section>
                     
                     <section className="my-1">

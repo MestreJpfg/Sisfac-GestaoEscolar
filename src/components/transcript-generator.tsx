@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -22,14 +21,13 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    // Estado para Históricos Salvos
+    // Estado para Históricos Salvos em Tempo Real
     const transcriptsQuery = useMemo(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
     }, [firestore]);
 
-    const { data: allTranscriptsData, isLoading: isLoadingTranscripts } = useCollection(transcriptsQuery);
-    const allTranscripts = useMemo(() => allTranscriptsData || [], [allTranscriptsData]);
+    const { data: allTranscripts, isLoading: isLoadingTranscripts } = useCollection(transcriptsQuery);
 
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -39,7 +37,7 @@ export default function TranscriptGenerator() {
     const [isSaving, setIsSaving] = useState(false);
     const [deletingTranscript, setDeletingTranscript] = useState<any | null>(null);
 
-    // Diálogo para Novo Histórico (Pesquisa de Aluno Matriculado)
+    // Diálogo para Novo Histórico
     const [isNewTranscriptDialogOpen, setIsNewTranscriptDialogOpen] = useState(false);
     const [studentSearchTerm, setStudentSearchTerm] = useState('');
     const [allStudents, setAllStudents] = useState<any[]>([]);
@@ -50,7 +48,7 @@ export default function TranscriptGenerator() {
 
     // Pesquisa de Históricos Salvos
     useEffect(() => {
-        if (debouncedSearchTerm.length < 3) {
+        if (!allTranscripts || debouncedSearchTerm.length < 3) {
             setSearchResults([]);
             return;
         }
@@ -69,6 +67,8 @@ export default function TranscriptGenerator() {
                 const q = query(collection(firestore, 'alunos'));
                 const snapshot = await getDocs(q);
                 setAllStudents(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+            } catch (err) {
+                console.error("Error loading students:", err);
             } finally {
                 setIsSearchingStudents(false);
             }
@@ -94,9 +94,9 @@ export default function TranscriptGenerator() {
         let trajectoryData = anosSeriesTemplate.map(serie => ({
             anoSerie: serie,
             anoCivil: '',
-            estabelecimento: '',
-            municipioUF: '',
-            resultado: ''
+            estabelecimento: 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES',
+            municipioUF: 'Fortaleza/CE',
+            resultado: 'Aprovado'
         }));
 
         if (student.boletim) {
@@ -116,14 +116,15 @@ export default function TranscriptGenerator() {
         
         return {
             ...student,
-            id: String(student.rm),
+            id: String(student.rm || `ID_${Date.now()}`),
+            rm: String(student.rm || ''),
             trajectoryData,
             updatedAt: new Date().toISOString()
         };
     };
 
     const handleImportStudent = (student: any) => {
-        const existing = allTranscripts.find(t => t.rm === student.rm);
+        const existing = allTranscripts?.find(t => t.rm === student.rm);
         if (existing) {
             toast({ title: "Histórico já existe", description: "Este aluno já possui um histórico salvo. A abrir o registo existente." });
             handleSelectSavedTranscript(existing);
@@ -242,7 +243,7 @@ export default function TranscriptGenerator() {
                                             <div key={s.id} className="flex justify-between items-center p-2 hover:bg-accent rounded-md cursor-pointer group">
                                                 <div className="flex-1" onMouseDown={() => handleSelectSavedTranscript(s)}>
                                                     <p className="font-bold text-sm">{s.nome}</p>
-                                                    <p className="text-[10px] text-muted-foreground">Atualizado em: {new Date(s.updatedAt).toLocaleDateString()}</p>
+                                                    <p className="text-[10px] text-muted-foreground">Atualizado em: {s.updatedAt ? new Date(s.updatedAt).toLocaleDateString() : 'N/A'}</p>
                                                 </div>
                                                 <Button 
                                                     variant="ghost" 
@@ -263,7 +264,7 @@ export default function TranscriptGenerator() {
 
                 <Card className="bg-primary/5 border-primary/20">
                     <CardHeader>
-                        <CardTitle className="text-base">Acções Rápidas</CardTitle>
+                        <CardTitle className="text-base">Ações Rápidas</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-2">
                         <Button className="w-full justify-start" variant="outline" onClick={() => setIsNewTranscriptDialogOpen(true)}>
@@ -273,7 +274,7 @@ export default function TranscriptGenerator() {
                             const rm = `AVULSO_${Date.now()}`;
                             setSelectedStudent({
                                 id: rm,
-                                rm: rm, 
+                                rm: '', 
                                 nome: '', 
                                 data_nascimento: '', 
                                 trajectoryData: Array.from({ length: 9 }, (_, i) => ({ 
@@ -301,7 +302,7 @@ export default function TranscriptGenerator() {
                                 <Badge className="h-6">{String(selectedStudent.id || '').startsWith('AVULSO') ? 'AVULSO' : 'SALVO'}</Badge>
                                 <div>
                                     <CardTitle className="text-lg">{selectedStudent.nome || "Novo Documento"}</CardTitle>
-                                    <p className="text-xs text-muted-foreground">RM: {selectedStudent.rm}</p>
+                                    <p className="text-xs text-muted-foreground">RM: {selectedStudent.rm || 'N/A'}</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
@@ -359,7 +360,7 @@ export default function TranscriptGenerator() {
                                 onChange={(e) => setStudentSearchTerm(e.target.value)}
                             />
                         </div>
-                        <div className="space-y-2">
+                        <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
                             {studentResults.map(s => (
                                 <div 
                                     key={s.id} 
@@ -383,7 +384,7 @@ export default function TranscriptGenerator() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Eliminar Histórico Salvo?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Esta acção irá remover o histórico de <strong>{deletingTranscript?.nome}</strong> do banco de dados. 
+                            Esta ação irá remover o histórico de <strong>{deletingTranscript?.nome}</strong> do banco de dados. 
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
