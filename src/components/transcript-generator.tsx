@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -99,7 +100,6 @@ export default function TranscriptGenerator() {
             if (student.serie) {
                 const currentSerieIndex = anosSeriesTemplate.indexOf(student.serie.toUpperCase());
                 if (currentSerieIndex !== -1) {
-                    // Calcula o ano relativo: se ele está no 5º em 2024, no 4º estava em 2023
                     const diff = index - currentSerieIndex;
                     yearValue = String(currentYear + diff);
                 }
@@ -122,7 +122,6 @@ export default function TranscriptGenerator() {
                     const serieUpper = yearData.info.serie.toUpperCase();
                     const rowIndex = anosSeriesTemplate.indexOf(serieUpper);
                     if (rowIndex !== -1) {
-                         // O dado histórico do boletim tem prioridade
                          trajectoryData[rowIndex].anoCivil = String(yearStr);
                          if (yearData.info.estabelecimento) trajectoryData[rowIndex].estabelecimento = yearData.info.estabelecimento;
                          if (yearData.info.municipioUF) trajectoryData[rowIndex].municipioUF = yearData.info.municipioUF;
@@ -317,7 +316,7 @@ export default function TranscriptGenerator() {
                     <CardHeader className="border-b bg-muted/30">
                         <div className="flex justify-between items-center flex-wrap gap-4">
                             <div className="flex items-center gap-3">
-                                <Badge className="h-6">{(selectedStudent.id || '').startsWith('AVULSO') ? 'AVULSO' : 'SALVO'}</Badge>
+                                <Badge className="h-6">{selectedStudent.id && String(selectedStudent.id).startsWith('AVULSO') ? 'AVULSO' : 'SALVO'}</Badge>
                                 <div>
                                     <CardTitle className="text-lg">{selectedStudent.nome || "Novo Documento"}</CardTitle>
                                     <p className="text-xs text-muted-foreground">RM: {selectedStudent.rm || 'N/A'}</p>

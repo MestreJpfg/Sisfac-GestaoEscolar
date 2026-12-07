@@ -1,9 +1,10 @@
+
 'use client';
 
 import Image from "next/image";
 import { Input } from "./ui/input";
 import { cn } from "@/lib/utils";
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import { municipios } from "@/lib/municipios";
 import escolasData from "@/lib/escolas.json";
 import { Card, CardContent } from "./ui/card";
@@ -62,6 +63,7 @@ const GradeMatrix = ({ student, isEditing, onGradeChange }: { student: any, isEd
     if (student?.boletim) {
         Object.keys(student.boletim).forEach(year => {
             const yearData = student.boletim[year];
+            // Priorizar a série definida no info, senão tentar inferir
             const serieDoAno = yearData?.info?.serie?.toUpperCase();
             
             if (serieDoAno && yearData.notas) {
@@ -70,8 +72,9 @@ const GradeMatrix = ({ student, isEditing, onGradeChange }: { student: any, isEd
                     if (!notas) return;
                     
                     const mediaFinalValue = notas.mediaFinal;
-                    const formattedMedia = (mediaFinalValue !== null && mediaFinalValue !== undefined) 
-                        ? String(mediaFinalValue).replace('.', ',') 
+                    // Formatar com uma casa decimal e vírgula
+                    const formattedMedia = (mediaFinalValue !== null && mediaFinalValue !== undefined && !isNaN(Number(mediaFinalValue))) 
+                        ? Number(mediaFinalValue).toFixed(1).replace('.', ',') 
                         : '';
                     
                     const normalizedDiscKey = normalizeString(discKey);
@@ -83,10 +86,10 @@ const GradeMatrix = ({ student, isEditing, onGradeChange }: { student: any, isEd
                         
                         // Apelidos comuns
                         if (normD === 'lingua_portuguesa' && (normalizedDiscKey.includes('port') || normalizedDiscKey.includes('lingua'))) return true;
-                        if (normD === 'matematica' && normalizedDiscKey.includes('mat')) return true;
+                        if (normD === 'matematica' && (normalizedDiscKey.includes('mat') || normalizedDiscKey.includes('calculo'))) return true;
                         if (normD === 'educacao_fisica' && (normalizedDiscKey.includes('fisica') || normalizedDiscKey === 'ed_f')) return true;
                         if (normD === 'ensino_religioso' && (normalizedDiscKey.includes('religioso') || normalizedDiscKey === 'rel')) return true;
-                        if (normD === 'arte' && normalizedDiscKey.includes('artes')) return true;
+                        if (normD === 'arte' && (normalizedDiscKey.includes('artes') || normalizedDiscKey.includes('visual'))) return true;
                         
                         return false;
                     });
@@ -112,10 +115,10 @@ const GradeMatrix = ({ student, isEditing, onGradeChange }: { student: any, isEd
                     <tr key={disciplina}>
                         <td className="border border-black p-1 font-medium align-middle">{disciplina}</td>
                         {anosSeries.map(serie => (
-                            <td key={`${disciplina}-${serie}`} className="border border-black p-0 text-center align-middle">
+                            <td key={`${disciplina}-${serie}`} className="border border-black p-0 text-center align-middle h-6">
                                 {isEditing ? (
                                     <Input
-                                        className={cn("h-6 text-[11px] p-1 text-center border-dashed rounded-none", "bg-white text-black border-blue-300 focus:border-blue-500 focus:ring-blue-500")}
+                                        className={cn("h-full w-full text-[11px] p-0 text-center border-none rounded-none focus:ring-0", "bg-white text-black")}
                                         value={gradeData[disciplina]?.[serie] || ''}
                                         onChange={(e) => onGradeChange?.(serie, disciplina, e.target.value)}
                                     />
@@ -180,11 +183,11 @@ const TrajectoryTable = ({ student, isEditing, onTrajectoryChange }: { student: 
                 {rows.map((row: any, index: number) => (
                     <tr key={index}>
                         {['anoSerie', 'anoCivil', 'estabelecimento', 'municipioUF', 'resultado'].map(field => (
-                             <td key={field} className="border border-black p-0 text-center align-middle relative">
+                             <td key={field} className="border border-black p-0 text-center align-middle relative h-6">
                                 {isEditing ? (
                                     <>
                                         <Input
-                                            className={cn("h-6 text-[11px] p-1 text-center border-dashed rounded-none", "bg-white text-black border-blue-300 focus:border-blue-500 focus:ring-blue-500")}
+                                            className={cn("h-full w-full text-[11px] p-0 text-center border-none rounded-none focus:ring-0", "bg-white text-black")}
                                             value={row[field as keyof typeof row] || ''}
                                             onChange={(e) => handleInputChange(index, field, e.target.value)}
                                             onFocus={() => {
@@ -193,7 +196,7 @@ const TrajectoryTable = ({ student, isEditing, onTrajectoryChange }: { student: 
                                             disabled={field === 'anoSerie'}
                                         />
                                         {activeAutocomplete?.index === index && activeAutocomplete?.field === field && suggestions.length > 0 && (
-                                            <Card className="absolute z-20 w-48 shadow-lg mt-1">
+                                            <Card className="absolute z-20 w-48 shadow-lg mt-1 left-0 right-0 mx-auto">
                                                 <CardContent className="p-1">
                                                     {suggestions.map(suggestion => (
                                                         <div
@@ -316,16 +319,19 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             
             // Localizar o ano civil correspondente a esta série na trajetória do histórico
             const trajectoryRow = prev.trajectoryData?.find((row: any) => row.anoSerie === serie);
+            // Se o ano civil estiver vazio, usamos o ano atual como padrão para salvamento interno
             const targetYear = trajectoryRow?.anoCivil || new Date().getFullYear().toString();
 
             if (!newBoletim[targetYear]) newBoletim[targetYear] = { info: { serie }, notas: {} };
             if (!newBoletim[targetYear].notas) newBoletim[targetYear].notas = {};
+            if (!newBoletim[targetYear].info) newBoletim[targetYear].info = { serie };
             
             const normalizedDiscKey = normalizeString(disciplina);
             if (!newBoletim[targetYear].notas[normalizedDiscKey]) newBoletim[targetYear].notas[normalizedDiscKey] = {};
             
-            const numericValue = parseFloat(value.replace(',', '.'));
-            newBoletim[targetYear].notas[normalizedDiscKey].mediaFinal = isNaN(numericValue) ? null : numericValue;
+            // Aceitar vírgula ou ponto para entrada, mas converter para número internamente
+            const numericValue = value === '' ? null : parseFloat(value.replace(',', '.'));
+            newBoletim[targetYear].notas[normalizedDiscKey].mediaFinal = isNaN(numericValue!) ? null : numericValue;
 
             return { ...prev, boletim: newBoletim };
         });
