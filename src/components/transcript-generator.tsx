@@ -91,6 +91,8 @@ export default function TranscriptGenerator() {
 
     const initializeTranscriptData = (student: any) => {
         const anosSeriesTemplate = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
+        const currentYear = new Date().getFullYear().toString();
+        
         let trajectoryData = anosSeriesTemplate.map(serie => ({
             anoSerie: serie,
             anoCivil: '',
@@ -99,12 +101,24 @@ export default function TranscriptGenerator() {
             resultado: 'Aprovado'
         }));
 
+        // Pré-preencher com o ano vigente se o aluno tiver uma série definida na matrícula atual
+        if (student.serie) {
+            const currentSerieUpper = student.serie.toUpperCase();
+            const index = anosSeriesTemplate.indexOf(currentSerieUpper);
+            if (index !== -1) {
+                trajectoryData[index].anoCivil = currentYear;
+            }
+        }
+
+        // Importar histórico do boletim (anos anteriores e atual se existirem registros)
         if (student.boletim) {
             Object.keys(student.boletim).forEach(yearStr => {
                 const yearData = student.boletim[yearStr];
                 if (yearData?.info?.serie) {
-                    const rowIndex = anosSeriesTemplate.indexOf(yearData.info.serie);
+                    const serieUpper = yearData.info.serie.toUpperCase();
+                    const rowIndex = anosSeriesTemplate.indexOf(serieUpper);
                     if (rowIndex !== -1) {
+                         // O dado histórico do boletim tem prioridade sobre o template inicial
                          trajectoryData[rowIndex].anoCivil = yearData.anoCivil || String(yearStr);
                          trajectoryData[rowIndex].estabelecimento = yearData.info.estabelecimento || 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
                          trajectoryData[rowIndex].municipioUF = yearData.info.municipioUF || 'Fortaleza/CE';

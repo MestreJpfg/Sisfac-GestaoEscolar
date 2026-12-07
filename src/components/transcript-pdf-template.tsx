@@ -53,8 +53,9 @@ const normalizeString = (str: string): string => {
 
 
 const GradeMatrix = ({ boletim, isEditing, onGradeChange }: { boletim: any, isEditing?: boolean, onGradeChange?: (serie: string, disc: string, value: string) => void }) => {
+    // Lista completa de disciplinas baseada no disciplinas.json
     const disciplinasBase = [
-        "Arte", "Ciências", "Educação Física", "Ensino Religioso",
+        "Arte", "Arte/Literatura", "Ciências", "Educação Física", "Ensino Religioso",
         "Geografia", "História", "Inglês", "Língua Portuguesa", "Matemática",
     ];
     
@@ -72,12 +73,13 @@ const GradeMatrix = ({ boletim, isEditing, onGradeChange }: { boletim: any, isEd
     if (boletim) {
         Object.keys(boletim).forEach(year => {
             const yearData = boletim[year];
-            const serieDoAno = yearData?.info?.serie;
+            const serieDoAno = yearData?.info?.serie?.toUpperCase();
             if (serieDoAno && yearData.notas) {
                 Object.keys(yearData.notas).forEach(discKey => {
                     const notas = yearData.notas[discKey];
                     if (!notas) return;
                     
+                    // Prioriza a média final salva no boletim, senão calcula a partir das etapas
                     const mediaCalculada = (() => {
                         if (notas.mediaFinal !== null && notas.mediaFinal !== undefined && !isNaN(notas.mediaFinal)) return notas.mediaFinal;
                         const etapaGrades = [notas.etapa1, notas.etapa2, notas.etapa3, notas.etapa4];
@@ -90,19 +92,18 @@ const GradeMatrix = ({ boletim, isEditing, onGradeChange }: { boletim: any, isEd
                     let foundDisciplina: string | undefined;
                     const normalizedDiscKey = normalizeString(discKey);
 
-                    const specialMapping: { [key: string]: string } = {
-                        'arte-literatura': 'Arte',
-                        'lingua_portuguesa': 'Língua Portuguesa',
-                        'educacao_fisica': 'Educação Física',
-                        'ensino_religioso': 'Ensino Religioso'
-                    };
-
-                    if (specialMapping[normalizedDiscKey]) {
-                        foundDisciplina = specialMapping[normalizedDiscKey];
-                    } else {
-                        foundDisciplina = disciplinasBase.find(d => normalizeString(d) === normalizedDiscKey);
-                    }
+                    // Tenta encontrar a disciplina correspondente por normalização
+                    foundDisciplina = disciplinasBase.find(d => normalizeString(d) === normalizedDiscKey);
                     
+                    // Mapeamentos especiais para garantir captura de dados
+                    if (!foundDisciplina) {
+                        if (normalizedDiscKey.includes('portuguesa')) foundDisciplina = 'Língua Portuguesa';
+                        else if (normalizedDiscKey.includes('matematica')) foundDisciplina = 'Matemática';
+                        else if (normalizedDiscKey.includes('fisica')) foundDisciplina = 'Educação Física';
+                        else if (normalizedDiscKey.includes('religioso')) foundDisciplina = 'Ensino Religioso';
+                        else if (normalizedDiscKey === 'arte' || normalizedDiscKey === 'artes') foundDisciplina = 'Arte';
+                    }
+
                     if (foundDisciplina && anosSeries.includes(serieDoAno)) {
                          gradeData[foundDisciplina][serieDoAno] = formattedMedia;
                     }
@@ -148,33 +149,33 @@ const TrajectoryTable = ({ student, isEditing, onTrajectoryChange }: { student: 
     
     const tableRows = React.useMemo(() => {
         const anosSeriesTemplate = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
+        
+        // Se já tivermos a trajetória salva no objeto do histórico, usamos ela
+        if (student?.trajectoryData && Array.isArray(student.trajectoryData)) {
+            return student.trajectoryData;
+        }
+
+        // Caso contrário (inicialização por importação), construímos a partir do boletim do aluno
         let rows = anosSeriesTemplate.map((serie) => ({
             anoSerie: serie,
             anoCivil: '',
-            estabelecimento: '',
-            municipioUF: '',
-            resultado: ''
+            estabelecimento: 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES',
+            municipioUF: 'Fortaleza/CE',
+            resultado: 'Aprovado'
         }));
 
         if (student?.boletim) {
             Object.keys(student.boletim).forEach(yearStr => {
                 const yearData = student.boletim[yearStr];
                 if (yearData?.info?.serie) {
-                    const rowIndex = anosSeriesTemplate.indexOf(yearData.info.serie);
+                    const serieUpper = yearData.info.serie.toUpperCase();
+                    const rowIndex = anosSeriesTemplate.indexOf(serieUpper);
                     if (rowIndex !== -1) {
                         rows[rowIndex].anoCivil = yearData.anoCivil || String(yearStr);
                         rows[rowIndex].estabelecimento = yearData.info.estabelecimento || 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
                         rows[rowIndex].municipioUF = yearData.info.municipioUF || 'Fortaleza/CE';
                         rows[rowIndex].resultado = yearData.info.resultado || 'Aprovado';
                     }
-                }
-            });
-        }
-        
-        if (student?.trajectoryData) {
-            student.trajectoryData.forEach((dbRow: any, index: number) => {
-                if (index < rows.length) {
-                    rows[index] = { ...rows[index], ...dbRow };
                 }
             });
         }
@@ -225,7 +226,7 @@ const TrajectoryTable = ({ student, isEditing, onTrajectoryChange }: { student: 
                     </tr>
                 </thead>
                 <tbody>
-                    {tableRows.map((row, index) => (
+                    {tableRows.map((row: any, index: number) => (
                         <tr key={index}>
                             {['anoSerie', 'anoCivil', 'estabelecimento', 'municipioUF', 'resultado'].map(field => (
                                  <td key={field} className="border border-black p-0 text-center align-middle relative" style={{ verticalAlign: 'middle' }}>
@@ -377,20 +378,21 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             if (!prev) return prev;
             const newBoletim = JSON.parse(JSON.stringify(prev.boletim || {}));
             
-            let targetYear: string | undefined = Object.keys(newBoletim).find(y => newBoletim[y]?.info?.serie === serie);
+            // Tenta encontrar o ano correspondente a essa série na trajetória preenchida
+            let targetYear: string | undefined;
+            const trajectoryRow = prev.trajectoryData?.find((row: any) => row.anoSerie === serie);
+            targetYear = trajectoryRow?.anoCivil;
 
+            // Se não encontrou o ano na trajetória, tenta no boletim existente por série
             if (!targetYear) {
-                const trajectoryRow = prev.trajectoryData?.find((row: any) => row.anoSerie === serie);
-                targetYear = trajectoryRow?.anoCivil;
-                if (!targetYear) {
-                    const tempYear = new Date().getFullYear().toString();
-                    if (!newBoletim[tempYear]) newBoletim[tempYear] = { info: { serie }, notas: {} };
-                    targetYear = tempYear;
-                }
+                targetYear = Object.keys(newBoletim).find(y => newBoletim[y]?.info?.serie?.toUpperCase() === serie.toUpperCase());
+            }
+
+            // Se ainda não tem ano definido, usa o ano vigente como temporário para salvamento
+            if (!targetYear) {
+                targetYear = new Date().getFullYear().toString();
             }
             
-            if (!targetYear) return prev;
-
             if (!newBoletim[targetYear]) newBoletim[targetYear] = { info: { serie }, notas: {} };
             if (!newBoletim[targetYear].info) newBoletim[targetYear].info = { serie };
             if (!newBoletim[targetYear].notas) newBoletim[targetYear].notas = {};
