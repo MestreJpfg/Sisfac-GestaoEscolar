@@ -9,11 +9,11 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
-import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, Copy } from 'lucide-react';
+import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2 } from 'lucide-react';
 import TranscriptPDFTemplate from './transcript-pdf-template';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from './ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
@@ -91,24 +91,28 @@ export default function TranscriptGenerator() {
 
     const initializeTranscriptData = (student: any) => {
         const anosSeriesTemplate = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
-        const currentYear = new Date().getFullYear().toString();
+        const currentYear = new Date().getFullYear();
         
-        let trajectoryData = anosSeriesTemplate.map(serie => ({
-            anoSerie: serie,
-            anoCivil: '',
-            estabelecimento: 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES',
-            municipioUF: 'Fortaleza/CE',
-            resultado: 'Aprovado'
-        }));
-
-        // Pré-preencher com o ano vigente se o aluno tiver uma série definida na matrícula atual
-        if (student.serie) {
-            const currentSerieUpper = student.serie.toUpperCase();
-            const index = anosSeriesTemplate.indexOf(currentSerieUpper);
-            if (index !== -1) {
-                trajectoryData[index].anoCivil = currentYear;
+        // Calcular cronograma completo de anos civis baseado na série atual
+        let trajectoryData = anosSeriesTemplate.map((serie, index) => {
+            let yearValue = '';
+            if (student.serie) {
+                const currentSerieIndex = anosSeriesTemplate.indexOf(student.serie.toUpperCase());
+                if (currentSerieIndex !== -1) {
+                    // Calcula o ano relativo: se ele está no 5º em 2024, no 4º estava em 2023
+                    const diff = index - currentSerieIndex;
+                    yearValue = String(currentYear + diff);
+                }
             }
-        }
+
+            return {
+                anoSerie: serie,
+                anoCivil: yearValue,
+                estabelecimento: 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES',
+                municipioUF: 'Fortaleza/CE',
+                resultado: 'Aprovado'
+            };
+        });
 
         // Importar histórico do boletim (anos anteriores e atual se existirem registros)
         if (student.boletim) {
@@ -118,11 +122,11 @@ export default function TranscriptGenerator() {
                     const serieUpper = yearData.info.serie.toUpperCase();
                     const rowIndex = anosSeriesTemplate.indexOf(serieUpper);
                     if (rowIndex !== -1) {
-                         // O dado histórico do boletim tem prioridade sobre o template inicial
-                         trajectoryData[rowIndex].anoCivil = yearData.anoCivil || String(yearStr);
-                         trajectoryData[rowIndex].estabelecimento = yearData.info.estabelecimento || 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
-                         trajectoryData[rowIndex].municipioUF = yearData.info.municipioUF || 'Fortaleza/CE';
-                         trajectoryData[rowIndex].resultado = yearData.info.resultado || 'Aprovado';
+                         // O dado histórico do boletim tem prioridade
+                         trajectoryData[rowIndex].anoCivil = String(yearStr);
+                         if (yearData.info.estabelecimento) trajectoryData[rowIndex].estabelecimento = yearData.info.estabelecimento;
+                         if (yearData.info.municipioUF) trajectoryData[rowIndex].municipioUF = yearData.info.municipioUF;
+                         if (yearData.info.resultado) trajectoryData[rowIndex].resultado = yearData.info.resultado;
                     }
                 }
             });
