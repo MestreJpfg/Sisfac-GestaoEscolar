@@ -112,10 +112,6 @@ const GradeMatrix = ({ boletim, isEditing, onGradeChange }: { boletim: any, isEd
         });
     }
 
-    if (anosSeries.length === 0 && !isEditing) {
-        return <p className="text-center text-[8px] text-gray-500">Nenhum dado de notas encontrado.</p>
-    }
-
     return (
         <table className="w-full text-[9px] border-collapse" style={{ border: '1px solid black' }}>
             <thead>
@@ -167,11 +163,11 @@ const TrajectoryTable = ({ student, isEditing, onTrajectoryChange }: { student: 
                 const yearData = student.boletim[yearStr];
                 if (yearData?.info?.serie) {
                     const rowIndex = anosSeriesTemplate.indexOf(yearData.info.serie);
-                    if (rowIndex !== -1 && (yearData.anoCivil || yearStr)) {
+                    if (rowIndex !== -1) {
                         rows[rowIndex].anoCivil = yearData.anoCivil || String(yearStr);
-                        if (!rows[rowIndex].estabelecimento) rows[rowIndex].estabelecimento = yearData.info.estabelecimento || 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
-                        if (!rows[rowIndex].municipioUF) rows[rowIndex].municipioUF = yearData.info.municipioUF || 'Fortaleza/CE';
-                        if (!rows[rowIndex].resultado) rows[rowIndex].resultado = yearData.info.resultado || 'Aprovado';
+                        rows[rowIndex].estabelecimento = yearData.info.estabelecimento || 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
+                        rows[rowIndex].municipioUF = yearData.info.municipioUF || 'Fortaleza/CE';
+                        rows[rowIndex].resultado = yearData.info.resultado || 'Aprovado';
                     }
                 }
             });
@@ -188,46 +184,7 @@ const TrajectoryTable = ({ student, isEditing, onTrajectoryChange }: { student: 
         return rows;
     }, [student]);
 
-    const handleAnoCivilChange = (index: number, value: string) => {
-        onTrajectoryChange?.(index, 'anoCivil', value);
-    
-        const startYear = parseInt(value, 10);
-        if (!isNaN(startYear) && index === 0) {
-            for (let i = 1; i < 9; i++) {
-                const nextYear = String(startYear + i);
-                onTrajectoryChange?.(i, 'anoCivil', nextYear);
-            }
-        }
-    };
-
-
-    useEffect(() => {
-        function handleClickOutside(event: MouseEvent) {
-            if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
-                setActiveAutocomplete(null);
-            }
-        }
-        document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, [wrapperRef]);
-
-
-    const handleResultadoChange = (index: number, value: string) => {
-        let finalValue = value;
-        const lowerValue = value.toLowerCase();
-        if (lowerValue === 'a') finalValue = 'Aprovado';
-        else if (lowerValue === 'r') finalValue = 'Reprovado';
-        else if (lowerValue === 't') finalValue = 'Transferido';
-
-        onTrajectoryChange?.(index, 'resultado', finalValue);
-    }
-    
     const handleInputChange = (index: number, field: string, value: string) => {
-        if (field === 'anoCivil') {
-            handleAnoCivilChange(index, value);
-            return;
-        }
-
         onTrajectoryChange?.(index, field, value);
 
         if (value.length > 2) {
@@ -279,10 +236,7 @@ const TrajectoryTable = ({ student, isEditing, onTrajectoryChange }: { student: 
                                             <Input
                                                 className={cn("h-6 text-[11px] p-1 text-center border-dashed rounded-none", "bg-white text-black border-blue-300 focus:border-blue-500 focus:ring-blue-500")}
                                                 value={row[field as keyof typeof row] || ''}
-                                                onChange={(e) => {
-                                                    if (field === 'resultado') handleResultadoChange(index, e.target.value);
-                                                    else handleInputChange(index, field, e.target.value);
-                                                }}
+                                                onChange={(e) => handleInputChange(index, field, e.target.value)}
                                                 onFocus={() => {
                                                     if(field === 'municipioUF' || field === 'estabelecimento') setActiveAutocomplete({index, field});
                                                 }}
@@ -398,9 +352,12 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
     };
 
     const handleTrajectoryChange = (index: number, field: string, value: string) => {
-        const defaultTrajectoryRow = { anoSerie: `${index + 1}º ANO`, anoCivil: '', estabelecimento: 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', municipioUF: 'Fortaleza/CE', resultado: 'Aprovado' };
-        const newSeriesData = [...(student.trajectoryData || Array.from({ length: 9 }, (_, i) => ({...defaultTrajectoryRow, anoSerie: `${i + 1}º ANO` })))];
-        (newSeriesData[index] as any)[field] = value;
+        const anosSeriesTemplate = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
+        const currentTrajectory = student.trajectoryData || anosSeriesTemplate.map(serie => ({ anoSerie: serie, anoCivil: '', estabelecimento: 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', municipioUF: 'Fortaleza/CE', resultado: 'Aprovado' }));
+        
+        const newSeriesData = [...currentTrajectory];
+        newSeriesData[index] = { ...newSeriesData[index], [field]: value };
+        
         onStudentChange?.({ ...student, trajectoryData: newSeriesData });
     };
     
@@ -485,7 +442,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         <div className="flex justify-center w-full mt-2 items-end">
                             <div className="w-full max-w-[220px] mx-auto text-center">
                                 <div className="relative h-16 w-full mb-1">
-                                    <img src="/assinatura.png" alt="Assinatura Gestão Escolar" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
+                                    <img src="/assinatura.png" alt="Assinatura" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
                                 </div>
                                 <div className="border-t border-black w-full pt-1">
                                     <p className="font-bold text-xs">DIRETOR(A)</p>

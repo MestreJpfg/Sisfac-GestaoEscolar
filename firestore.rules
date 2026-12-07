@@ -12,11 +12,9 @@ service cloud.firestore {
     // Função para verificar se o utilizador é administrador mestre por e-mail
     function isMasterAdmin() {
       return isSignedIn() && (
-        request.auth.token.get('email', '').lower() in [
-          'mestrejpfg@gmail.com', 
-          'fortalezaem@gmail.com', 
-          'mestrejp@hotmail.com'
-        ]
+        request.auth.token.email == 'mestrejpfg@gmail.com' || 
+        request.auth.token.email == 'fortalezaem@gmail.com' || 
+        request.auth.token.email == 'mestrejp@hotmail.com'
       );
     }
 
@@ -43,11 +41,6 @@ service cloud.firestore {
           )
         )
       );
-    }
-
-    // Regra Mestra: Administradores têm acesso total
-    match /{document=**} {
-      allow read, write: if isAdmin();
     }
 
     // Regras específicas por coleção
@@ -101,7 +94,12 @@ service cloud.firestore {
 
     // Históricos Salvos (Transcripts)
     match /transcripts/{transcriptId} {
-      allow read, list, write: if hasPermission('manage:transcript');
+      allow read, list, write: if isMasterAdmin() || hasPermission('manage:transcript');
+    }
+    
+    // Regra Global de Segurança (Fallback)
+    match /{document=**} {
+      allow read, write: if isAdmin();
     }
   }
 }

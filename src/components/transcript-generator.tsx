@@ -65,7 +65,6 @@ export default function TranscriptGenerator() {
         const fetchStudents = async () => {
             setIsSearchingStudents(true);
             try {
-                // Aqui podemos usar uma busca pontual em vez de useCollection para não pesar o app
                 const { getDocs } = await import('firebase/firestore');
                 const q = query(collection(firestore, 'alunos'));
                 const snapshot = await getDocs(q);
@@ -124,7 +123,6 @@ export default function TranscriptGenerator() {
     };
 
     const handleImportStudent = (student: any) => {
-        // Verifica se já existe um histórico salvo para este aluno
         const existing = allTranscripts.find(t => t.rm === student.rm);
         if (existing) {
             toast({ title: "Histórico já existe", description: "Este aluno já possui um histórico salvo. A abrir o registo existente." });
@@ -142,7 +140,7 @@ export default function TranscriptGenerator() {
         if (!firestore || !selectedStudent) return;
         setIsSaving(true);
         try {
-            const id = String(selectedStudent.rm);
+            const id = String(selectedStudent.rm || selectedStudent.id);
             const docRef = doc(firestore, 'transcripts', id);
             const saveData = {
                 ...selectedStudent,
@@ -179,8 +177,7 @@ export default function TranscriptGenerator() {
 
     const handleGeneratePDF = async () => {
         if (!selectedStudent) return;
-        const wasEditing = isEditing;
-        if (wasEditing) {
+        if (isEditing) {
             toast({ title: "Modo de Edição Ativo", description: "Guarde as alterações antes de gerar o PDF." });
             return;
         }
@@ -245,7 +242,7 @@ export default function TranscriptGenerator() {
                                             <div key={s.id} className="flex justify-between items-center p-2 hover:bg-accent rounded-md cursor-pointer group">
                                                 <div className="flex-1" onMouseDown={() => handleSelectSavedTranscript(s)}>
                                                     <p className="font-bold text-sm">{s.nome}</p>
-                                                    <p className="text-[10px] text-muted-foreground">Última atualização: {new Date(s.updatedAt).toLocaleDateString()}</p>
+                                                    <p className="text-[10px] text-muted-foreground">Atualizado em: {new Date(s.updatedAt).toLocaleDateString()}</p>
                                                 </div>
                                                 <Button 
                                                     variant="ghost" 
@@ -301,7 +298,7 @@ export default function TranscriptGenerator() {
                     <CardHeader className="border-b bg-muted/30">
                         <div className="flex justify-between items-center flex-wrap gap-4">
                             <div className="flex items-center gap-3">
-                                <Badge className="h-6">{(selectedStudent.id || '').startsWith('AVULSO') ? 'AVULSO' : 'SALVO'}</Badge>
+                                <Badge className="h-6">{String(selectedStudent.id || '').startsWith('AVULSO') ? 'AVULSO' : 'SALVO'}</Badge>
                                 <div>
                                     <CardTitle className="text-lg">{selectedStudent.nome || "Novo Documento"}</CardTitle>
                                     <p className="text-xs text-muted-foreground">RM: {selectedStudent.rm}</p>
@@ -346,7 +343,6 @@ export default function TranscriptGenerator() {
                 </Card>
             )}
 
-            {/* Diálogo de Importação de Aluno */}
             <Dialog open={isNewTranscriptDialogOpen} onOpenChange={setIsNewTranscriptDialogOpen}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
@@ -377,22 +373,17 @@ export default function TranscriptGenerator() {
                                     <UserPlus className="h-4 w-4 text-primary" />
                                 </div>
                             ))}
-                            {studentSearchTerm.length >= 3 && studentResults.length === 0 && (
-                                <p className="text-center text-xs text-muted-foreground py-4">Nenhum aluno encontrado.</p>
-                            )}
                         </div>
                     </div>
                 </DialogContent>
             </Dialog>
 
-            {/* Confirmação de Exclusão */}
             <AlertDialog open={!!deletingTranscript} onOpenChange={() => setDeletingTranscript(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>Eliminar Histórico Salvo?</AlertDialogTitle>
                         <AlertDialogDescription>
                             Esta acção irá remover o histórico de <strong>{deletingTranscript?.nome}</strong> do banco de dados. 
-                            Os dados originais do aluno na base de matrículas não serão afectados.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
