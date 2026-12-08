@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { Input } from "./ui/input";
 import { cn } from "@/lib/utils";
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import { municipios } from "@/lib/municipios";
 import escolasData from "@/lib/escolas.json";
 import { Card, CardContent } from "./ui/card";
@@ -36,12 +36,15 @@ const DetailItem = ({ label, value, isEditing, field, onUpdate }: { label: strin
     );
 };
 
-const normalizeString = (str: string): string => {
+/**
+ * Normaliza strings para comparação rigorosa de disciplinas
+ */
+const normalizeForMatch = (str: string): string => {
   if (typeof str !== 'string') return '';
   return str.trim().toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]/g, '_');
+    .replace(/[^a-z0-9]/g, '');
 };
 
 const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student: any, isEditing?: boolean, onGradeChange?: (serie: string, disc: string, value: string) => void }) => {
@@ -52,55 +55,57 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student
     
     const anosSeries = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
 
-    const gradeData: { [disciplina: string]: { [serie: string]: string } } = {};
-    disciplinasBase.forEach(disc => {
-        gradeData[disc] = {};
-        anosSeries.forEach(serie => gradeData[disc][serie] = '');
-    });
-    
-    // Mapeamento baseado no cronograma da trajetória e nos boletins existentes
-    anosSeries.forEach(serie => {
-        const trajectoryRow = student?.trajectoryData?.find((t: any) => t.anoSerie === serie);
-        const yearKey = trajectoryRow?.anoCivil;
+    const getNormalizedRow = (dbKey: string): string | null => {
+        const n = normalizeForMatch(dbKey);
         
-        if (yearKey && student?.boletim?.[yearKey]?.notas) {
-            const yearNotas = student.boletim[yearKey].notas;
+        // Mapeamentos específicos por prioridade para evitar duplicados
+        if (n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp') return "Língua Portuguesa";
+        if (n === 'matematica' || n === 'mat') return "Matemática";
+        if (n === 'ciencias' || n === 'cien' || n === 'cn' || n === 'ci') return "Ciências";
+        if (n === 'geografia' || n === 'geo') return "Geografia";
+        if (n === 'historia' || n === 'his') return "História";
+        if (n === 'ingles' || n === 'ing' || n.includes('inglesa')) return "Inglês";
+        if (n.includes('fisica') || n === 'edf' || n === 'edfis' || n === 'edf') return "Educação Física";
+        if (n.includes('religioso') || n === 'rel' || n === 'er' || n === 'ensrel') return "Ensino Religioso";
+        
+        // Diferenciação crítica: Arte/Literatura vs Arte
+        if (n.includes('literatura') || n.includes('leitura')) return "Arte/Literatura";
+        if (n === 'arte' || n === 'artes' || n.includes('visual') || n.includes('artistica')) return "Arte";
+        
+        return null;
+    };
+
+    const gradeData = useMemo(() => {
+        const matrix: { [disciplina: string]: { [serie: string]: string } } = {};
+        disciplinasBase.forEach(disc => {
+            matrix[disc] = {};
+            anosSeries.forEach(serie => matrix[disc][serie] = '');
+        });
+
+        if (!student) return matrix;
+
+        anosSeries.forEach(serie => {
+            const trajectoryRow = student.trajectoryData?.find((t: any) => t.anoSerie === serie);
+            const yearKey = trajectoryRow?.anoCivil;
             
-            Object.keys(yearNotas).forEach(discKey => {
-                const notas = yearNotas[discKey];
-                if (!notas) return;
+            if (yearKey && student.boletim?.[yearKey]?.notas) {
+                const yearNotas = student.boletim[yearKey].notas;
                 
-                // Utiliza a lógica centralizada de cálculo de média
-                const mediaCalculada = calculateSubjectAverage(notas);
-                const formattedMedia = (mediaCalculada !== null && !isNaN(mediaCalculada)) 
-                    ? mediaCalculada.toFixed(1).replace('.', ',') 
-                    : '';
-                
-                const normalizedDiscKey = normalizeString(discKey);
-
-                const foundDisciplina = disciplinasBase.find(d => {
-                    const normD = normalizeString(d);
-                    if (normD === normalizedDiscKey) return true;
-                    // Mapeamentos comuns para garantir a importação mesmo com nomes ligeiramente diferentes
-                    if (normD === 'lingua_portuguesa' && (normalizedDiscKey.includes('port') || normalizedDiscKey.includes('lingua') || normalizedDiscKey.includes('lp'))) return true;
-                    if (normD === 'matematica' && (normalizedDiscKey.includes('mat') || normalizedDiscKey.includes('calculo'))) return true;
-                    if (normD === 'educacao_fisica' && (normalizedDiscKey.includes('fisica') || normalizedDiscKey === 'ed_f' || normalizedDiscKey === 'ed_fis')) return true;
-                    if (normD === 'ensino_religioso' && (normalizedDiscKey.includes('religioso') || normalizedDiscKey === 'rel' || normalizedDiscKey.includes('er'))) return true;
-                    if (normD === 'arte' && (normalizedDiscKey.includes('artes') || normalizedDiscKey.includes('visual'))) return true;
-                    if (normD === 'arte_literatura' && (normalizedDiscKey.includes('litera') || normalizedDiscKey.includes('leit'))) return true;
-                    if (normD === 'ciencias' && (normalizedDiscKey.includes('cien') || normalizedDiscKey === 'ci')) return true;
-                    if (normD === 'geografia' && (normalizedDiscKey.includes('geo') || normalizedDiscKey === 'ge')) return true;
-                    if (normD === 'historia' && (normalizedDiscKey.includes('his') || normalizedDiscKey === 'hi')) return true;
-                    if (normD === 'ingles' && (normalizedDiscKey.includes('ing') || normalizedDiscKey === 'in')) return true;
-                    return false;
+                Object.keys(yearNotas).forEach(dbKey => {
+                    const targetRow = getNormalizedRow(dbKey);
+                    if (targetRow) {
+                        const notas = yearNotas[dbKey];
+                        const media = calculateSubjectAverage(notas);
+                        if (media !== null && !isNaN(media)) {
+                            matrix[targetRow][serie] = media.toFixed(1).replace('.', ',');
+                        }
+                    }
                 });
+            }
+        });
 
-                if (foundDisciplina) {
-                     gradeData[foundDisciplina][serie] = formattedMedia;
-                }
-            });
-        }
-    });
+        return matrix;
+    }, [student, disciplinasBase, anosSeries]);
 
     return (
         <table className="w-full text-[9px] border-collapse" style={{ border: '1px solid black' }}>
@@ -118,11 +123,16 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student
                             <td key={`${disciplina}-${serie}`} className="border border-black p-0 text-center align-middle h-6">
                                 {isEditing ? (
                                     <Input
-                                        className={cn("h-full w-full text-[11px] p-0 text-center border-none rounded-none focus:ring-0", "bg-white text-black")}
+                                        className={cn(
+                                            "h-full w-full text-[11px] p-0 text-center border-none rounded-none focus:ring-0",
+                                            "bg-white text-black"
+                                        )}
                                         value={gradeData[disciplina]?.[serie] || ''}
                                         onChange={(e) => onGradeChange?.(serie, disciplina, e.target.value)}
                                     />
-                                ) : ( <div className="p-1 text-center w-full">{gradeData[disciplina]?.[serie] || '-'}</div> )}
+                                ) : ( 
+                                    <div className="p-1 text-center w-full">{gradeData[disciplina]?.[serie] || '-'}</div> 
+                                )}
                             </td>
                         ))}
                     </tr>
@@ -268,7 +278,11 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             if (!newBoletim[targetYear].notas) newBoletim[targetYear].notas = {};
             if (!newBoletim[targetYear].info) newBoletim[targetYear].info = { serie };
             
-            const normalizedDiscKey = normalizeString(disciplina);
+            // Usar normalização compatível com o banco para salvar
+            const normalizedDiscKey = disciplina.toLowerCase()
+              .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+              .replace(/[^a-z0-9]/g, '_');
+
             if (!newBoletim[targetYear].notas[normalizedDiscKey]) newBoletim[targetYear].notas[normalizedDiscKey] = {};
             
             const numericValue = parseFloat(value.replace(',', '.'));
