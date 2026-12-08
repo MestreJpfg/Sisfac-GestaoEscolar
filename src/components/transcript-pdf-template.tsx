@@ -7,6 +7,7 @@ import React, { useState, useCallback } from "react";
 import { municipios } from "@/lib/municipios";
 import escolasData from "@/lib/escolas.json";
 import { Card, CardContent } from "./ui/card";
+import { calculateSubjectAverage } from "@/lib/academic-utils";
 
 interface TranscriptPDFTemplateProps {
     student: any | null;
@@ -57,7 +58,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student
         anosSeries.forEach(serie => gradeData[disc][serie] = '');
     });
     
-    // Mapeamento baseado no cronograma da trajetória
+    // Mapeamento baseado no cronograma da trajetória e nos boletins existentes
     anosSeries.forEach(serie => {
         const trajectoryRow = student?.trajectoryData?.find((t: any) => t.anoSerie === serie);
         const yearKey = trajectoryRow?.anoCivil;
@@ -69,9 +70,10 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student
                 const notas = yearNotas[discKey];
                 if (!notas) return;
                 
-                const mediaFinalValue = notas.mediaFinal;
-                const formattedMedia = (mediaFinalValue !== null && mediaFinalValue !== undefined && !isNaN(Number(mediaFinalValue))) 
-                    ? Number(mediaFinalValue).toFixed(1).replace('.', ',') 
+                // Utiliza a lógica centralizada de cálculo de média
+                const mediaCalculada = calculateSubjectAverage(notas);
+                const formattedMedia = (mediaCalculada !== null && !isNaN(mediaCalculada)) 
+                    ? mediaCalculada.toFixed(1).replace('.', ',') 
                     : '';
                 
                 const normalizedDiscKey = normalizeString(discKey);
@@ -79,11 +81,17 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student
                 const foundDisciplina = disciplinasBase.find(d => {
                     const normD = normalizeString(d);
                     if (normD === normalizedDiscKey) return true;
-                    if (normD === 'lingua_portuguesa' && (normalizedDiscKey.includes('port') || normalizedDiscKey.includes('lingua'))) return true;
+                    // Mapeamentos comuns para garantir a importação mesmo com nomes ligeiramente diferentes
+                    if (normD === 'lingua_portuguesa' && (normalizedDiscKey.includes('port') || normalizedDiscKey.includes('lingua') || normalizedDiscKey.includes('lp'))) return true;
                     if (normD === 'matematica' && (normalizedDiscKey.includes('mat') || normalizedDiscKey.includes('calculo'))) return true;
-                    if (normD === 'educacao_fisica' && (normalizedDiscKey.includes('fisica') || normalizedDiscKey === 'ed_f')) return true;
-                    if (normD === 'ensino_religioso' && (normalizedDiscKey.includes('religioso') || normalizedDiscKey === 'rel')) return true;
+                    if (normD === 'educacao_fisica' && (normalizedDiscKey.includes('fisica') || normalizedDiscKey === 'ed_f' || normalizedDiscKey === 'ed_fis')) return true;
+                    if (normD === 'ensino_religioso' && (normalizedDiscKey.includes('religioso') || normalizedDiscKey === 'rel' || normalizedDiscKey.includes('er'))) return true;
                     if (normD === 'arte' && (normalizedDiscKey.includes('artes') || normalizedDiscKey.includes('visual'))) return true;
+                    if (normD === 'arte_literatura' && (normalizedDiscKey.includes('litera') || normalizedDiscKey.includes('leit'))) return true;
+                    if (normD === 'ciencias' && (normalizedDiscKey.includes('cien') || normalizedDiscKey === 'ci')) return true;
+                    if (normD === 'geografia' && (normalizedDiscKey.includes('geo') || normalizedDiscKey === 'ge')) return true;
+                    if (normD === 'historia' && (normalizedDiscKey.includes('his') || normalizedDiscKey === 'hi')) return true;
+                    if (normD === 'ingles' && (normalizedDiscKey.includes('ing') || normalizedDiscKey === 'in')) return true;
                     return false;
                 });
 

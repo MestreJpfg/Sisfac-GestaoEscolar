@@ -100,7 +100,6 @@ export default function TranscriptGenerator() {
         }
 
         // Calcular cronograma completo de anos civis baseado na série atual
-        // Isso garante que todos os 9 anos (do 1º ao 9º) sejam preenchidos
         let trajectoryData = anosSeriesTemplate.map((serie, index) => {
             let yearValue = '';
             if (currentSerieIndex !== -1) {
@@ -117,7 +116,7 @@ export default function TranscriptGenerator() {
             };
         });
 
-        // Importar histórico do boletim (anos anteriores e atual se existirem registros)
+        // Tentar preencher dados de estabelecimento se existirem no boletim
         if (student.boletim) {
             Object.keys(student.boletim).forEach(yearStr => {
                 const yearData = student.boletim[yearStr];
@@ -217,12 +216,14 @@ export default function TranscriptGenerator() {
             const transcriptImgProps = pdf.getImageProperties(transcriptImgData);
             const transcriptImgHeight = (transcriptImgProps.height * pdfWidth) / transcriptImgProps.width;
             pdf.addImage(transcriptImgData, 'JPEG', 0, 0, pdfWidth, transcriptImgHeight);
+            
             if (certificateElement) {
                 const certificateCanvas = await html2canvas(certificateElement, { scale: 2, useCORS: true });
                 const certificateImgData = certificateCanvas.toDataURL('image/jpeg', 0.98);
                 pdf.addPage([297, 210], 'l');
                 pdf.addImage(certificateImgData, 'JPEG', 0, 0, pdf.internal.pageSize.getWidth(), pdf.internal.pageSize.getHeight());
             }
+            
             pdf.save(`Historico_${selectedStudent.nome.replace(/\s+/g, '_')}.pdf`);
         } catch (error) {
             console.error("Error generating PDF:", error);
@@ -319,7 +320,7 @@ export default function TranscriptGenerator() {
                     <CardHeader className="border-b bg-muted/30">
                         <div className="flex justify-between items-center flex-wrap gap-4">
                             <div className="flex items-center gap-3">
-                                <Badge className="h-6">{selectedStudent.id && String(selectedStudent.id).startsWith('AVULSO') ? 'AVULSO' : 'SALVO'}</Badge>
+                                <Badge className="h-6">{(selectedStudent.id || '').startsWith('AVULSO') ? 'AVULSO' : 'SALVO'}</Badge>
                                 <div>
                                     <CardTitle className="text-lg">{selectedStudent.nome || "Novo Documento"}</CardTitle>
                                     <p className="text-xs text-muted-foreground">RM: {selectedStudent.rm || 'N/A'}</p>
