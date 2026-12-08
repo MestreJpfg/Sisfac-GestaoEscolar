@@ -9,13 +9,14 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
-import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2 } from 'lucide-react';
+import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, FileUp } from 'lucide-react';
 import TranscriptPDFTemplate from './transcript-pdf-template';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from './ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import TranscriptPdfImporter from './transcript-pdf-importer';
 
 export default function TranscriptGenerator() {
     const firestore = useFirestore();
@@ -39,6 +40,7 @@ export default function TranscriptGenerator() {
 
     // Diálogo para Novo Histórico
     const [isNewTranscriptDialogOpen, setIsNewTranscriptDialogOpen] = useState(false);
+    const [isPdfImportDialogOpen, setIsPdfImportDialogOpen] = useState(false);
     const [studentSearchTerm, setStudentSearchTerm] = useState('');
     const [allStudents, setAllStudents] = useState<any[]>([]);
     const [isSearchingStudents, setIsSearchingStudents] = useState(false);
@@ -291,6 +293,9 @@ export default function TranscriptGenerator() {
                         <Button className="w-full justify-start" variant="outline" onClick={() => setIsNewTranscriptDialogOpen(true)}>
                             <UserPlus className="mr-2 h-4 w-4" /> Importar Aluno Matriculado
                         </Button>
+                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsPdfImportDialogOpen(true)}>
+                            <FileUp className="mr-2 h-4 w-4" /> Importar Históricos (PDF)
+                        </Button>
                         <Button className="w-full justify-start" variant="outline" onClick={() => {
                             const rm = `AVULSO_${Date.now()}`;
                             setSelectedStudent({
@@ -396,6 +401,18 @@ export default function TranscriptGenerator() {
                                 </div>
                             ))}
                         </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={isPdfImportDialogOpen} onOpenChange={setIsPdfImportDialogOpen}>
+                <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>Importar Históricos de PDF</DialogTitle>
+                        <DialogDescription>Selecione um ou mais ficheiros PDF gerados anteriormente para recompor o banco de dados.</DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4">
+                        <TranscriptPdfImporter onComplete={() => {}} />
                     </div>
                 </DialogContent>
             </Dialog>
