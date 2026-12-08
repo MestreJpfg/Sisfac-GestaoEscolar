@@ -11,6 +11,5 @@ export const ai = genkit({
   plugins: [
     googleAI(),
   ],
-  // Log level is configured via environment variables in Genkit v1.x
-  // enableTracingAndMetrics is now on by default in dev.
+  model: googleAI.model('gemini-2.5-flash'), // Define o modelo padrão globalmente
 });

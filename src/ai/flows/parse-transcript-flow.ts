@@ -6,8 +6,7 @@
  * - parseTranscriptPdf: Converte texto bruto em objeto estruturado de Histórico.
  */
 
-import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { ai, z } from '@/ai/genkit';
 import { googleAI } from '@genkit-ai/google-genai';
 
 const TranscriptTrajectorySchema = z.object({
@@ -60,6 +59,6 @@ TEXTO EXTRAÍDO:
 });
 
 export async function parseTranscriptPdf(input: { text: string }): Promise<ParsedTranscript> {
-    const { output } = await prompt(input, { model: googleAI.model('gemini-2.5-flash') });
+    const { output } = await prompt(input);
     return output!;
 }

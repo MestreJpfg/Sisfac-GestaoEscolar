@@ -1,8 +1,6 @@
-
 'use server';
 
-import { ai } from '@/ai/genkit';
-import { z } from 'zod';
+import { ai, z } from '@/ai/genkit';
 import { googleAI } from '@genkit-ai/google-genai';
 
 // Zod Schema para as opções de escolha do jogador
@@ -96,7 +94,7 @@ const generateAdventureStepFlow = ai.defineFlow(
     outputSchema: AdventureStepSchema,
   },
   async (input) => {
-    const { output } = await storyPrompt(input, { model: googleAI.model('gemini-2.5-flash') });
+    const { output } = await storyPrompt(input);
     return output!;
   }
 );
