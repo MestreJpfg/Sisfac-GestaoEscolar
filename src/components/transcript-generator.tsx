@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -94,15 +93,18 @@ export default function TranscriptGenerator() {
         const anosSeriesTemplate = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
         const currentYear = new Date().getFullYear();
         
+        let currentSerieIndex = -1;
+        if (student.serie) {
+            const normalizedSerie = student.serie.toUpperCase().trim();
+            currentSerieIndex = anosSeriesTemplate.findIndex(s => normalizedSerie.includes(s) || s.includes(normalizedSerie));
+        }
+
         // Calcular cronograma completo de anos civis baseado na série atual
         let trajectoryData = anosSeriesTemplate.map((serie, index) => {
             let yearValue = '';
-            if (student.serie) {
-                const currentSerieIndex = anosSeriesTemplate.indexOf(student.serie.toUpperCase());
-                if (currentSerieIndex !== -1) {
-                    const diff = index - currentSerieIndex;
-                    yearValue = String(currentYear + diff);
-                }
+            if (currentSerieIndex !== -1) {
+                const diff = index - currentSerieIndex;
+                yearValue = String(currentYear + diff);
             }
 
             return {
@@ -120,7 +122,7 @@ export default function TranscriptGenerator() {
                 const yearData = student.boletim[yearStr];
                 if (yearData?.info?.serie) {
                     const serieUpper = yearData.info.serie.toUpperCase();
-                    const rowIndex = anosSeriesTemplate.indexOf(serieUpper);
+                    const rowIndex = anosSeriesTemplate.findIndex(s => serieUpper.includes(s));
                     if (rowIndex !== -1) {
                          trajectoryData[rowIndex].anoCivil = String(yearStr);
                          if (yearData.info.estabelecimento) trajectoryData[rowIndex].estabelecimento = yearData.info.estabelecimento;

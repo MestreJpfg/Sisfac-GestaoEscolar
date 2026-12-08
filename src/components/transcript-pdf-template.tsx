@@ -1,4 +1,3 @@
-
 'use client';
 
 import Image from "next/image";
@@ -44,8 +43,7 @@ const normalizeString = (str: string): string => {
     .replace(/[^a-z0-9]/g, '_');
 };
 
-
-const GradeMatrix = ({ student, isEditing, onGradeChange }: { student: any, isEditing?: boolean, onGradeChange?: (serie: string, disc: string, value: string) => void }) => {
+const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student: any, isEditing?: boolean, onGradeChange?: (serie: string, disc: string, value: string) => void }) => {
     const disciplinasBase = [
         "Arte", "Arte/Literatura", "Ciências", "Educação Física", "Ensino Religioso",
         "Geografia", "História", "Inglês", "Língua Portuguesa", "Matemática",
@@ -59,48 +57,42 @@ const GradeMatrix = ({ student, isEditing, onGradeChange }: { student: any, isEd
         anosSeries.forEach(serie => gradeData[disc][serie] = '');
     });
     
-    // Mapeamento inteligente de dados de boletim para o histórico
-    if (student?.boletim) {
-        Object.keys(student.boletim).forEach(year => {
-            const yearData = student.boletim[year];
-            // Priorizar a série definida no info, senão tentar inferir
-            const serieDoAno = yearData?.info?.serie?.toUpperCase();
+    // Mapeamento baseado no cronograma da trajetória
+    anosSeries.forEach(serie => {
+        const trajectoryRow = student?.trajectoryData?.find((t: any) => t.anoSerie === serie);
+        const yearKey = trajectoryRow?.anoCivil;
+        
+        if (yearKey && student?.boletim?.[yearKey]?.notas) {
+            const yearNotas = student.boletim[yearKey].notas;
             
-            if (serieDoAno && yearData.notas) {
-                Object.keys(yearData.notas).forEach(discKey => {
-                    const notas = yearData.notas[discKey];
-                    if (!notas) return;
-                    
-                    const mediaFinalValue = notas.mediaFinal;
-                    // Formatar com uma casa decimal e vírgula
-                    const formattedMedia = (mediaFinalValue !== null && mediaFinalValue !== undefined && !isNaN(Number(mediaFinalValue))) 
-                        ? Number(mediaFinalValue).toFixed(1).replace('.', ',') 
-                        : '';
-                    
-                    const normalizedDiscKey = normalizeString(discKey);
+            Object.keys(yearNotas).forEach(discKey => {
+                const notas = yearNotas[discKey];
+                if (!notas) return;
+                
+                const mediaFinalValue = notas.mediaFinal;
+                const formattedMedia = (mediaFinalValue !== null && mediaFinalValue !== undefined && !isNaN(Number(mediaFinalValue))) 
+                    ? Number(mediaFinalValue).toFixed(1).replace('.', ',') 
+                    : '';
+                
+                const normalizedDiscKey = normalizeString(discKey);
 
-                    // Localizar a disciplina correta usando normalização ou apelidos
-                    const foundDisciplina = disciplinasBase.find(d => {
-                        const normD = normalizeString(d);
-                        if (normD === normalizedDiscKey) return true;
-                        
-                        // Apelidos comuns
-                        if (normD === 'lingua_portuguesa' && (normalizedDiscKey.includes('port') || normalizedDiscKey.includes('lingua'))) return true;
-                        if (normD === 'matematica' && (normalizedDiscKey.includes('mat') || normalizedDiscKey.includes('calculo'))) return true;
-                        if (normD === 'educacao_fisica' && (normalizedDiscKey.includes('fisica') || normalizedDiscKey === 'ed_f')) return true;
-                        if (normD === 'ensino_religioso' && (normalizedDiscKey.includes('religioso') || normalizedDiscKey === 'rel')) return true;
-                        if (normD === 'arte' && (normalizedDiscKey.includes('artes') || normalizedDiscKey.includes('visual'))) return true;
-                        
-                        return false;
-                    });
-
-                    if (foundDisciplina && anosSeries.includes(serieDoAno)) {
-                         gradeData[foundDisciplina][serieDoAno] = formattedMedia;
-                    }
+                const foundDisciplina = disciplinasBase.find(d => {
+                    const normD = normalizeString(d);
+                    if (normD === normalizedDiscKey) return true;
+                    if (normD === 'lingua_portuguesa' && (normalizedDiscKey.includes('port') || normalizedDiscKey.includes('lingua'))) return true;
+                    if (normD === 'matematica' && (normalizedDiscKey.includes('mat') || normalizedDiscKey.includes('calculo'))) return true;
+                    if (normD === 'educacao_fisica' && (normalizedDiscKey.includes('fisica') || normalizedDiscKey === 'ed_f')) return true;
+                    if (normD === 'ensino_religioso' && (normalizedDiscKey.includes('religioso') || normalizedDiscKey === 'rel')) return true;
+                    if (normD === 'arte' && (normalizedDiscKey.includes('artes') || normalizedDiscKey.includes('visual'))) return true;
+                    return false;
                 });
-            }
-        });
-    }
+
+                if (foundDisciplina) {
+                     gradeData[foundDisciplina][serie] = formattedMedia;
+                }
+            });
+        }
+    });
 
     return (
         <table className="w-full text-[9px] border-collapse" style={{ border: '1px solid black' }}>
@@ -130,9 +122,10 @@ const GradeMatrix = ({ student, isEditing, onGradeChange }: { student: any, isEd
             </tbody>
         </table>
     );
-};
+});
+GradeMatrix.displayName = 'GradeMatrix';
 
-const TrajectoryTable = ({ student, isEditing, onTrajectoryChange }: { student: any, isEditing?: boolean, onTrajectoryChange?: (index: number, field: string, value: string) => void }) => {
+const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: { student: any, isEditing?: boolean, onTrajectoryChange?: (index: number, field: string, value: string) => void }) => {
     const [activeAutocomplete, setActiveAutocomplete] = useState<{ index: number, field: string } | null>(null);
     const [suggestions, setSuggestions] = useState<string[]>([]);
     
@@ -218,66 +211,9 @@ const TrajectoryTable = ({ student, isEditing, onTrajectoryChange }: { student: 
                 ))}
             </tbody>
         </table>
-    )
-}
-
-const ConclusionCertificate = ({ student, date }: { student: any, date: string }) => {
-    const ninthGradeYear = student?.trajectoryData?.find((t: any) => t.anoSerie === '9º ANO')?.anoCivil || new Date().getFullYear();
-
-    return (
-        <div 
-            className="bg-white text-black font-serif p-8 flex flex-col justify-between relative" 
-            style={{ width: '297mm', height: '210mm', boxSizing: 'border-box' }}
-        >
-            <div className="absolute inset-0 border-[10px]" style={{ borderColor: '#00564d' }}>
-                 <div className="absolute inset-2 border-2" style={{ borderColor: '#b2945b' }}></div>
-            </div>
-
-            <div className="relative z-10 flex flex-col h-full">
-                <header className="flex justify-between items-center text-black">
-                    <div className="w-16 h-16 relative">
-                        <Image src="/logoyuri.png" alt="Logo" layout="fill" objectFit="contain" crossOrigin="anonymous" />
-                    </div>
-                    <div className="text-center">
-                        <h1 className="text-xl font-bold" style={{ color: '#00564d' }}>ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES</h1>
-                        <p className="text-xs">Reconhecida pela Portaria Nº 105/2021 de 31/12/2021</p>
-                    </div>
-                    <div className="w-16 h-16 relative">
-                        <Image src="/selo.png" alt="Selo da Escola" layout="fill" objectFit="contain" crossOrigin="anonymous" />
-                    </div>
-                </header>
-                <main className="text-center flex-grow flex flex-col justify-center items-center -mt-8">
-                    <h2 className="text-5xl font-bold tracking-widest uppercase" style={{ color: '#b2945b' }}>Certificado</h2>
-                    <p className="text-lg mt-4">Certificamos que</p>
-                    <p className="text-4xl font-semibold italic my-4" style={{ fontFamily: 'Brush Script MT, cursive' }}>
-                        {student?.nome || '________________'}
-                    </p>
-                    <p className="text-base max-w-2xl mx-auto">
-                        concluiu com aproveitamento o <strong className="font-semibold">Ensino Fundamental</strong>,
-                        em conformidade com a legislação vigente, nesta instituição de ensino no ano letivo de {ninthGradeYear}.
-                    </p>
-                </main>
-                <footer className="flex justify-around items-end text-center text-xs mt-8">
-                    <div className="w-1/2">
-                        <div className="border-t border-dashed border-gray-500 mx-auto w-4/5 pt-1">
-                            <p className="mt-2 text-sm">{date}</p>
-                            <p className="font-semibold text-sm" style={{ color: '#00564d' }}>Data de Emissão</p>
-                        </div>
-                    </div>
-                    <div className="w-1/2">
-                        <div className="relative h-16 w-full mx-auto">
-                            <img src="/assinatura.png" alt="Assinatura" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
-                        </div>
-                        <div className="border-t border-gray-500 mx-auto w-4/5 pt-1 mt-1">
-                            <p className="font-semibold text-sm" style={{ color: '#00564d' }}>Direção Escolar</p>
-                        </div>
-                    </div>
-                </footer>
-            </div>
-        </div>
     );
-};
-
+});
+TrajectoryTable.displayName = 'TrajectoryTable';
 
 export default function TranscriptPDFTemplate({ student, isEditing = false, onStudentChange }: TranscriptPDFTemplateProps) {
     if (!student) return null;
@@ -317,9 +253,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             if (!prev) return prev;
             const newBoletim = JSON.parse(JSON.stringify(prev.boletim || {}));
             
-            // Localizar o ano civil correspondente a esta série na trajetória do histórico
             const trajectoryRow = prev.trajectoryData?.find((row: any) => row.anoSerie === serie);
-            // Se o ano civil estiver vazio, usamos o ano atual como padrão para salvamento interno
             const targetYear = trajectoryRow?.anoCivil || new Date().getFullYear().toString();
 
             if (!newBoletim[targetYear]) newBoletim[targetYear] = { info: { serie }, notas: {} };
@@ -329,9 +263,8 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             const normalizedDiscKey = normalizeString(disciplina);
             if (!newBoletim[targetYear].notas[normalizedDiscKey]) newBoletim[targetYear].notas[normalizedDiscKey] = {};
             
-            // Aceitar vírgula ou ponto para entrada, mas converter para número internamente
-            const numericValue = value === '' ? null : parseFloat(value.replace(',', '.'));
-            newBoletim[targetYear].notas[normalizedDiscKey].mediaFinal = isNaN(numericValue!) ? null : numericValue;
+            const numericValue = parseFloat(value.replace(',', '.'));
+            newBoletim[targetYear].notas[normalizedDiscKey].mediaFinal = isNaN(numericValue) ? null : numericValue;
 
             return { ...prev, boletim: newBoletim };
         });
@@ -406,3 +339,60 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
         </div>
     );
 }
+
+const ConclusionCertificate = ({ student, date }: { student: any, date: string }) => {
+    const ninthGradeYear = student?.trajectoryData?.find((t: any) => t.anoSerie === '9º ANO')?.anoCivil || new Date().getFullYear();
+
+    return (
+        <div 
+            className="bg-white text-black font-serif p-8 flex flex-col justify-between relative" 
+            style={{ width: '297mm', height: '210mm', boxSizing: 'border-box' }}
+        >
+            <div className="absolute inset-0 border-[10px]" style={{ borderColor: '#00564d' }}>
+                 <div className="absolute inset-2 border-2" style={{ borderColor: '#b2945b' }}></div>
+            </div>
+
+            <div className="relative z-10 flex flex-col h-full">
+                <header className="flex justify-between items-center text-black">
+                    <div className="w-16 h-16 relative">
+                        <Image src="/logoyuri.png" alt="Logo" width={64} height={64} objectFit="contain" crossOrigin="anonymous" />
+                    </div>
+                    <div className="text-center">
+                        <h1 className="text-xl font-bold" style={{ color: '#00564d' }}>ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES</h1>
+                        <p className="text-xs">Reconhecida pela Portaria Nº 105/2021 de 31/12/2021</p>
+                    </div>
+                    <div className="w-16 h-16 relative">
+                        <Image src="/selo.png" alt="Selo da Escola" width={64} height={64} objectFit="contain" crossOrigin="anonymous" />
+                    </div>
+                </header>
+                <main className="text-center flex-grow flex flex-col justify-center items-center -mt-8">
+                    <h2 className="text-5xl font-bold tracking-widest uppercase" style={{ color: '#b2945b' }}>Certificado</h2>
+                    <p className="text-lg mt-4">Certificamos que</p>
+                    <p className="text-4xl font-semibold italic my-4" style={{ fontFamily: 'Brush Script MT, cursive' }}>
+                        {student?.nome || '________________'}
+                    </p>
+                    <p className="text-base max-w-2xl mx-auto">
+                        concluiu com aproveitamento o <strong className="font-semibold">Ensino Fundamental</strong>,
+                        em conformidade com a legislação vigente, nesta instituição de ensino no ano letivo de {ninthGradeYear}.
+                    </p>
+                </main>
+                <footer className="flex justify-around items-end text-center text-xs mt-8">
+                    <div className="w-1/2">
+                        <div className="border-t border-dashed border-gray-500 mx-auto w-4/5 pt-1">
+                            <p className="mt-2 text-sm">{date}</p>
+                            <p className="font-semibold text-sm" style={{ color: '#00564d' }}>Data de Emissão</p>
+                        </div>
+                    </div>
+                    <div className="w-1/2">
+                        <div className="relative h-16 w-full mx-auto">
+                            <img src="/assinatura.png" alt="Assinatura" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
+                        </div>
+                        <div className="border-t border-gray-500 mx-auto w-4/5 pt-1 mt-1">
+                            <p className="font-semibold text-sm" style={{ color: '#00564d' }}>Direção Escolar</p>
+                        </div>
+                    </div>
+                </footer>
+            </div>
+        </div>
+    );
+};

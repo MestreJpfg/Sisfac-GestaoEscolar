@@ -1,5 +1,3 @@
-
-
 "use client";
 
 import {
@@ -35,11 +33,7 @@ interface StudentReportCardProps {
 const formatGrade = (grade: number | null | undefined, isEditing = false) => {
     if (grade === null || grade === undefined) return isEditing ? '' : "-";
     
-    // For editing, show integers as "8" instead of "8.0" for easier editing
-    if (isEditing && grade % 1 === 0) {
-        return String(grade);
-    }
-    
+    // For editing, show with comma and always fixed decimal
     return grade.toFixed(1).replace('.', ',');
 };
 
