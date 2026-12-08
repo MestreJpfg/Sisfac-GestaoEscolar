@@ -48,8 +48,9 @@ const normalizeForMatch = (str: string): string => {
 };
 
 const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student: any, isEditing?: boolean, onGradeChange?: (serie: string, disc: string, value: string) => void }) => {
+    // Lista compactada: Arte e Arte/Literatura unificadas em "Arte"
     const disciplinasBase = [
-        "Arte", "Arte/Literatura", "Ciências", "Educação Física", "Ensino Religioso",
+        "Arte", "Ciências", "Educação Física", "Ensino Religioso",
         "Geografia", "História", "Inglês", "Língua Portuguesa", "Matemática",
     ];
     
@@ -58,19 +59,18 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student
     const getNormalizedRow = (dbKey: string): string | null => {
         const n = normalizeForMatch(dbKey);
         
-        // Mapeamentos específicos por prioridade para evitar duplicados
+        // Mapeamentos específicos
         if (n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp') return "Língua Portuguesa";
         if (n === 'matematica' || n === 'mat') return "Matemática";
         if (n === 'ciencias' || n === 'cien' || n === 'cn' || n === 'ci') return "Ciências";
         if (n === 'geografia' || n === 'geo') return "Geografia";
         if (n === 'historia' || n === 'his') return "História";
         if (n === 'ingles' || n === 'ing' || n.includes('inglesa')) return "Inglês";
-        if (n.includes('fisica') || n === 'edf' || n === 'edfis' || n === 'edf') return "Educação Física";
+        if (n.includes('fisica') || n === 'edf' || n === 'edfis') return "Educação Física";
         if (n.includes('religioso') || n === 'rel' || n === 'er' || n === 'ensrel') return "Ensino Religioso";
         
-        // Diferenciação crítica: Arte/Literatura vs Arte
-        if (n.includes('literatura') || n.includes('leitura')) return "Arte/Literatura";
-        if (n === 'arte' || n === 'artes' || n.includes('visual') || n.includes('artistica')) return "Arte";
+        // Unificação solicitada: Arte e Arte/Literatura viram apenas "Arte"
+        if (n.includes('arte') || n.includes('artes') || n.includes('literatura') || n.includes('leitura') || n.includes('visual') || n.includes('artistica')) return "Arte";
         
         return null;
     };
@@ -97,6 +97,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student
                         const notas = yearNotas[dbKey];
                         const media = calculateSubjectAverage(notas);
                         if (media !== null && !isNaN(media)) {
+                            // Forçar formato X,X
                             matrix[targetRow][serie] = media.toFixed(1).replace('.', ',');
                         }
                     }
