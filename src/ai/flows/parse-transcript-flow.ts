@@ -7,7 +7,6 @@
  */
 
 import { ai, z } from '@/ai/genkit';
-import { googleAI } from '@genkit-ai/google-genai';
 
 const TranscriptTrajectorySchema = z.object({
   anoSerie: z.string(),
@@ -50,7 +49,7 @@ INSTRUÇÕES IMPORTANTES:
 - Se o campo "RM" ou "Registro Acadêmico" não estiver explícito, deixe em branco.
 - Extraia a trajetória escolar completa presente na tabela correspondente.
 - Na matriz de notas, mapeie as médias finais de cada disciplina para a série correta.
-- Unifique "Arte" e "Arte/Literatura" como apenas "Arte". Se houver notas separadas, use a de Arte.
+- UNIFIQUE "Arte" e "Arte/Literatura" como apenas "Arte". Se houver notas separadas, use a de maior valor.
 - Retorne os dados em JSON seguindo rigorosamente o schema.
 
 TEXTO EXTRAÍDO:
