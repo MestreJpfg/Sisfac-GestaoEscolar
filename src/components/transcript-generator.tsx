@@ -100,6 +100,7 @@ export default function TranscriptGenerator() {
         }
 
         // Calcular cronograma completo de anos civis baseado na série atual
+        // Isso garante que todos os 9 anos (do 1º ao 9º) sejam preenchidos
         let trajectoryData = anosSeriesTemplate.map((serie, index) => {
             let yearValue = '';
             if (currentSerieIndex !== -1) {
