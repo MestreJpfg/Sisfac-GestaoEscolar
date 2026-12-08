@@ -50,6 +50,7 @@ INSTRUÇÕES IMPORTANTES:
 - Extraia a trajetória escolar completa presente na tabela correspondente.
 - Na matriz de notas, mapeie as médias finais de cada disciplina para a série correta.
 - UNIFIQUE "Arte" e "Arte/Literatura" como apenas "Arte". Se houver notas separadas, use a de maior valor.
+- Retorne as notas sempre como strings no formato decimal com vírgula (ex: "8,5", "10,0", "7,0").
 - Retorne os dados em JSON seguindo rigorosamente o schema.
 
 TEXTO EXTRAÍDO:
