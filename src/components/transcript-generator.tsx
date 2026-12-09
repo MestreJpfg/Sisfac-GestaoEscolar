@@ -1,15 +1,16 @@
+'use server';
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, query, doc, deleteDoc } from 'firebase/firestore';
+import { collection, query, doc, deleteDoc, getDoc } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
-import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, FileUp } from 'lucide-react';
+import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, FileUp, RefreshCcw } from 'lucide-react';
 import TranscriptPDFTemplate from './transcript-pdf-template';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -48,6 +49,43 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
+    // Função para buscar as notas mais recentes do boletim oficial do aluno
+    const refreshGradesFromBulletin = async (studentData: any) => {
+        if (!studentData?.rm || !firestore) return studentData;
+        
+        try {
+            const studentRef = doc(firestore, 'alunos', studentData.rm);
+            const studentSnap = await getDoc(studentRef);
+            
+            if (studentSnap.exists()) {
+                const latestStudent = studentSnap.data();
+                if (latestDataHasNewGrades(studentData.boletim, latestStudent.boletim)) {
+                    toast({
+                        title: "Sincronização de Notas",
+                        description: "O histórico foi atualizado com as médias mais recentes do boletim ativo."
+                    });
+                    return {
+                        ...studentData,
+                        boletim: {
+                            ...(studentData.boletim || {}),
+                            ...(latestStudent.boletim || {})
+                        }
+                    };
+                }
+            }
+        } catch (error) {
+            console.error("Erro ao sincronizar notas:", error);
+        }
+        return studentData;
+    };
+
+    const latestDataHasNewGrades = (currentBoletim: any, latestBoletim: any) => {
+        if (!latestBoletim) return false;
+        if (!currentBoletim) return true;
+        // Simples verificação de chaves de ano para decidir se houve mudança
+        return JSON.stringify(Object.keys(currentBoletim)) !== JSON.stringify(Object.keys(latestBoletim));
+    };
+
     // Pesquisa de Históricos Salvos
     useEffect(() => {
         if (!allTranscripts || debouncedSearchTerm.length < 3) {
@@ -84,9 +122,11 @@ export default function TranscriptGenerator() {
         return allStudents.filter(s => s.nome?.toLowerCase().includes(lower)).slice(0, 5);
     }, [debouncedStudentSearch, allStudents]);
 
-    const handleSelectSavedTranscript = (transcript: any) => {
-        setSelectedStudent(transcript);
-        setSearchTerm(transcript.nome || '');
+    const handleSelectSavedTranscript = async (transcript: any) => {
+        // Antes de selecionar, tenta buscar notas atualizadas
+        const refreshedTranscript = await refreshGradesFromBulletin(transcript);
+        setSelectedStudent(refreshedTranscript);
+        setSearchTerm(refreshedTranscript.nome || '');
         setSearchResults([]);
         setIsEditing(false);
     };
@@ -195,6 +235,15 @@ export default function TranscriptGenerator() {
         } finally {
             setDeletingTranscript(null);
         }
+    };
+
+    const handleEnterEditMode = async () => {
+        if (selectedStudent) {
+            // Nova checagem de notas ao entrar no modo de edição
+            const refreshed = await refreshGradesFromBulletin(selectedStudent);
+            setSelectedStudent(refreshed);
+        }
+        setIsEditing(true);
     };
 
     const handleGeneratePDF = async () => {
@@ -344,7 +393,7 @@ export default function TranscriptGenerator() {
                                     </>
                                 ) : (
                                      <>
-                                        <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)}>
+                                        <Button variant="secondary" size="sm" onClick={handleEnterEditMode}>
                                             <Edit className="mr-2 h-4 w-4" /> Editar Dados
                                         </Button>
                                         <Button size="sm" onClick={handleGeneratePDF} disabled={isGenerating}>

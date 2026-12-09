@@ -36,9 +36,6 @@ const DetailItem = ({ label, value, isEditing, field, onUpdate }: { label: strin
     );
 };
 
-/**
- * Normaliza strings para comparação rigorosa de disciplinas
- */
 const normalizeForMatch = (str: string): string => {
   if (typeof str !== 'string') return '';
   return str.trim().toLowerCase()
@@ -48,7 +45,6 @@ const normalizeForMatch = (str: string): string => {
 };
 
 const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student: any, isEditing?: boolean, onGradeChange?: (serie: string, disc: string, value: string) => void }) => {
-    // Lista compactada: Arte e Arte/Literatura unificadas em "Arte"
     const disciplinasBase = [
         "Arte", "Ciências", "Educação Física", "Ensino Religioso",
         "Geografia", "História", "Inglês", "Língua Portuguesa", "Matemática",
@@ -58,8 +54,6 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student
 
     const getNormalizedRow = (dbKey: string): string | null => {
         const n = normalizeForMatch(dbKey);
-        
-        // Mapeamentos específicos
         if (n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp') return "Língua Portuguesa";
         if (n === 'matematica' || n === 'mat') return "Matemática";
         if (n === 'ciencias' || n === 'cien' || n === 'cn' || n === 'ci') return "Ciências";
@@ -68,10 +62,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student
         if (n === 'ingles' || n === 'ing' || n.includes('inglesa')) return "Inglês";
         if (n.includes('fisica') || n === 'edf' || n === 'edfis') return "Educação Física";
         if (n.includes('religioso') || n === 'rel' || n === 'er' || n === 'ensrel') return "Ensino Religioso";
-        
-        // Unificação solicitada: Arte e Arte/Literatura viram apenas "Arte"
         if (n.includes('arte') || n.includes('artes') || n.includes('literatura') || n.includes('leitura') || n.includes('visual') || n.includes('artistica')) return "Arte";
-        
         return null;
     };
 
@@ -90,14 +81,12 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student
             
             if (yearKey && student.boletim?.[yearKey]?.notas) {
                 const yearNotas = student.boletim[yearKey].notas;
-                
                 Object.keys(yearNotas).forEach(dbKey => {
                     const targetRow = getNormalizedRow(dbKey);
                     if (targetRow) {
                         const notas = yearNotas[dbKey];
                         const media = calculateSubjectAverage(notas);
                         if (media !== null && !isNaN(media)) {
-                            // Forçar formato X,X
                             matrix[targetRow][serie] = media.toFixed(1).replace('.', ',');
                         }
                     }
@@ -121,11 +110,11 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student
                     <tr key={disciplina}>
                         <td className="border border-black p-1 font-medium align-middle">{disciplina}</td>
                         {anosSeries.map(serie => (
-                            <td key={`${disciplina}-${serie}`} className="border border-black p-0 text-center align-middle h-6">
+                            <td key={`${disciplina}-${serie}`} className="border border-black p-0 text-center align-middle h-7">
                                 {isEditing ? (
                                     <Input
                                         className={cn(
-                                            "h-full w-full text-[11px] p-0 text-center border-none rounded-none focus:ring-0",
+                                            "h-full w-full text-[11px] p-1 text-center border-none rounded-none focus:ring-0",
                                             "bg-white text-black"
                                         )}
                                         value={gradeData[disciplina]?.[serie] || ''}
@@ -195,11 +184,11 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
                 {rows.map((row: any, index: number) => (
                     <tr key={index}>
                         {['anoSerie', 'anoCivil', 'estabelecimento', 'municipioUF', 'resultado'].map(field => (
-                             <td key={field} className="border border-black p-0 text-center align-middle relative h-6">
+                             <td key={field} className="border border-black p-0 text-center align-middle relative h-7">
                                 {isEditing ? (
                                     <>
                                         <Input
-                                            className={cn("h-full w-full text-[11px] p-0 text-center border-none rounded-none focus:ring-0", "bg-white text-black")}
+                                            className={cn("h-full w-full text-[11px] p-1 text-center border-none rounded-none focus:ring-0", "bg-white text-black")}
                                             value={row[field as keyof typeof row] || ''}
                                             onChange={(e) => handleInputChange(index, field, e.target.value)}
                                             onFocus={() => {
@@ -279,7 +268,6 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             if (!newBoletim[targetYear].notas) newBoletim[targetYear].notas = {};
             if (!newBoletim[targetYear].info) newBoletim[targetYear].info = { serie };
             
-            // Usar normalização compatível com o banco para salvar
             const normalizedDiscKey = disciplina.toLowerCase()
               .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
               .replace(/[^a-z0-9]/g, '_');
