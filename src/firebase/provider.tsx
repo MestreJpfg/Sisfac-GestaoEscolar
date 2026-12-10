@@ -48,7 +48,7 @@ export interface FirebaseServicesAndUser {
 }
 
 // Return type for useUser() - specific to user auth state
-export interface UserHookResult { // Renamed from UserAuthHookResult for consistency if desired, or keep as UserAuthHookResult
+export interface UserHookResult { 
   user: User | null;
   isUserLoading: boolean;
   userError: Error | null;
@@ -68,26 +68,25 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
   storage,
 }) => {
   const [userAuthState, setUserAuthState] = useState<UserAuthState>({
-    user: null, // Start with null user
-    isUserLoading: true, // Start loading until first auth event
+    user: null, 
+    isUserLoading: true, 
     userError: null,
   });
 
   // Effect to subscribe to Firebase auth state changes
   useEffect(() => {
-    // This effect should only run once to set up the listener.
     const unsubscribe = onAuthStateChanged(
       auth,
-      (firebaseUser) => { // Auth state determined
+      (firebaseUser) => { 
         setUserAuthState({ user: firebaseUser, isUserLoading: false, userError: null });
       },
-      (error) => { // Auth listener error
+      (error) => { 
         console.error("FirebaseProvider: onAuthStateChanged error:", error);
         setUserAuthState({ user: null, isUserLoading: false, userError: error });
       }
     );
-    return () => unsubscribe(); // Cleanup
-  }, [auth]); // Depends only on the auth instance, which is stable.
+    return () => unsubscribe(); 
+  }, [auth]); 
 
   // Memoize the core services object. This object is stable and will not change.
   const stableServices = useMemo(() => ({
@@ -98,13 +97,11 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     storage,
   }), [firebaseApp, firestore, auth, storage]);
 
-  // Combine the stable services with the dynamic user state for the final context value.
-  // This ensures that components depending only on services (like useFirestore) do not
-  // re-render when the user state changes.
-  const contextValue: FirebaseContextState = {
+  // CRITICAL: Memoize the entire context value to prevent infinite re-renders in consumers
+  const contextValue: FirebaseContextState = useMemo(() => ({
     ...stableServices,
     ...userAuthState,
-  };
+  }), [stableServices, userAuthState]);
 
   return (
     <FirebaseContext.Provider value={contextValue}>
@@ -180,7 +177,7 @@ export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T | 
  * This provides the User object, loading status, and any auth errors.
  * @returns {UserHookResult} Object with user, isUserLoading, userError.
  */
-export const useUser = (): UserHookResult => { // Renamed from useAuthUser
-  const { user, isUserLoading, userError } = useFirebase(); // Leverages the main hook
+export const useUser = (): UserHookResult => { 
+  const { user, isUserLoading, userError } = useFirebase(); 
   return { user, isUserLoading, userError };
 };

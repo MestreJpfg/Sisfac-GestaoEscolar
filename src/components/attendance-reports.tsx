@@ -56,7 +56,10 @@ export default function AttendanceReports() {
     }, [firestore]);
 
     const { data: allStudentsData, isLoading: isLoadingStudentsOptions } = useCollection(studentsQuery);
-    const allStudents = useMemo(() => allStudentsData || EMPTY_ARRAY, [allStudentsData]);
+    
+    const allStudents = useMemo(() => {
+        return allStudentsData || EMPTY_ARRAY;
+    }, [allStudentsData]);
     
     // Daily Report State
     const [dailyFilters, setDailyFilters] = useState<ReportFilters>({ ensino: '', serie: '', classe: '', turno: '' });
@@ -67,11 +70,17 @@ export default function AttendanceReports() {
     // Individual Report State
     const [individualSearch, setIndividualSearch] = useState('');
     const debouncedSearch = useDebounce(individualSearch, 500);
-    const [searchedStudents, setSearchedStudents] = useState<any[]>(EMPTY_ARRAY);
     const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
     const [individualDateRange, setIndividualDateRange] = useState<DateRange | undefined>();
     const [individualReportData, setIndividualReportData] = useState<AttendanceRecord[]>(EMPTY_ARRAY);
     const [isLoadingIndividual, setIsLoadingIndividual] = useState(false);
+
+    // Optimized search results using useMemo
+    const searchedStudents = useMemo(() => {
+        if (debouncedSearch.length < 3 || !allStudents.length) return EMPTY_ARRAY;
+        const searchLower = debouncedSearch.toLowerCase();
+        return allStudents.filter(s => s.nome.toLowerCase().includes(searchLower)).slice(0, 5);
+    }, [debouncedSearch, allStudents]);
 
 
     const studentMap = useMemo(() => {
@@ -82,6 +91,7 @@ export default function AttendanceReports() {
     // Common filter logic
     const uniqueFilterOptions = useMemo(() => {
         if (!allStudents.length) return { ensinos: EMPTY_ARRAY, series: EMPTY_ARRAY, classes: EMPTY_ARRAY, turnos: EMPTY_ARRAY };
+        
         const getUniqueValues = (key: string, data: any[]) =>
           [...new Set(data.map(s => s[key]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
   
@@ -213,16 +223,6 @@ export default function AttendanceReports() {
         }
     };
 
-    useEffect(() => {
-        if (debouncedSearch.length < 3) {
-            setSearchedStudents(EMPTY_ARRAY);
-            return;
-        }
-        const searchLower = debouncedSearch.toLowerCase();
-        const results = allStudents.filter(s => s.nome.toLowerCase().includes(searchLower)).slice(0, 5);
-        setSearchedStudents(results);
-    }, [debouncedSearch, allStudents]);
-
     const exportToPDF = (data: any[], title: string, head: string[][], body: any[][], subtitle?: string) => {
         const doc = new jsPDF();
         doc.setFontSize(16);
@@ -325,7 +325,7 @@ export default function AttendanceReports() {
                         <Card className="absolute z-10 w-full mt-1">
                             <CardContent className="p-2">
                                 {searchedStudents.map(s => (
-                                    <div key={s.id} onClick={() => { setSelectedStudent(s); setIndividualSearch(s.nome); setSearchedStudents(EMPTY_ARRAY); }} className="p-2 hover:bg-muted rounded-md cursor-pointer">{s.nome}</div>
+                                    <div key={s.id} onClick={() => { setSelectedStudent(s); setIndividualSearch(s.nome); }} className="p-2 hover:bg-muted rounded-md cursor-pointer">{s.nome}</div>
                                 ))}
                             </CardContent>
                         </Card>

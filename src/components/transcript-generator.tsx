@@ -33,24 +33,7 @@ export default function TranscriptGenerator() {
 
     const { data: allTranscripts, isLoading: isLoadingTranscripts } = useCollection(transcriptsQuery);
 
-    // Extrair escolas únicas de todos os históricos para sugestões dinâmicas
-    const dynamicSchools = useMemo(() => {
-        if (!allTranscripts) return EMPTY_ARRAY;
-        const names = new Set<string>();
-        allTranscripts.forEach(t => {
-            if (t.trajectoryData && Array.isArray(t.trajectoryData)) {
-                t.trajectoryData.forEach((row: any) => {
-                    if (row.estabelecimento) {
-                        names.add(row.estabelecimento.trim());
-                    }
-                });
-            }
-        });
-        return Array.from(names).sort();
-    }, [allTranscripts]);
-
     const [searchTerm, setSearchTerm] = useState('');
-    const [searchResults, setSearchResults] = useState<any[]>(EMPTY_ARRAY);
     const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
@@ -67,23 +50,28 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Pesquisa de Históricos Salvos
-    useEffect(() => {
-        if (!allTranscripts || debouncedSearchTerm.length < 3) {
-            if (searchResults.length > 0) setSearchResults(EMPTY_ARRAY);
-            return;
-        }
+    // Optimized Search Results using useMemo instead of useEffect+useState to avoid loops
+    const searchResults = useMemo(() => {
+        if (!allTranscripts || debouncedSearchTerm.length < 3) return EMPTY_ARRAY;
         const lower = debouncedSearchTerm.toLowerCase();
-        const filtered = allTranscripts.filter(t => t.nome?.toLowerCase().includes(lower)).slice(0, 5);
-        
-        // Só atualiza se o resultado for diferente para evitar loops (compara apenas IDs)
-        const currentIds = searchResults.map(r => r.id).join(',');
-        const filteredIds = filtered.map(r => r.id).join(',');
-        
-        if (currentIds !== filteredIds) {
-            setSearchResults(filtered);
-        }
-    }, [debouncedSearchTerm, allTranscripts]); // Removido searchResults das dependências
+        return allTranscripts.filter(t => t.nome?.toLowerCase().includes(lower)).slice(0, 5);
+    }, [debouncedSearchTerm, allTranscripts]);
+
+    // Extrair escolas únicas de todos os históricos para sugestões dinâmicas
+    const dynamicSchools = useMemo(() => {
+        if (!allTranscripts) return EMPTY_ARRAY;
+        const names = new Set<string>();
+        allTranscripts.forEach(t => {
+            if (t.trajectoryData && Array.isArray(t.trajectoryData)) {
+                t.trajectoryData.forEach((row: any) => {
+                    if (row.estabelecimento) {
+                        names.add(row.estabelecimento.trim());
+                    }
+                });
+            }
+        });
+        return Array.from(names).sort();
+    }, [allTranscripts]);
 
     // Carregar Alunos para o Diálogo de Importação
     useEffect(() => {
@@ -115,7 +103,6 @@ export default function TranscriptGenerator() {
     const handleSelectSavedTranscript = async (transcript: any) => {
         setSelectedStudent(transcript);
         setSearchTerm(transcript.nome || '');
-        setSearchResults(EMPTY_ARRAY);
         setIsEditing(false);
     };
 
