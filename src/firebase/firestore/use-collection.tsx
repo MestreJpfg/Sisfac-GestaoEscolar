@@ -22,8 +22,8 @@ export interface UseCollectionResult<T> {
 }
 
 /**
- * Hook blindado contra referências instáveis.
- * Verifica a igualdade estrutural da consulta antes de reiniciar a subscrição.
+ * Hook blindado contra loops de renderização.
+ * Utiliza comparação profunda para evitar atualizações de estado desnecessárias.
  */
 export function useCollection<T = any>(
     targetRefOrQuery: CollectionReference<DocumentData> | Query<DocumentData> | null | undefined,
@@ -32,19 +32,18 @@ export function useCollection<T = any>(
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   
-  // Ref para rastrear o caminho e filtros da consulta para evitar loops
   const lastQueryKeyRef = useRef<string>("");
+  const lastDataHashRef = useRef<string>("");
 
   useEffect(() => {
     if (!targetRefOrQuery) {
-      if (data !== null) setData(null);
+      setData(prev => prev === null ? null : null);
       setIsLoading(false);
       return;
     }
 
-    // Gerar uma chave de consulta baseada apenas no caminho estrutural do Firestore
-    // Isso ignora se o objeto de consulta foi recriado mas aponta para o mesmo local.
-    const queryKey = (targetRefOrQuery as any)._query?.path?.toString() || "static_query";
+    // Tenta obter uma chave única para a consulta
+    const queryKey = (targetRefOrQuery as any)._query?.path?.toString() || JSON.stringify((targetRefOrQuery as any)._query || "static");
     
     if (queryKey === lastQueryKeyRef.current) {
         return; 
@@ -61,7 +60,12 @@ export function useCollection<T = any>(
           id: doc.id
         }));
         
-        setData(results);
+        const currentDataHash = JSON.stringify(results);
+        if (currentDataHash !== lastDataHashRef.current) {
+            lastDataHashRef.current = currentDataHash;
+            setData(results);
+        }
+        
         setError(null);
         setIsLoading(false);
       },
@@ -78,9 +82,7 @@ export function useCollection<T = any>(
       }
     );
 
-    return () => {
-        unsubscribe();
-    };
+    return () => unsubscribe();
   }, [targetRefOrQuery]);
 
   return { data, isLoading, error };

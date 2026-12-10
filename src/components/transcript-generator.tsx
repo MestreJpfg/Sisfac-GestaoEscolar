@@ -50,14 +50,17 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Pesquisa de Históricos Salvos (Derivada sem useEffect)
+    // Pesquisa de Históricos Salvos (Derivada via useMemo para evitar loops de renderização)
     const searchResults = useMemo(() => {
         if (!allTranscripts || debouncedSearchTerm.trim().length < 3) return EMPTY_ARRAY;
         const lower = debouncedSearchTerm.toLowerCase();
-        return allTranscripts.filter(t => t.nome?.toLowerCase().includes(lower)).slice(0, 5);
+        return allTranscripts.filter(t => 
+            t.nome?.toLowerCase().includes(lower) || 
+            t.rm?.toLowerCase().includes(lower)
+        ).slice(0, 5);
     }, [debouncedSearchTerm, allTranscripts]);
 
-    // Busca de alunos para importação
+    // Busca de alunos para importação manual
     useEffect(() => {
         if (!isNewTranscriptDialogOpen || !firestore) return;
         
@@ -77,6 +80,7 @@ export default function TranscriptGenerator() {
         fetchStudents();
     }, [isNewTranscriptDialogOpen, firestore]);
 
+    // Resultados da busca de alunos para novo histórico
     const studentResults = useMemo(() => {
         if (debouncedStudentSearch.length < 3) return EMPTY_ARRAY;
         const lower = debouncedStudentSearch.toLowerCase();
@@ -163,7 +167,7 @@ export default function TranscriptGenerator() {
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                             <Input
-                                placeholder="Nome do aluno..."
+                                placeholder="Pesquisar por nome ou RM..."
                                 className="pl-10"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -176,7 +180,7 @@ export default function TranscriptGenerator() {
                                             <div key={s.id} className="flex justify-between items-center p-2 hover:bg-accent rounded-md cursor-pointer group" onMouseDown={() => handleSelectSavedTranscript(s)}>
                                                 <div className="flex-1">
                                                     <p className="font-bold text-sm">{s.nome}</p>
-                                                    <p className="text-[10px] text-muted-foreground">Atualizado em: {s.updatedAt ? new Date(s.updatedAt).toLocaleDateString() : 'N/A'}</p>
+                                                    <p className="text-[10px] text-muted-foreground">RM: {s.rm} • Atualizado em: {s.updatedAt ? new Date(s.updatedAt).toLocaleDateString() : 'N/A'}</p>
                                                 </div>
                                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onMouseDown={(e) => { e.stopPropagation(); setDeletingTranscript(s); }}>
                                                     <Trash2 className="h-4 w-4" />
@@ -191,10 +195,10 @@ export default function TranscriptGenerator() {
                 </Card>
 
                 <Card className="bg-primary/5 border-primary/20">
-                    <CardHeader><CardTitle className="text-base">Ações Rápidas</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-base">Ações de Importação</CardTitle></CardHeader>
                     <CardContent className="space-y-2">
-                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsNewTranscriptDialogOpen(true)}><UserPlus className="mr-2 h-4 w-4" /> Importar Aluno</Button>
-                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsPdfImportDialogOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar PDFs</Button>
+                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsNewTranscriptDialogOpen(true)}><UserPlus className="mr-2 h-4 w-4" /> Novo Histórico Manual</Button>
+                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsPdfImportDialogOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar de PDFs Oficiais</Button>
                     </CardContent>
                 </Card>
             </div>
@@ -228,13 +232,18 @@ export default function TranscriptGenerator() {
 
             <Dialog open={isNewTranscriptDialogOpen} onOpenChange={setIsNewTranscriptDialogOpen}>
                 <DialogContent className="sm:max-w-md">
-                    <DialogHeader><DialogTitle>Importar Aluno</DialogTitle></DialogHeader>
+                    <DialogHeader><DialogTitle>Criar Novo Histórico</DialogTitle></DialogHeader>
                     <div className="space-y-4 py-4">
-                        <Input placeholder="Pesquisar aluno..." value={studentSearchTerm} onChange={(e) => setStudentSearchTerm(e.target.value)} />
+                        <Input placeholder="Pesquisar aluno ativo..." value={studentSearchTerm} onChange={(e) => setStudentSearchTerm(e.target.value)} />
                         <div className="space-y-2 max-h-60 overflow-y-auto">
-                            {studentResults.map(s => (
+                            {isSearchingStudents ? (
+                                <div className="flex justify-center p-4"><Loader2 className="animate-spin text-primary" /></div>
+                            ) : studentResults.map(s => (
                                 <div key={s.id} className="flex justify-between items-center p-3 border rounded-md hover:bg-accent cursor-pointer" onClick={() => { setSelectedStudent(s); setIsNewTranscriptDialogOpen(false); }}>
-                                    <div><p className="font-bold text-sm">{s.nome}</p></div>
+                                    <div>
+                                        <p className="font-bold text-sm">{s.nome}</p>
+                                        <p className="text-xs text-muted-foreground">RM: {s.rm} • {s.serie} {s.classe}</p>
+                                    </div>
                                     <UserPlus className="h-4 w-4 text-primary" />
                                 </div>
                             ))}
@@ -244,15 +253,20 @@ export default function TranscriptGenerator() {
             </Dialog>
 
             <Dialog open={isPdfImportDialogOpen} onOpenChange={setIsPdfImportDialogOpen}>
-                <DialogContent className="sm:max-w-lg"><TranscriptPdfImporter onComplete={() => setIsPdfImportDialogOpen(false)} /></DialogContent>
+                <DialogContent className="sm:max-w-lg">
+                    <TranscriptPdfImporter onComplete={() => setIsPdfImportDialogOpen(false)} />
+                </DialogContent>
             </Dialog>
 
             <AlertDialog open={!!deletingTranscript} onOpenChange={setDeletingTranscript(null)}>
                 <AlertDialogContent>
-                    <AlertDialogHeader><AlertDialogTitle>Eliminar Histórico?</AlertDialogTitle></AlertDialogHeader>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Eliminar Histórico?</AlertDialogTitle>
+                        <AlertDialogDescription>Esta ação apagará permanentemente o histórico guardado de <strong>{deletingTranscript?.nome}</strong>.</AlertDialogDescription>
+                    </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDeleteTranscript} className="bg-destructive">Eliminar</AlertDialogAction>
+                        <AlertDialogAction onClick={handleDeleteTranscript} className="bg-destructive hover:bg-destructive/90">Eliminar</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

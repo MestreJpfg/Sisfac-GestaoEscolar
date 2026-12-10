@@ -21,8 +21,8 @@ export interface UseDocResult<T> {
 }
 
 /**
- * Hook estabilizado para subscrição de documento único.
- * Evita loops de re-renderização monitorando rigidamente o caminho do documento.
+ * Hook blindado para subscrição de documento único.
+ * Evita loops de re-renderização através de comparação profunda do conteúdo.
  */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
@@ -30,11 +30,13 @@ export function useDoc<T = any>(
   const [data, setData] = useState<WithId<T> | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
+  
   const lastPathRef = useRef<string>("");
+  const lastDataHashRef = useRef<string>("");
 
   useEffect(() => {
     if (!memoizedDocRef) {
-      if (data !== null) setData(null);
+      setData(prev => prev === null ? null : null);
       setIsLoading(false);
       return;
     }
@@ -49,9 +51,16 @@ export function useDoc<T = any>(
       memoizedDocRef,
       (snapshot: DocumentSnapshot<DocumentData>) => {
         if (snapshot.exists()) {
-          setData({ ...(snapshot.data() as T), id: snapshot.id });
+          const docData = { ...(snapshot.data() as T), id: snapshot.id };
+          const currentDataHash = JSON.stringify(docData);
+          
+          if (currentDataHash !== lastDataHashRef.current) {
+              lastDataHashRef.current = currentDataHash;
+              setData(docData);
+          }
         } else {
           setData(null);
+          lastDataHashRef.current = "";
         }
         setError(null);
         setIsLoading(false);
@@ -68,9 +77,7 @@ export function useDoc<T = any>(
       }
     );
 
-    return () => {
-        unsubscribe();
-    };
+    return () => unsubscribe();
   }, [memoizedDocRef]);
 
   return { data, isLoading, error };
