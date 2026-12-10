@@ -365,7 +365,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                 return existingGrades.length > 0 ? existingGrades.reduce((a,b) => a+b, 0) / existingGrades.length : 7.0;
             };
 
-            anosSeries.forEach(serie => {
+            anosSeries.forEach((serie, sIndex) => {
                 const traj = prev.trajectoryData?.find((t: any) => t.anoSerie === serie);
                 const year = traj?.anoCivil;
                 if (!year) return;
@@ -375,8 +375,13 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
 
                 disciplinasBase.forEach(disc => {
                     const normKey = normalizeAcademicString(disc);
+                    
+                    // REGRA 2: Inglês deve iniciar apenas no 6º ANO (index 5 em diante)
+                    if (normKey === 'ingles' && sIndex < 5) return;
+
                     if (!newBoletim[year].notas[normKey]) newBoletim[year].notas[normKey] = {};
                     
+                    // REGRA 1: Nenhuma nota já preenchida deve ser substituída (apenas se for undefined ou null)
                     if (newBoletim[year].notas[normKey].mediaFinal === undefined || newBoletim[year].notas[normKey].mediaFinal === null) {
                         let finalVal = "0,0";
                         switch(profile) {
