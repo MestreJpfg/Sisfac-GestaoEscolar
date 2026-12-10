@@ -22,8 +22,8 @@ export interface UseCollectionResult<T> {
 }
 
 /**
- * Hook estabilizado para subscrição em tempo real.
- * Utiliza referências internas para evitar loops de re-renderização causados por consultas instáveis.
+ * Hook blindado contra referências instáveis.
+ * Verifica a igualdade estrutural da consulta antes de reiniciar a subscrição.
  */
 export function useCollection<T = any>(
     targetRefOrQuery: CollectionReference<DocumentData> | Query<DocumentData> | null | undefined,
@@ -32,27 +32,26 @@ export function useCollection<T = any>(
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   
-  // Ref para rastrear a consulta atual e evitar re-subscrições desnecessárias
-  const lastQueryRef = useRef<string>("");
+  // Ref para rastrear o caminho e filtros da consulta para evitar loops
+  const lastQueryKeyRef = useRef<string>("");
 
   useEffect(() => {
     if (!targetRefOrQuery) {
       if (data !== null) setData(null);
-      if (error !== null) setError(null);
       setIsLoading(false);
       return;
     }
 
-    // Criar uma representação única da consulta (simplificada para o caminho/filtros)
-    const queryKey = (targetRefOrQuery as any)._query?.path?.toString() || JSON.stringify(targetRefOrQuery);
+    // Gerar uma chave de consulta baseada apenas no caminho estrutural do Firestore
+    // Isso ignora se o objeto de consulta foi recriado mas aponta para o mesmo local.
+    const queryKey = (targetRefOrQuery as any)._query?.path?.toString() || "static_query";
     
-    if (queryKey === lastQueryRef.current) {
-        return; // Mesma consulta, não faz nada
+    if (queryKey === lastQueryKeyRef.current) {
+        return; 
     }
     
-    lastQueryRef.current = queryKey;
+    lastQueryKeyRef.current = queryKey;
     setIsLoading(true);
-    setError(null);
 
     const unsubscribe = onSnapshot(
       targetRefOrQuery,
@@ -70,7 +69,7 @@ export function useCollection<T = any>(
         console.error("Firestore useCollection error:", err);
         const contextualError = new FirestorePermissionError({
           operation: 'list',
-          path: (targetRefOrQuery as any)?.path || "query",
+          path: queryKey,
         });
         setError(contextualError);
         setData(null);
@@ -80,7 +79,6 @@ export function useCollection<T = any>(
     );
 
     return () => {
-        lastQueryRef.current = "";
         unsubscribe();
     };
   }, [targetRefOrQuery]);

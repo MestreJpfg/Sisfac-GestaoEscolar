@@ -4,7 +4,7 @@
 import { useMemo, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
+import { useUser, useFirestore, useDoc, useCollection } from '@/firebase';
 import { collection, query, doc, getDocs, limit, orderBy } from 'firebase/firestore';
 import { 
   Loader2, Users, UserCog, Megaphone, CalendarCheck, 
@@ -77,10 +77,6 @@ export default function DashboardPage() {
   const hasPermission = (permission: string) => {
     if (isAdmin) return true;
     if (!userProfile) return false;
-    if (permission.startsWith('view:')) {
-        const unified = permission.replace('view:', 'manage:');
-        if (profileDetails?.permissions?.[unified] === true || userProfile.customPermissions?.includes(unified)) return true;
-    }
     return userProfile.customPermissions?.includes(permission) || profileDetails?.permissions?.[permission] === true;
   };
   

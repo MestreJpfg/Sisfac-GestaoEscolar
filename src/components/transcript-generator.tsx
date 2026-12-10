@@ -25,7 +25,7 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    // Consultas memoizadas para estabilidade total
+    // Consulta memoizada para evitar re-subscrições infinitas
     const transcriptsQuery = useMemo(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -50,25 +50,12 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Pesquisa de Históricos Salvos (Derivada com useMemo)
+    // Pesquisa de Históricos Salvos usando useMemo (sem setState)
     const searchResults = useMemo(() => {
         if (!allTranscripts || debouncedSearchTerm.trim().length < 3) return EMPTY_ARRAY;
         const lower = debouncedSearchTerm.toLowerCase();
         return allTranscripts.filter(t => t.nome?.toLowerCase().includes(lower)).slice(0, 5);
     }, [debouncedSearchTerm, allTranscripts]);
-
-    const dynamicSchools = useMemo(() => {
-        if (!allTranscripts) return EMPTY_ARRAY;
-        const names = new Set<string>();
-        allTranscripts.forEach(t => {
-            if (t.trajectoryData && Array.isArray(t.trajectoryData)) {
-                t.trajectoryData.forEach((row: any) => {
-                    if (row.estabelecimento) names.add(row.estabelecimento.trim());
-                });
-            }
-        });
-        return Array.from(names).sort();
-    }, [allTranscripts]);
 
     // Busca de alunos para importação (Apenas quando o diálogo abre)
     useEffect(() => {
@@ -154,14 +141,6 @@ export default function TranscriptGenerator() {
             const transcriptImgHeight = (transcriptImgProps.height * pdfWidth) / transcriptImgProps.width;
             pdf.addImage(transcriptImgData, 'JPEG', 0, 0, pdfWidth, transcriptImgHeight);
             
-            const certificateElement = document.getElementById('certificate-page-wrapper');
-            if (certificateElement) {
-                const certificateCanvas = await html2canvas(certificateElement, { scale: 2, useCORS: true });
-                const certificateImgData = certificateCanvas.toDataURL('image/jpeg', 0.98);
-                pdf.addPage([297, 210], 'l');
-                pdf.addImage(certificateImgData, 'JPEG', 0, 0, pdf.internal.pageSize.getWidth(), pdf.internal.pageSize.getHeight());
-            }
-            
             pdf.save(`Historico_${selectedStudent.nome.replace(/\s+/g, '_')}.pdf`);
         } catch (error) {
             toast({ variant: "destructive", title: "Erro ao Gerar PDF" });
@@ -242,7 +221,7 @@ export default function TranscriptGenerator() {
                         </div>
                     </CardHeader>
                     <CardContent className="p-0 overflow-auto flex justify-center bg-gray-100 py-6">
-                        <TranscriptPDFTemplate student={selectedStudent} isEditing={isEditing} onStudentChange={setSelectedStudent} extraSchools={dynamicSchools} />
+                        <TranscriptPDFTemplate student={selectedStudent} isEditing={isEditing} onStudentChange={setSelectedStudent} />
                     </CardContent>
                 </Card>
             )}

@@ -22,7 +22,7 @@ export interface UseDocResult<T> {
 
 /**
  * Hook estabilizado para subscrição de documento único.
- * Evita loops de re-renderização monitorando o caminho do documento.
+ * Evita loops de re-renderização monitorando rigidamente o caminho do documento.
  */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
@@ -36,7 +36,6 @@ export function useDoc<T = any>(
     if (!memoizedDocRef) {
       if (data !== null) setData(null);
       setIsLoading(false);
-      setError(null);
       return;
     }
 
@@ -45,7 +44,6 @@ export function useDoc<T = any>(
     
     lastPathRef.current = currentPath;
     setIsLoading(true);
-    setError(null);
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
@@ -71,7 +69,6 @@ export function useDoc<T = any>(
     );
 
     return () => {
-        lastPathRef.current = "";
         unsubscribe();
     };
   }, [memoizedDocRef]);
