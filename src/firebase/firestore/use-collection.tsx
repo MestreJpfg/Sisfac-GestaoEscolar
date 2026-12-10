@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -29,12 +30,14 @@ export function useCollection<T = any>(
   const lastDataHashRef = useRef<string>("");
   const activeQueryKeyRef = useRef<string | null>(null);
 
+  // Calcula uma chave única baseada no caminho e filtros para evitar loops por mudança de referência de objeto
   const queryKey = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
         const path = q.path || (q._query?.path?.segments?.join('/')) || "dynamic";
-        const filtersStr = q._query?.filters ? JSON.stringify(q._query.filters) : "";
+        // Stringify filters safely to detect actual changes in the query logic
+        const filtersStr = q._query?.filters ? JSON.stringify(q._query.filters, (k, v) => typeof v === 'function' ? undefined : v) : "";
         return `${path}|${filtersStr}`;
     } catch (e) {
         return "stable_query_key";
@@ -50,10 +53,13 @@ export function useCollection<T = any>(
         return;
     }
 
+    // Se a chave for a mesma, não reiniciamos a subscrição nem o loading
     if (queryKey === activeQueryKeyRef.current) return;
 
     activeQueryKeyRef.current = queryKey;
-    setIsLoading(true);
+    
+    // Apenas definimos loading se não tivermos dados prévios para evitar flickering
+    if (!data) setIsLoading(true);
     
     const unsubscribe = onSnapshot(
       targetRefOrQuery,
@@ -85,7 +91,7 @@ export function useCollection<T = any>(
     );
 
     return () => unsubscribe();
-  }, [queryKey, targetRefOrQuery]); 
+  }, [queryKey]); // Depende apenas da chave estável
 
   return { data, isLoading, error };
 }

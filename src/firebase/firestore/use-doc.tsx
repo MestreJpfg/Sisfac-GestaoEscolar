@@ -1,3 +1,4 @@
+
 'use client';
     
 import { useState, useEffect, useRef } from 'react';
@@ -42,7 +43,7 @@ export function useDoc<T = any>(
     if (docPath === activePathRef.current) return;
 
     activePathRef.current = docPath;
-    setIsLoading(true);
+    if (!data) setIsLoading(true);
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
@@ -77,7 +78,7 @@ export function useDoc<T = any>(
     );
 
     return () => unsubscribe();
-  }, [docPath, memoizedDocRef]); 
+  }, [docPath]); // Depende apenas do caminho do documento
 
   return { data, isLoading, error };
 }

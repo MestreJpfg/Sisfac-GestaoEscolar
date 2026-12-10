@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -66,7 +67,7 @@ export default function AttendanceManager() {
         if (!allStudents.length) return { ensinos: EMPTY_ARRAY, series: EMPTY_ARRAY, classes: EMPTY_ARRAY, turnos: EMPTY_ARRAY };
         
         const getUniqueValues = (key: string, data: any[]) =>
-            [...new Set(data.map(s => String(s[key] || '').trim().toUpperCase()).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
+            [...new Set(data.map(s => normalize(s[key])).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
 
         let filteredForOptions = allStudents;
         const ensinos = getUniqueValues('ensino', filteredForOptions);
@@ -87,7 +88,6 @@ export default function AttendanceManager() {
         return !!(filters.ensino && filters.serie && filters.classe && filters.turno);
     }, [filters]);
 
-    // Cálculo síncrono da lista de alunos para evitar loops de estado
     const studentsInClass = useMemo(() => {
         if (!isClassSelected || allStudents.length === 0) return EMPTY_ARRAY;
         return allStudents.filter(s => 
@@ -103,15 +103,6 @@ export default function AttendanceManager() {
         return `${normalize(filters.ensino)}-${normalize(filters.serie)}-${normalize(filters.classe)}-${normalize(filters.turno)}`.replace(/\s+/g, '_');
     }, [isClassSelected, filters]);
 
-    const handleStatusChange = (studentId: string, status: AttendanceStatus) => {
-        setAttendance(prev => {
-            const next = new Map(prev);
-            next.set(studentId, status);
-            return next;
-        });
-    };
-
-    // Sincronização de dados de presença existentes
     useEffect(() => {
         const fetchAttendance = async () => {
             if (!firestore || !classId || !selectedDate || studentsInClass.length === 0) {
@@ -205,20 +196,30 @@ export default function AttendanceManager() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                        <Select value={filters.ensino} onValueChange={(v) => handleFilterChange('ensino', v)}>
-                            <SelectTrigger><SelectValue placeholder="Ensino..." /></SelectTrigger>
-                            <SelectContent>{uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                        <Select value={filters.ensino} onValueChange={(v) => handleFilterChange('ensino', v)} disabled={isLoadingAll}>
+                            <SelectTrigger>
+                                <SelectValue placeholder={isLoadingAll ? "A carregar..." : "Ensino..."} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                            </SelectContent>
                         </Select>
-                        <Select value={filters.serie} onValueChange={(v) => handleFilterChange('serie', v)} disabled={!filters.ensino}>
-                            <SelectTrigger><SelectValue placeholder="Série..." /></SelectTrigger>
+                        <Select value={filters.serie} onValueChange={(v) => handleFilterChange('serie', v)} disabled={!filters.ensino || isLoadingAll}>
+                            <SelectTrigger>
+                                <SelectValue placeholder={isLoadingAll ? "A carregar..." : "Série..."} />
+                            </SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Select value={filters.classe} onValueChange={(v) => handleFilterChange('classe', v)} disabled={!filters.serie}>
-                            <SelectTrigger><SelectValue placeholder="Classe..." /></SelectTrigger>
+                        <Select value={filters.classe} onValueChange={(v) => handleFilterChange('classe', v)} disabled={!filters.serie || isLoadingAll}>
+                            <SelectTrigger>
+                                <SelectValue placeholder={isLoadingAll ? "A carregar..." : "Classe..."} />
+                            </SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Select value={filters.turno} onValueChange={(v) => handleFilterChange('turno', v)} disabled={!filters.classe}>
-                            <SelectTrigger><SelectValue placeholder="Turno..." /></SelectTrigger>
+                        <Select value={filters.turno} onValueChange={(v) => handleFilterChange('turno', v)} disabled={!filters.classe || isLoadingAll}>
+                            <SelectTrigger>
+                                <SelectValue placeholder={isLoadingAll ? "A carregar..." : "Turno..."} />
+                            </SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
                         <Popover>
@@ -262,7 +263,7 @@ export default function AttendanceManager() {
                                             <span className="font-medium">{student.nome}</span>
                                             {student.nee && <Badge variant="destructive" className="text-[10px] h-5">AEE</Badge>}
                                         </div>
-                                        <RadioGroup value={attendance.get(student.id) || 'Presente'} onValueChange={(value) => handleStatusChange(student.id, value as AttendanceStatus)} className="flex items-center gap-4">
+                                        <RadioGroup value={attendance.get(student.id) || 'Presente'} onValueChange={(value) => setAttendance(prev => new Map(prev).set(student.id, value as AttendanceStatus))} className="flex items-center gap-4">
                                             <div className="flex items-center space-x-2"><RadioGroupItem value="Presente" id={`p-${student.id}`} /><Label htmlFor={`p-${student.id}`} className="text-green-600">Presente</Label></div>
                                             <div className="flex items-center space-x-2"><RadioGroupItem value="Ausente" id={`a-${student.id}`} /><Label htmlFor={`a-${student.id}`} className="text-red-600">Ausente</Label></div>
                                             <div className="flex items-center space-x-2"><RadioGroupItem value="Justificado" id={`j-${student.id}`} /><Label htmlFor={`j-${student.id}`} className="text-yellow-600">Justificado</Label></div>

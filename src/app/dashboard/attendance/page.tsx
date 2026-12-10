@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -6,7 +7,7 @@ import AuthGuard from "@/components/auth-guard";
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UserNav } from '@/components/user-nav';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, CalendarCheck } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, Loader2 } from 'lucide-react';
 import AppFooter from '@/components/app-footer';
 import AttendanceManager from '@/components/attendance-manager';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -24,21 +25,32 @@ export default function AttendancePage() {
         if (!user || !firestore) return null;
         return doc(firestore, 'users', user.uid);
     }, [user, firestore]);
-    const { data: userProfile } = useDoc(userDocRef);
+    const { data: userProfile, isLoading: isProfileLoading } = useDoc(userDocRef);
 
     const profileDocRef = useMemoFirebase(() => {
         if (!userProfile?.profileId || !firestore) return null;
         return doc(firestore, 'profiles', userProfile.profileId);
     }, [userProfile, firestore]);
-    const { data: profileDetails } = useDoc(profileDocRef);
+    const { data: profileDetails, isLoading: isProfileDetailsLoading } = useDoc(profileDocRef);
+
+    const isLoadingPermissions = isProfileLoading || isProfileDetailsLoading;
 
     const canViewReports = useMemo(() => {
         if (!userProfile || !firestore) return false;
+        
+        // Verificação de Administrador Mestre por Email
+        const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com', 'mestrejp@hotmail.com'];
+        if (user?.email && adminEmails.includes(user.email.toLowerCase())) return true;
+
         if (userProfile.profileId === 'Administrador' || userProfile.profileId === 'Administrador(a)') {
             return true;
         }
-        return profileDetails?.permissions?.['manage:attendance'] || userProfile.customPermissions?.includes('manage:attendance');
-    }, [userProfile, profileDetails, firestore]);
+        
+        const hasCustomPermission = userProfile.customPermissions?.includes('manage:attendance');
+        const hasProfilePermission = profileDetails?.permissions?.['manage:attendance'] === true;
+        
+        return hasCustomPermission || hasProfilePermission;
+    }, [userProfile, profileDetails, firestore, user?.email]);
     
     return (
         <AuthGuard>
@@ -65,7 +77,13 @@ export default function AttendancePage() {
 
                 <main className="flex-1 py-8">
                     <div className="container">
-                       <Tabs defaultValue="registro" className="w-full">
+                       {isLoadingPermissions ? (
+                           <div className="flex h-64 flex-col items-center justify-center space-y-4">
+                               <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                               <p className="text-muted-foreground">A carregar permissões...</p>
+                           </div>
+                       ) : (
+                        <Tabs defaultValue="registro" className="w-full">
                           <TabsList className={`grid w-full ${canViewReports ? 'grid-cols-2' : 'grid-cols-1'} max-w-lg mx-auto`}>
                             <TabsTrigger value="registro">Registo Diário</TabsTrigger>
                             {canViewReports && <TabsTrigger value="relatorios">Relatórios</TabsTrigger>}
@@ -79,6 +97,7 @@ export default function AttendancePage() {
                             </TabsContent>
                           )}
                         </Tabs>
+                       )}
                     </div>
                 </main>
                 <AppFooter />
