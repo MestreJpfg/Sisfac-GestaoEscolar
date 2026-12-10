@@ -1,9 +1,8 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, query, doc, deleteDoc, getDoc } from 'firebase/firestore';
+import { collection, query, doc, deleteDoc, getDocs } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useToast } from '@/hooks/use-toast';
@@ -67,7 +66,6 @@ export default function TranscriptGenerator() {
         const fetchStudents = async () => {
             setIsSearchingStudents(true);
             try {
-                const { getDocs } = await import('firebase/firestore');
                 const q = query(collection(firestore, 'alunos'));
                 const snapshot = await getDocs(q);
                 setAllStudents(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
@@ -79,6 +77,49 @@ export default function TranscriptGenerator() {
         };
         fetchStudents();
     }, [isNewTranscriptDialogOpen, firestore]);
+
+    const handleImportStudent = (student: any) => {
+        // Criar dados de trajetória baseados no histórico (boletim) do aluno
+        const years = student.boletim ? Object.keys(student.boletim).sort((a, b) => parseInt(a) - parseInt(b)) : [];
+        const trajectoryData = years.map(year => {
+            const yearData = student.boletim[year];
+            return {
+                anoSerie: yearData.info?.serie || '',
+                anoCivil: year,
+                estabelecimento: yearData.info?.estabelecimento || 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES',
+                municipioUF: yearData.info?.municipioUF || 'Fortaleza/CE',
+                resultado: yearData.info?.resultado || 'Aprovado'
+            };
+        });
+
+        // Se o aluno não tiver trajetória, criar uma entrada para o ano atual
+        if (trajectoryData.length === 0) {
+            trajectoryData.push({
+                anoSerie: student.serie || '',
+                anoCivil: new Date().getFullYear().toString(),
+                estabelecimento: 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES',
+                municipioUF: 'Fortaleza/CE',
+                resultado: 'Aprovado'
+            });
+        }
+
+        const newTranscript = {
+            id: String(student.rm || student.id),
+            rm: String(student.rm || student.id),
+            nome: student.nome || '',
+            data_nascimento: student.data_nascimento || '',
+            cpf_aluno: student.cpf_aluno || '',
+            filiacao_1: student.filiacao_1 || '',
+            filiacao_2: student.filiacao_2 || '',
+            trajectoryData,
+            boletim: student.boletim || {}
+        };
+
+        setSelectedStudent(newTranscript);
+        setSearchTerm(student.nome);
+        setIsNewTranscriptDialogOpen(false);
+        setIsEditing(true); // Permitir ajustes imediatos
+    };
 
     const handleSelectSavedTranscript = async (transcript: any) => {
         setSelectedStudent(transcript);
