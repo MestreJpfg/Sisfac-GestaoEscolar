@@ -72,6 +72,7 @@ export default function GradesManager() {
         return !!(filters.ensino && filters.serie && filters.classe && filters.turno && selectedDiscipline && selectedYear);
     }, [filters, selectedDiscipline, selectedYear]);
 
+    // Alunos da turma agora calculados via useMemo para estabilidade total
     const studentsInClass = useMemo(() => {
         if (!isReadyToLoad) return EMPTY_ARRAY;
         return allStudents.filter(s => 

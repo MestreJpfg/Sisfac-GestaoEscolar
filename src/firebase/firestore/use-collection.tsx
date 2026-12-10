@@ -23,7 +23,7 @@ export interface UseCollectionResult<T> {
 
 /**
  * Hook blindado para subscrição de coleções do Firestore.
- * Utiliza comparação profunda dos dados para evitar ciclos de renderização.
+ * Utiliza comparação profunda dos dados e chaves de consulta estáveis para evitar loops.
  */
 export function useCollection<T = any>(
     targetRefOrQuery: CollectionReference<DocumentData> | Query<DocumentData> | null | undefined,
@@ -33,11 +33,11 @@ export function useCollection<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   
   const lastDataHashRef = useRef<string>("");
+  const lastQueryKeyRef = useRef<string | null>(null);
 
   const queryKey = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
-        // Gera uma chave estável baseada na estrutura da query
         const internalQuery = (targetRefOrQuery as any)._query;
         return internalQuery?.path?.toString() || JSON.stringify(internalQuery || "static");
     } catch (e) {
@@ -49,11 +49,15 @@ export function useCollection<T = any>(
     if (!targetRefOrQuery || !queryKey) {
       setData(null);
       setIsLoading(false);
+      lastQueryKeyRef.current = null;
       return;
     }
 
     // Só reinicia o carregamento se a query mudou de fato
-    setIsLoading(true);
+    if (queryKey !== lastQueryKeyRef.current) {
+        setIsLoading(true);
+        lastQueryKeyRef.current = queryKey;
+    }
 
     const unsubscribe = onSnapshot(
       targetRefOrQuery,

@@ -55,21 +55,25 @@ export default function AttendanceReports() {
     }, [firestore]);
 
     const { data: allStudentsData, isLoading: isLoadingStudentsOptions } = useCollection(studentsQuery);
-    const allStudents = useMemo(() => allStudentsData || EMPTY_ARRAY, [allStudentsData]);
     
+    const allStudents = useMemo(() => {
+        return allStudentsData || EMPTY_ARRAY;
+    }, [allStudentsData]);
+    
+    // Daily Report State
     const [dailyFilters, setDailyFilters] = useState<ReportFilters>({ ensino: '', serie: '', classe: '', turno: '' });
     const [dailyDate, setDailyDate] = useState<Date | undefined>(new Date());
     const [dailyReportData, setDailyReportData] = useState<AttendanceRecord[]>(EMPTY_ARRAY);
     const [isLoadingDaily, setIsLoadingDaily] = useState(false);
 
+    // Individual Report State
     const [individualSearch, setIndividualSearch] = useState('');
     const debouncedSearch = useDebounce(individualSearch, 500);
-    const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
     const [individualDateRange, setIndividualDateRange] = useState<DateRange | undefined>();
     const [individualReportData, setIndividualReportData] = useState<AttendanceRecord[]>(EMPTY_ARRAY);
     const [isLoadingIndividual, setIsLoadingIndividual] = useState(false);
 
-    // Pesquisa de alunos via useMemo (Impede loops de re-render)
+    // Pesquisa de alunos via useMemo (Impede loops de re-render ao derivar dados de forma estável)
     const searchedStudents = useMemo(() => {
         if (debouncedSearch.length < 3 || !allStudents.length) return EMPTY_ARRAY;
         const lower = debouncedSearch.toLowerCase();
@@ -78,6 +82,7 @@ export default function AttendanceReports() {
 
     const uniqueFilterOptions = useMemo(() => {
         if (!allStudents.length) return { ensinos: EMPTY_ARRAY, series: EMPTY_ARRAY, classes: EMPTY_ARRAY, turnos: EMPTY_ARRAY };
+        
         const getUniqueValues = (key: string, data: any[]) =>
           [...new Set(data.map(s => s[key]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
   
@@ -139,10 +144,11 @@ export default function AttendanceReports() {
     };
 
     const generateIndividualReport = async () => {
-        if (!firestore || !selectedStudent || !individualDateRange?.from || !individualDateRange?.to) return;
+        const selectedId = allStudents.find(s => s.nome === individualSearch)?.id;
+        if (!firestore || !selectedId || !individualDateRange?.from || !individualDateRange?.to) return;
         setIsLoadingIndividual(true);
         try {
-            const q = query(collection(firestore, 'attendance'), where('studentId', '==', selectedStudent.id), where('date', '>=', format(individualDateRange.from, 'yyyy-MM-dd')), where('date', '<=', format(individualDateRange.to, 'yyyy-MM-dd')), orderBy('date', 'asc'));
+            const q = query(collection(firestore, 'attendance'), where('studentId', '==', selectedId), where('date', '>=', format(individualDateRange.from, 'yyyy-MM-dd')), where('date', '<=', format(individualDateRange.to, 'yyyy-MM-dd')), orderBy('date', 'asc'));
             const snap = await getDocs(q);
             setIndividualReportData(snap.docs.map(doc => doc.data() as AttendanceRecord));
         } finally {
@@ -193,12 +199,12 @@ export default function AttendanceReports() {
                     <CardHeader><CardTitle>Relatório Individual</CardTitle></CardHeader>
                     <CardContent className="space-y-4">
                         <div className="relative">
-                            <Input placeholder="Pesquisar aluno..." value={individualSearch} onChange={e => {setIndividualSearch(e.target.value); setSelectedStudent(null);}} />
-                            {individualSearch && searchedStudents.length > 0 && !selectedStudent && (
-                                <Card className="absolute z-10 w-full mt-1 shadow-lg"><CardContent className="p-2">{searchedStudents.map(s => (<div key={s.id} onClick={() => { setSelectedStudent(s); setIndividualSearch(s.nome); }} className="p-2 hover:bg-muted rounded-md cursor-pointer">{s.nome}</div>))}</CardContent></Card>
+                            <Input placeholder="Pesquisar aluno..." value={individualSearch} onChange={e => setIndividualSearch(e.target.value)} />
+                            {individualSearch && searchedStudents.length > 0 && !allStudents.some(s => s.nome === individualSearch) && (
+                                <Card className="absolute z-10 w-full mt-1 shadow-lg"><CardContent className="p-2">{searchedStudents.map(s => (<div key={s.id} onClick={() => setIndividualSearch(s.nome)} className="p-2 hover:bg-muted rounded-md cursor-pointer">{s.nome}</div>))}</CardContent></Card>
                             )}
                         </div>
-                        <Button onClick={generateIndividualReport} disabled={isLoadingIndividual || !selectedStudent}>Gerar</Button>
+                        <Button onClick={generateIndividualReport} disabled={isLoadingIndividual}>Gerar</Button>
                         {individualReportData.length > 0 && (
                             <Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>{individualReportData.map(r => <TableRow key={r.id}><TableCell>{r.date}</TableCell><TableCell>{r.status}</TableCell></TableRow>)}</TableBody></Table>
                         )}

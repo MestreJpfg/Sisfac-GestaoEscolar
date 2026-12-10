@@ -22,7 +22,7 @@ export interface UseDocResult<T> {
 
 /**
  * Hook otimizado para subscrição de documento único.
- * Utiliza o caminho do documento como dependência estável para evitar loops.
+ * Utiliza o caminho do documento e hash de dados para evitar loops de renderização.
  */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
@@ -32,17 +32,20 @@ export function useDoc<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   
   const lastDataHashRef = useRef<string>("");
+  const lastDocPathRef = useRef<string | null>(null);
   const docPath = memoizedDocRef?.path || null;
 
   useEffect(() => {
     if (!memoizedDocRef || !docPath) {
       setData(null);
       setIsLoading(false);
+      lastDocPathRef.current = null;
       return;
     }
 
-    if (data === null) {
+    if (docPath !== lastDocPathRef.current) {
         setIsLoading(true);
+        lastDocPathRef.current = docPath;
     }
 
     const unsubscribe = onSnapshot(
@@ -76,7 +79,7 @@ export function useDoc<T = any>(
     );
 
     return () => unsubscribe();
-  }, [docPath]); // Depende do caminho estável, não da referência do objeto docRef
+  }, [docPath]); 
 
   return { data, isLoading, error };
 }

@@ -86,7 +86,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
             }
         });
         return matrix;
-    }, [student]);
+    }, [student?.boletim, student?.trajectoryData]); // Dependências específicas para estabilidade
 
     return (
         <div className="space-y-2">
