@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useFirestore, useCollection } from '@/firebase';
 import { collection, query, doc, deleteDoc, getDocs } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -24,7 +25,7 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    // Consulta de históricos guardados (Memoizada para estabilidade)
+    // Consulta memoizada para evitar instabilidade no useCollection
     const transcriptsQuery = useMemo(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -48,7 +49,7 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Resultados de pesquisa de históricos (Derivados síncronos)
+    // Filtragem síncrona via useMemo (Impede loops de re-renderizações)
     const searchResults = useMemo(() => {
         if (!allTranscripts || debouncedSearchTerm.trim().length < 3) return EMPTY_ARRAY;
         const lower = debouncedSearchTerm.toLowerCase();
@@ -58,7 +59,14 @@ export default function TranscriptGenerator() {
         ).slice(0, 5);
     }, [debouncedSearchTerm, allTranscripts]);
 
-    // Carregar lista de alunos sob demanda
+    // Resultados de pesquisa de alunos para novo histórico
+    const studentResults = useMemo(() => {
+        if (debouncedStudentSearch.length < 3) return EMPTY_ARRAY;
+        const lower = debouncedStudentSearch.toLowerCase();
+        return allStudents.filter(s => s.nome?.toLowerCase().includes(lower)).slice(0, 5);
+    }, [debouncedStudentSearch, allStudents]);
+
+    // Carregar alunos apenas quando o diálogo abrir para poupar recursos e evitar loops
     useEffect(() => {
         if (!isNewTranscriptDialogOpen || !firestore || allStudents.length > 0) return;
         
@@ -77,17 +85,11 @@ export default function TranscriptGenerator() {
         fetchStudents();
     }, [isNewTranscriptDialogOpen, firestore, allStudents.length]);
 
-    const studentResults = useMemo(() => {
-        if (debouncedStudentSearch.length < 3) return EMPTY_ARRAY;
-        const lower = debouncedStudentSearch.toLowerCase();
-        return allStudents.filter(s => s.nome?.toLowerCase().includes(lower)).slice(0, 5);
-    }, [debouncedStudentSearch, allStudents]);
-
-    const handleSelectSavedTranscript = (transcript: any) => {
+    const handleSelectSavedTranscript = useCallback((transcript: any) => {
         setSelectedStudent(transcript);
         setSearchTerm(transcript.nome || '');
         setIsEditing(false);
-    };
+    }, []);
 
     const handleSaveTranscript = async () => {
         if (!firestore || !selectedStudent) return;
@@ -193,7 +195,7 @@ export default function TranscriptGenerator() {
                 </Card>
 
                 <Card className="bg-primary/5 border-primary/20">
-                    <CardHeader><CardTitle className="text-base">Importação</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-base">Novas Opções</CardTitle></CardHeader>
                     <CardContent className="space-y-2">
                         <Button className="w-full justify-start" variant="outline" onClick={() => setIsNewTranscriptDialogOpen(true)}><UserPlus className="mr-2 h-4 w-4" /> Novo Manual</Button>
                         <Button className="w-full justify-start" variant="outline" onClick={() => setIsPdfImportDialogOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar de PDF</Button>

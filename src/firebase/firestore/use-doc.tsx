@@ -21,8 +21,7 @@ export interface UseDocResult<T> {
 }
 
 /**
- * A robust hook for subscribing to a single Firestore document.
- * Uses path stability and deep data comparison to prevent infinite render loops.
+ * Hook blindado para subscrição de um único documento do Firestore.
  */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
@@ -43,7 +42,6 @@ export function useDoc<T = any>(
       return;
     }
 
-    // Critical: Only proceed if the document path has actually changed
     if (docPath === lastDocPathRef.current) {
         return;
     }
@@ -75,16 +73,15 @@ export function useDoc<T = any>(
           path: docPath,
         });
         setError(contextualError);
-        setData(null);
-        setIsLoading(false);
         if (err.code === 'permission-denied') {
             errorEmitter.emit('permission-error', contextualError);
         }
+        setIsLoading(false);
       }
     );
 
     return () => unsubscribe();
-  }, [docPath, memoizedDocRef]); 
+  }, [docPath]); // Depende apenas do caminho estável
 
   return { data, isLoading, error };
 }

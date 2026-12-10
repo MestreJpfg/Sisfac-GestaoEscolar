@@ -7,18 +7,15 @@ import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useCollection } from '@/firebase';
 import { collection, query, doc, getDocs, limit, orderBy } from 'firebase/firestore';
 import { 
-  Loader2, Users, UserCog, Megaphone, CalendarCheck, 
-  NotebookText, Gamepad2, History, ShieldAlert, 
-  Briefcase, LayoutGrid, FileText, GitBranch, Database, 
-  Award, ScrollText
+  Loader2, Users, Briefcase, CalendarCheck, 
+  NotebookText, ShieldAlert, LayoutGrid, FileText, 
+  GitBranch, Database
 } from 'lucide-react';
 import { UserNav } from '@/components/user-nav';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import AuthGuard from '@/components/auth-guard';
 import AppFooter from '@/components/app-footer';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { NotificationCenter } from '@/components/notification-center';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
@@ -39,9 +36,7 @@ import {
 } from '@dnd-kit/sortable';
 import { SortableStatCard } from '@/components/sortable-stat-card';
 
-type CardId = 'students' | 'servidores' | 'attendance' | 'grades' | 'occurrences' | 'classes' | 'transcript' | 'migration' | 'database' | 'games';
-
-const EMPTY_ARRAY: any[] = [];
+type CardId = 'students' | 'servidores' | 'attendance' | 'grades' | 'occurrences' | 'classes' | 'transcript' | 'migration' | 'database';
 
 export default function DashboardPage() {
   const { user, isUserLoading } = useUser();
@@ -87,16 +82,15 @@ export default function DashboardPage() {
     classes: hasPermission('manage:students'),
     transcript: hasPermission('manage:transcript'),
     migration: hasPermission('manage:migration'),
-    database: hasPermission('manage:database'),
-    games: true 
+    database: hasPermission('manage:database')
   }), [isAdmin, userProfile, profileDetails]);
 
   useEffect(() => {
     if (!isPermissionsLoading && userProfile) {
-        const defaultOrder: CardId[] = ['students', 'servidores', 'attendance', 'grades', 'occurrences', 'classes', 'transcript', 'migration', 'database', 'games'];
+        const defaultOrder: CardId[] = ['students', 'servidores', 'attendance', 'grades', 'occurrences', 'classes', 'transcript', 'migration', 'database'];
         const savedOrder = userProfile.dashboardOrder as CardId[];
         if (savedOrder && Array.isArray(savedOrder)) {
-            const combinedOrder = [...savedOrder];
+            const combinedOrder = [...savedOrder].filter(id => defaultOrder.includes(id)) as CardId[];
             defaultOrder.forEach(id => { if (!combinedOrder.includes(id)) combinedOrder.push(id); });
             setCardOrder(combinedOrder);
         } else {
@@ -104,12 +98,6 @@ export default function DashboardPage() {
         }
     }
   }, [isPermissionsLoading, userProfile?.dashboardOrder]);
-
-  const occurrencesQuery = useMemo(() => {
-    if (!firestore || !permissions.occurrences) return null;
-    return query(collection(firestore, 'ocorrencias'), orderBy('lastUpdated', 'desc'), limit(5));
-  }, [firestore, permissions.occurrences]);
-  const { data: recentRecords } = useCollection(occurrencesQuery);
 
   useEffect(() => {
     if (isPermissionsLoading || !firestore) return;
@@ -162,8 +150,7 @@ export default function DashboardPage() {
     classes: { id: 'classes', title: "Turmas", value: "Classes", icon: LayoutGrid, description: "Listas e remanejamento", href: '/dashboard/classes', actionLabel: 'Ver', show: permissions.classes },
     transcript: { id: 'transcript', title: "Históricos", value: "PDF", icon: FileText, description: "Gerador de histórico escolar", href: '/dashboard/transcript', actionLabel: 'Gerar', show: permissions.transcript },
     migration: { id: 'migration', title: "Anos Letivos", value: "Migração", icon: GitBranch, description: "Transição de ano e formatura", href: '/dashboard/migration', actionLabel: 'Configurar', show: permissions.migration },
-    database: { id: 'database', title: "Sistema", value: "Base Dados", icon: Database, description: "Importação e manutenção", href: '/dashboard/database', actionLabel: 'Administrar', show: permissions.database },
-    games: { id: 'games', title: "Entretenimento", value: "Jogos", icon: Gamepad2, description: "Pausa para descanso", href: '/dashboard/games', actionLabel: 'Jogar', show: true }
+    database: { id: 'database', title: "Sistema", value: "Base Dados", icon: Database, description: "Importação e manutenção", href: '/dashboard/database', actionLabel: 'Administrar', show: permissions.database }
   };
 
   const visibleCardIds = useMemo(() => cardOrder.filter(id => allCards[id]?.show), [cardOrder, permissions]);
@@ -192,7 +179,7 @@ export default function DashboardPage() {
               <div className="container py-8">
                 <div className="mb-8">
                     <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Bem-vindo(a)!</h2>
-                    <p className="text-muted-foreground">Personalize a sua dashboard arrastando os cartões.</p>
+                    <p className="text-muted-foreground">Sistema centralizado de gestão escolar.</p>
                 </div>
                 <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                   <SortableContext items={visibleCardIds} strategy={rectSortingStrategy}>
