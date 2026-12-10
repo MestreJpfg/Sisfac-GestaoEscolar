@@ -33,6 +33,7 @@ export function useCollection<T = any>(
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
+        // Tenta extrair um caminho estável para a consulta
         const path = q.path || (q._query?.path?.segments?.join('/')) || "dynamic";
         const filtersStr = q._query?.filters ? JSON.stringify(q._query.filters) : "";
         return `${path}|${filtersStr}`;
@@ -50,13 +51,12 @@ export function useCollection<T = any>(
         return;
     }
 
+    // Impede o loop: se a chave da consulta for a mesma, não reinicia o estado de loading
     if (queryKey === activeQueryKeyRef.current) {
         return;
     }
 
     activeQueryKeyRef.current = queryKey;
-    
-    // Only set loading true if we are not already loading
     setIsLoading(true);
     
     const unsubscribe = onSnapshot(
@@ -77,7 +77,6 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (err: FirestoreError) => {
-        console.error("Firestore onSnapshot error:", err);
         const contextualError = new FirestorePermissionError({
           operation: 'list',
           path: queryKey,

@@ -1,12 +1,9 @@
-
 'use client';
 
 import Image from "next/image";
 import { Input } from "./ui/input";
 import { cn } from "@/lib/utils";
 import React, { useCallback, useMemo } from "react";
-import { municipios } from "@/lib/municipios";
-import { Card, CardContent } from "./ui/card";
 import { calculateSubjectAverage, normalizeAcademicString } from "@/lib/academic-utils";
 import { Button } from "./ui/button";
 
@@ -44,6 +41,7 @@ const normalizeForMatch = (str: string): string => {
     .replace(/[^a-z0-9]/g, '');
 };
 
+// Componentes extraídos para fora para manter referências de tipo estáveis e evitar re-renders infinitos
 const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill }: { 
     student: any, 
     isEditing?: boolean, 
@@ -69,8 +67,13 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
 
     const gradeData = useMemo(() => {
         const matrix: { [disciplina: string]: { [serie: string]: string } } = {};
-        disciplinasBase.forEach(disc => { matrix[disc] = {}; anosSeries.forEach(serie => matrix[disc][serie] = ''); });
+        disciplinasBase.forEach(disc => { 
+            matrix[disc] = {}; 
+            anosSeries.forEach(serie => matrix[disc][serie] = ''); 
+        });
+
         if (!student) return matrix;
+
         anosSeries.forEach(serie => {
             const traj = student.trajectoryData?.find((t: any) => t.anoSerie === serie);
             const yearKey = traj?.anoCivil;
@@ -86,7 +89,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
             }
         });
         return matrix;
-    }, [student?.boletim, student?.trajectoryData]); // Dependências específicas para estabilidade
+    }, [student?.boletim, student?.trajectoryData]);
 
     return (
         <div className="space-y-2">

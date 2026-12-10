@@ -49,7 +49,7 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Resultados de pesquisa derivados (useMemo impede loops de renderização)
+    // Resultados de pesquisa derivados de forma síncrona para evitar loops
     const searchResults = useMemo(() => {
         const term = debouncedSearchTerm.trim().toLowerCase();
         const transcripts = allTranscripts || EMPTY_ARRAY;
@@ -68,7 +68,6 @@ export default function TranscriptGenerator() {
 
     useEffect(() => {
         if (!isNewTranscriptDialogOpen || !firestore || fetchAttemptedRef.current) return;
-        if (allStudents.length > 0) return;
         
         const fetchStudents = async () => {
             fetchAttemptedRef.current = true;
@@ -77,11 +76,7 @@ export default function TranscriptGenerator() {
                 const q = query(collection(firestore, 'alunos'));
                 const snapshot = await getDocs(q);
                 const students = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                
-                // Só atualiza o estado se houver dados novos para evitar re-render loops
-                if (students.length > 0) {
-                    setAllStudents(students);
-                }
+                setAllStudents(students);
             } catch (err) {
                 console.error("Error loading students:", err);
                 fetchAttemptedRef.current = false;
@@ -90,7 +85,7 @@ export default function TranscriptGenerator() {
             }
         };
         fetchStudents();
-    }, [isNewTranscriptDialogOpen, firestore, allStudents.length]);
+    }, [isNewTranscriptDialogOpen, firestore]);
 
     const handleSelectSavedTranscript = useCallback((transcript: any) => {
         setSelectedStudent(transcript);
@@ -151,7 +146,6 @@ export default function TranscriptGenerator() {
             const transcriptImgProps = pdf.getImageProperties(transcriptImgData);
             const transcriptImgHeight = (transcriptImgProps.height * pdfWidth) / transcriptImgProps.width;
             pdf.addImage(transcriptImgData, 'JPEG', 0, 0, pdfWidth, transcriptImgHeight);
-            
             pdf.save(`Historico_${selectedStudent.nome.replace(/\s+/g, '_')}.pdf`);
         } catch (error) {
             toast({ variant: "destructive", title: "Erro ao Gerar PDF" });
