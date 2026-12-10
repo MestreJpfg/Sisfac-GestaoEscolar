@@ -75,7 +75,7 @@ export default function AttendanceReports() {
     const [individualReportData, setIndividualReportData] = useState<AttendanceRecord[]>(EMPTY_ARRAY);
     const [isLoadingIndividual, setIsLoadingIndividual] = useState(false);
 
-    // Optimized search results using useMemo
+    // Optimized search results using useMemo to avoid re-render loops
     const searchedStudents = useMemo(() => {
         if (debouncedSearch.length < 3 || !allStudents.length) return EMPTY_ARRAY;
         const searchLower = debouncedSearch.toLowerCase();

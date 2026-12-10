@@ -198,7 +198,7 @@ export default function BolaMalucaPage() {
     }, []);
 
      useEffect(() => {
-        if (permissionState !== 'granted') return;
+        if (permissionState !== 'granted' || status !== 'permissions') return;
         
         const checkLayoutReady = () => {
             const gameArea = gameAreaRef.current;
@@ -206,10 +206,8 @@ export default function BolaMalucaPage() {
                  requestAnimationFrame(checkLayoutReady);
                  return;
             }
-            if (status === 'permissions') { // Guard
-                resetGame(false);
-                setStatus('ready');
-            }
+            resetGame(false);
+            setStatus('ready');
         };
 
         checkLayoutReady();
@@ -483,7 +481,7 @@ export default function BolaMalucaPage() {
                                                 top: 0,
                                                 width: obj.size,
                                                 height: obj.size,
-                                                backgroundColor: isPowerUpActive && obj.type === 'enemy' ? `hsl(${Math.floor(Math.random() * 360)}, 100%, 50%)` : obj.color,
+                                                backgroundColor: isPowerUpActive && obj.type === 'enemy' ? getRandomHSLColor() : obj.color,
                                                 borderRadius: '50%',
                                                 boxShadow: `0 0 20px 8px ${obj.color}60`,
                                                 willChange: 'transform',

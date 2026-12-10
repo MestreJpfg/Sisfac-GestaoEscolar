@@ -50,9 +50,9 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Optimized Search Results using useMemo instead of useEffect+useState to avoid loops
+    // Pesquisa de Históricos Salvos (Derivada com useMemo para evitar loops)
     const searchResults = useMemo(() => {
-        if (!allTranscripts || debouncedSearchTerm.length < 3) return EMPTY_ARRAY;
+        if (!allTranscripts || debouncedSearchTerm.trim().length < 3) return EMPTY_ARRAY;
         const lower = debouncedSearchTerm.toLowerCase();
         return allTranscripts.filter(t => t.nome?.toLowerCase().includes(lower)).slice(0, 5);
     }, [debouncedSearchTerm, allTranscripts]);
