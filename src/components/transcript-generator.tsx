@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
-import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, FileUp } from 'lucide-react';
+import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, FileUp, FilePlus } from 'lucide-react';
 import TranscriptPDFTemplate from './transcript-pdf-template';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -38,7 +38,7 @@ export default function TranscriptGenerator() {
     const [isSaving, setIsSaving] = useState(false);
     const [deletingTranscript, setDeletingTranscript] = useState<any | null>(null);
 
-    // Diálogo para Novo Histórico
+    // Diálogos
     const [isNewTranscriptDialogOpen, setIsNewTranscriptDialogOpen] = useState(false);
     const [isPdfImportDialogOpen, setIsPdfImportDialogOpen] = useState(false);
     const [studentSearchTerm, setStudentSearchTerm] = useState('');
@@ -50,7 +50,7 @@ export default function TranscriptGenerator() {
 
     // Função para buscar as notas mais recentes do boletim oficial do aluno
     const refreshGradesFromBulletin = async (studentData: any) => {
-        if (!studentData?.rm || !firestore) return studentData;
+        if (!studentData?.rm || !firestore || studentData.id?.startsWith('AVULSO_')) return studentData;
         
         try {
             const studentRef = doc(firestore, 'alunos', studentData.rm);
@@ -58,7 +58,6 @@ export default function TranscriptGenerator() {
             
             if (studentSnap.exists()) {
                 const latestStudent = studentSnap.data();
-                // Mescla as notas do boletim oficial com o histórico (o oficial tem prioridade para novos anos)
                 return {
                     ...studentData,
                     boletim: {
@@ -127,7 +126,6 @@ export default function TranscriptGenerator() {
             currentSerieIndex = anosSeriesTemplate.findIndex(s => normalizedSerie.includes(s) || s.includes(normalizedSerie));
         }
 
-        // Calcular cronograma completo de anos civis baseado na série atual
         let trajectoryData = anosSeriesTemplate.map((serie, index) => {
             let yearValue = '';
             if (currentSerieIndex !== -1) {
@@ -144,7 +142,6 @@ export default function TranscriptGenerator() {
             };
         });
 
-        // Tentar preencher dados de estabelecimento se existirem no boletim
         if (student.boletim) {
             Object.keys(student.boletim).forEach(yearStr => {
                 const yearData = student.boletim[yearStr];
@@ -165,6 +162,31 @@ export default function TranscriptGenerator() {
             trajectoryData,
             updatedAt: new Date().toISOString()
         };
+    };
+
+    const handleCreateBlankTranscript = () => {
+        const blankStudent = {
+            id: `AVULSO_${Date.now()}`,
+            nome: '',
+            rm: '',
+            data_nascimento: '',
+            filiacao_1: '',
+            filiacao_2: '',
+            cpf_aluno: '',
+            trajectoryData: [
+                "1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"
+            ].map(serie => ({
+                anoSerie: serie,
+                anoCivil: '',
+                estabelecimento: '',
+                municipioUF: '',
+                resultado: ''
+            })),
+            boletim: {},
+            updatedAt: new Date().toISOString()
+        };
+        setSelectedStudent(blankStudent);
+        setIsEditing(true);
     };
 
     const handleImportStudent = (student: any) => {
@@ -311,6 +333,7 @@ export default function TranscriptGenerator() {
                 <Card className="bg-primary/5 border-primary/20">
                     <CardHeader><CardTitle className="text-base">Ações Rápidas</CardTitle></CardHeader>
                     <CardContent className="space-y-2">
+                        <Button className="w-full justify-start" variant="outline" onClick={handleCreateBlankTranscript}><FilePlus className="mr-2 h-4 w-4" /> Criar em Branco</Button>
                         <Button className="w-full justify-start" variant="outline" onClick={() => setIsNewTranscriptDialogOpen(true)}><UserPlus className="mr-2 h-4 w-4" /> Importar Aluno</Button>
                         <Button className="w-full justify-start" variant="outline" onClick={() => setIsPdfImportDialogOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar PDFs</Button>
                     </CardContent>
@@ -322,8 +345,8 @@ export default function TranscriptGenerator() {
                     <CardHeader className="border-b bg-muted/30">
                         <div className="flex justify-between items-center flex-wrap gap-4">
                             <div className="flex items-center gap-3">
-                                <Badge className="h-6">SALVO</Badge>
-                                <div><CardTitle className="text-lg">{selectedStudent.nome}</CardTitle><p className="text-xs text-muted-foreground">RM: {selectedStudent.rm || 'N/A'}</p></div>
+                                <Badge className="h-6">{selectedStudent.id?.startsWith('AVULSO_') ? 'AVULSO' : 'SALVO'}</Badge>
+                                <div><CardTitle className="text-lg">{selectedStudent.nome || 'Histórico Sem Nome'}</CardTitle><p className="text-xs text-muted-foreground">RM: {selectedStudent.rm || 'N/A'}</p></div>
                             </div>
                             <div className="flex items-center gap-2">
                                 {isEditing ? (
