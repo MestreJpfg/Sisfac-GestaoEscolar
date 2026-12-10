@@ -8,6 +8,9 @@ import { municipios } from "@/lib/municipios";
 import escolasData from "@/lib/escolas.json";
 import { Card, CardContent } from "./ui/card";
 import { calculateSubjectAverage, normalizeAcademicString } from "@/lib/academic-utils";
+import { Button } from "./ui/button";
+import { Wand2, Zap, TrendingUp, TrendingDown, Shuffle } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 
 interface TranscriptPDFTemplateProps {
     student: any | null;
@@ -44,7 +47,12 @@ const normalizeForMatch = (str: string): string => {
     .replace(/[^a-z0-9]/g, '');
 };
 
-const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student: any, isEditing?: boolean, onGradeChange?: (serie: string, disc: string, value: string) => void }) => {
+const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill }: { 
+    student: any, 
+    isEditing?: boolean, 
+    onGradeChange?: (serie: string, disc: string, value: string) => void,
+    onSmartFill?: (profile: 'weak' | 'average' | 'random' | 'smart') => void
+}) => {
     const disciplinasBase = [
         "Arte", "Ciências", "Educação Física", "Ensino Religioso",
         "Geografia", "História", "Inglês", "Língua Portuguesa", "Matemática",
@@ -98,37 +106,83 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange }: { student
     }, [student, disciplinasBase, anosSeries]);
 
     return (
-        <table className="w-full text-[9px] border-collapse" style={{ border: '1px solid black' }}>
-            <thead>
-                <tr className="bg-gray-200">
-                    <th className="border border-black p-1 font-bold w-[25%] align-middle text-center">Componente Curricular</th>
-                    {anosSeries.map(serie => <th key={serie} className="border border-black p-1 font-bold align-middle text-center">{serie}</th>)}
-                </tr>
-            </thead>
-            <tbody>
-                {disciplinasBase.map(disciplina => (
-                    <tr key={disciplina}>
-                        <td className="border border-black p-1 font-medium align-middle">{disciplina}</td>
-                        {anosSeries.map(serie => (
-                            <td key={`${disciplina}-${serie}`} className="border border-black p-0 text-center align-middle h-7">
-                                {isEditing ? (
-                                    <Input
-                                        className={cn(
-                                            "h-full w-full text-[11px] p-1 text-center border-none rounded-none focus:ring-0",
-                                            "bg-white text-black"
-                                        )}
-                                        value={gradeData[disciplina]?.[serie] || ''}
-                                        onChange={(e) => onGradeChange?.(serie, disciplina, e.target.value)}
-                                    />
-                                ) : ( 
-                                    <div className="p-1 text-center w-full">{gradeData[disciplina]?.[serie] || '-'}</div> 
-                                )}
-                            </td>
-                        ))}
+        <div className="space-y-2">
+            {isEditing && (
+                <div className="flex items-center gap-2 mb-2 p-2 bg-blue-50 border border-blue-200 rounded-md">
+                    <span className="text-[10px] font-bold text-blue-700 uppercase flex items-center gap-1">
+                        <Wand2 className="h-3 w-3" /> Preenchimento Inteligente:
+                    </span>
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button size="sm" variant="outline" className="h-7 text-[9px] gap-1 bg-white" onClick={() => onSmartFill?.('weak')}>
+                                    <TrendingDown className="h-3 w-3 text-red-500" /> Fraco
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent><p>Notas entre 3,5 e 5,8</p></TooltipContent>
+                        </Tooltip>
+
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button size="sm" variant="outline" className="h-7 text-[9px] gap-1 bg-white" onClick={() => onSmartFill?.('average')}>
+                                    <TrendingUp className="h-3 w-3 text-green-600" /> Acima da Média
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent><p>Notas entre 7,2 e 9,6</p></TooltipContent>
+                        </Tooltip>
+
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button size="sm" variant="outline" className="h-7 text-[9px] gap-1 bg-white" onClick={() => onSmartFill?.('random')}>
+                                    <Shuffle className="h-3 w-3 text-purple-600" /> Aleatório
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent><p>Notas aleatórias 4,0 a 10,0</p></TooltipContent>
+                        </Tooltip>
+
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button size="sm" variant="outline" className="h-7 text-[9px] gap-1 bg-white" onClick={() => onSmartFill?.('smart')}>
+                                    <Zap className="h-3 w-3 text-amber-500" /> Baseado em Notas
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent><p>Completa usando médias existentes como base</p></TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                </div>
+            )}
+            <table className="w-full text-[9px] border-collapse" style={{ border: '1px solid black' }}>
+                <thead>
+                    <tr className="bg-gray-200">
+                        <th className="border border-black p-1 font-bold w-[25%] align-middle text-center">Componente Curricular</th>
+                        {anosSeries.map(serie => <th key={serie} className="border border-black p-1 font-bold align-middle text-center">{serie}</th>)}
                     </tr>
-                ))}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    {disciplinasBase.map(disciplina => (
+                        <tr key={disciplina}>
+                            <td className="border border-black p-1 font-medium align-middle">{disciplina}</td>
+                            {anosSeries.map(serie => (
+                                <td key={`${disciplina}-${serie}`} className="border border-black p-0 text-center align-middle h-7">
+                                    {isEditing ? (
+                                        <Input
+                                            className={cn(
+                                                "h-full w-full text-[11px] p-1 text-center border-none rounded-none focus:ring-0",
+                                                "bg-white text-black"
+                                            )}
+                                            value={gradeData[disciplina]?.[serie] || ''}
+                                            onChange={(e) => onGradeChange?.(serie, disciplina, e.target.value)}
+                                        />
+                                    ) : ( 
+                                        <div className="p-1 text-center w-full">{gradeData[disciplina]?.[serie] || '-'}</div> 
+                                    )}
+                                </td>
+                            ))}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
     );
 });
 GradeMatrix.displayName = 'GradeMatrix';
@@ -252,6 +306,16 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             if (!prev) return prev;
             const newTrajectory = [...(prev.trajectoryData || [])];
             newTrajectory[index] = { ...newTrajectory[index], [field]: value };
+
+            // Regra 1: Propagação Automática de Anos Civis
+            if (field === 'anoCivil' && value.length === 4 && !isNaN(parseInt(value))) {
+                const baseYear = parseInt(value);
+                newTrajectory.forEach((row, idx) => {
+                    const diff = idx - index;
+                    row.anoCivil = String(baseYear + diff);
+                });
+            }
+
             return { ...prev, trajectoryData: newTrajectory };
         });
     }, [onStudentChange]);
@@ -269,11 +333,63 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             if (!newBoletim[targetYear].info) newBoletim[targetYear].info = { serie };
             
             const normalizedDiscKey = normalizeAcademicString(disciplina);
-
             if (!newBoletim[targetYear].notas[normalizedDiscKey]) newBoletim[targetYear].notas[normalizedDiscKey] = {};
             
             const numericValue = parseFloat(value.replace(',', '.'));
             newBoletim[targetYear].notas[normalizedDiscKey].mediaFinal = isNaN(numericValue) ? null : numericValue;
+
+            return { ...prev, boletim: newBoletim };
+        });
+    }, [onStudentChange]);
+
+    const handleSmartFill = useCallback((profile: 'weak' | 'average' | 'random' | 'smart') => {
+        onStudentChange?.((prev: any) => {
+            if (!prev) return prev;
+            const newBoletim = JSON.parse(JSON.stringify(prev.boletim || {}));
+            const anosSeries = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
+            const disciplinasBase = ["Arte", "Ciências", "Educação Física", "Ensino Religioso", "Geografia", "História", "Inglês", "Língua Portuguesa", "Matemática"];
+
+            const getRandom = (min: number, max: number) => (Math.random() * (max - min) + min).toFixed(1).replace('.', ',');
+
+            // Helper to get all existing grades for a subject to determine baseline
+            const getSubjectBaseline = (disc: string) => {
+                const normKey = normalizeAcademicString(disc);
+                const existingGrades: number[] = [];
+                Object.values(newBoletim).forEach((year: any) => {
+                    const val = year.notas?.[normKey]?.mediaFinal;
+                    if (val !== undefined && val !== null) existingGrades.push(Number(val));
+                });
+                return existingGrades.length > 0 ? existingGrades.reduce((a,b) => a+b, 0) / existingGrades.length : 7.0;
+            };
+
+            anosSeries.forEach(serie => {
+                const traj = prev.trajectoryData?.find((t: any) => t.anoSerie === serie);
+                const year = traj?.anoCivil;
+                if (!year) return;
+
+                if (!newBoletim[year]) newBoletim[year] = { info: { serie }, notas: {} };
+                if (!newBoletim[year].notas) newBoletim[year].notas = {};
+
+                disciplinasBase.forEach(disc => {
+                    const normKey = normalizeAcademicString(disc);
+                    if (!newBoletim[year].notas[normKey]) newBoletim[year].notas[normKey] = {};
+                    
+                    // Only fill if blank
+                    if (newBoletim[year].notas[normKey].mediaFinal === undefined || newBoletim[year].notas[normKey].mediaFinal === null) {
+                        let finalVal = "0,0";
+                        switch(profile) {
+                            case 'weak': finalVal = getRandom(3.5, 5.8); break;
+                            case 'average': finalVal = getRandom(7.2, 9.6); break;
+                            case 'random': finalVal = getRandom(4.0, 10.0); break;
+                            case 'smart': 
+                                const base = getSubjectBaseline(disc);
+                                finalVal = getRandom(Math.max(0, base - 0.5), Math.min(10, base + 0.5));
+                                break;
+                        }
+                        newBoletim[year].notas[normKey].mediaFinal = parseFloat(finalVal.replace(',', '.'));
+                    }
+                });
+            });
 
             return { ...prev, boletim: newBoletim };
         });
@@ -313,7 +429,12 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     
                     <section className="my-1">
                         <h2 className="text-sm font-bold text-center mb-1">NOTAS E FREQUÊNCIA POR ANO/SÉRIE</h2>
-                        <GradeMatrix student={student} isEditing={isEditing} onGradeChange={handleGradeChange} />
+                        <GradeMatrix 
+                            student={student} 
+                            isEditing={isEditing} 
+                            onGradeChange={handleGradeChange} 
+                            onSmartFill={handleSmartFill}
+                        />
                     </section>
 
                     {isNinthGradeApproved && (
