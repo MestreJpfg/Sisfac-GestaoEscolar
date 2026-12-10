@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -29,6 +30,22 @@ export default function TranscriptGenerator() {
     }, [firestore]);
 
     const { data: allTranscripts, isLoading: isLoadingTranscripts } = useCollection(transcriptsQuery);
+
+    // Extrair escolas únicas de todos os históricos para sugestões dinâmicas
+    const dynamicSchools = useMemo(() => {
+        if (!allTranscripts) return [];
+        const names = new Set<string>();
+        allTranscripts.forEach(t => {
+            if (t.trajectoryData && Array.isArray(t.trajectoryData)) {
+                t.trajectoryData.forEach((row: any) => {
+                    if (row.estabelecimento) {
+                        names.add(row.estabelecimento.trim());
+                    }
+                });
+            }
+        });
+        return Array.from(names).sort();
+    }, [allTranscripts]);
 
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -139,7 +156,6 @@ export default function TranscriptGenerator() {
             return {
                 anoSerie: serie,
                 anoCivil: yearValue,
-                // Only fill school info if yearValue is within current year limit
                 estabelecimento: yearValue ? 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES' : '',
                 municipioUF: yearValue ? 'Fortaleza/CE' : '',
                 resultado: yearValue ? 'Aprovado' : ''
@@ -373,7 +389,12 @@ export default function TranscriptGenerator() {
                     <CardContent className="p-0">
                         <div className="p-6 bg-gray-200 overflow-auto flex justify-center">
                             <div className="shadow-2xl">
-                                <TranscriptPDFTemplate student={selectedStudent} isEditing={isEditing} onStudentChange={setSelectedStudent} />
+                                <TranscriptPDFTemplate 
+                                    student={selectedStudent} 
+                                    isEditing={isEditing} 
+                                    onStudentChange={setSelectedStudent} 
+                                    extraSchools={dynamicSchools}
+                                />
                             </div>
                         </div>
                     </CardContent>
@@ -403,7 +424,7 @@ export default function TranscriptGenerator() {
                 </DialogContent>
             </Dialog>
 
-            <AlertDialog open={!!deletingTranscript} onOpenChange={() => setDeletingTranscript(null)}>
+            <AlertDialog open={!!deletingTranscript} onOpenChange={setDeletingTranscript(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader><AlertDialogTitle>Eliminar Histórico?</AlertDialogTitle><AlertDialogDescription>Esta ação removerá o histórico de <strong>{deletingTranscript?.nome}</strong> do banco de dados.</AlertDialogDescription></AlertDialogHeader>
                     <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction onClick={handleDeleteTranscript} className="bg-destructive hover:bg-destructive/90">Eliminar</AlertDialogAction></AlertDialogFooter>

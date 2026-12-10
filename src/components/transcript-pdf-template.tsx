@@ -17,6 +17,7 @@ interface TranscriptPDFTemplateProps {
     student: any | null;
     isEditing?: boolean;
     onStudentChange?: React.Dispatch<React.SetStateAction<any>>;
+    extraSchools?: string[];
 }
 
 const DetailItem = ({ label, value, isEditing, field, onUpdate }: { label: string, value: any, isEditing?: boolean, field: string, onUpdate: (field: string, val: string) => void }) => {
@@ -188,7 +189,12 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
 });
 GradeMatrix.displayName = 'GradeMatrix';
 
-const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: { student: any, isEditing?: boolean, onTrajectoryChange?: (index: number, field: string, value: string) => void }) => {
+const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange, extraSchools = [] }: { 
+    student: any, 
+    isEditing?: boolean, 
+    onTrajectoryChange?: (index: number, field: string, value: string) => void,
+    extraSchools?: string[]
+}) => {
     const [activeAutocomplete, setActiveAutocomplete] = useState<{ index: number, field: string } | null>(null);
     const [suggestions, setSuggestions] = useState<string[]>([]);
     
@@ -206,10 +212,11 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
                     .filter(m => m.toLowerCase().includes(searchLower))
                     .slice(0, 5);
             } else if (field === 'estabelecimento') {
-                filteredSuggestions = escolasData.escolas
-                    .map(e => e.nome)
+                const staticNames = escolasData.escolas.map(e => e.nome);
+                const combined = Array.from(new Set([...staticNames, ...extraSchools]));
+                filteredSuggestions = combined
                     .filter(s => s.toLowerCase().includes(searchLower))
-                    .slice(0, 8);
+                    .slice(0, 10);
             }
             setSuggestions(filteredSuggestions);
             setActiveAutocomplete({ index, field });
@@ -257,7 +264,6 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
                                                 }
                                             }}
                                             onBlur={() => {
-                                                // Pequeno delay para permitir o clique na sugestão
                                                 setTimeout(() => setActiveAutocomplete(null), 200);
                                             }}
                                             disabled={field === 'anoSerie'}
@@ -292,7 +298,7 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
 });
 TrajectoryTable.displayName = 'TrajectoryTable';
 
-export default function TranscriptPDFTemplate({ student, isEditing = false, onStudentChange }: TranscriptPDFTemplateProps) {
+export default function TranscriptPDFTemplate({ student, isEditing = false, onStudentChange, extraSchools = [] }: TranscriptPDFTemplateProps) {
     if (!student) return null;
 
     const today = new Date();
@@ -455,6 +461,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                             student={student} 
                             isEditing={isEditing} 
                             onTrajectoryChange={handleTrajectoryChange}
+                            extraSchools={extraSchools}
                         />
                     </section>
                     
