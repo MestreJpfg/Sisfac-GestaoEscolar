@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
+import { ScrollArea } from './ui/scroll-area';
 
 export function NotificationCenter() {
   const { user } = useUser();
@@ -105,5 +106,3 @@ export function NotificationCenter() {
     </DropdownMenu>
   );
 }
-
-import { ScrollArea } from './ui/scroll-area';

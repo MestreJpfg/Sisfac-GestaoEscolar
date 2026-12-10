@@ -106,7 +106,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!isPermissionsLoading && userProfile) {
-        const defaultOrder: CardId[] = ['students', 'attendance', 'ranking', 'occurrences', 'classes', 'transcript', 'database', 'servidores', 'grades', 'migration', 'games'];
+        const defaultOrder: CardId[] = ['students', 'attendance', 'ranking', 'occurrences', 'classes', 'transcript', 'database'];
         const savedOrder = userProfile.dashboardOrder as CardId[];
         
         if (savedOrder && Array.isArray(savedOrder)) {
@@ -366,6 +366,7 @@ export default function DashboardPage() {
                 </div>
 
                 <DndContext
+                  id="dashboard-main-dnd-grid"
                   sensors={sensors}
                   collisionDetection={closestCenter}
                   onDragEnd={handleDragEnd}

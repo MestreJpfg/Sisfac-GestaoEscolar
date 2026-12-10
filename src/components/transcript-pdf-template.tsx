@@ -1,7 +1,6 @@
 
 'use client';
 
-import Image from "next/image";
 import { Input } from "./ui/input";
 import { cn } from "@/lib/utils";
 import React, { useState, useCallback, useMemo } from "react";
@@ -257,7 +256,6 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
                                                 }
                                             }}
                                             onBlur={() => {
-                                                // Pequeno delay para permitir o clique na sugestão
                                                 setTimeout(() => setActiveAutocomplete(null), 200);
                                             }}
                                             disabled={field === 'anoSerie'}
@@ -431,7 +429,9 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             <div id="transcript-page" className="bg-white text-black font-sans" style={{ width: '210mm', minHeight: '297mm' }}>
                 <div className="flex flex-col h-full p-6 space-y-1">
                     <header className="flex flex-col items-center text-center text-[9px] font-bold mb-1">
-                        <div className="flex items-center gap-4 mb-1"><Image src="/logoyuri.png" alt="Logo" width={50} height={50} crossOrigin="anonymous" /></div>
+                        <div className="flex items-center gap-4 mb-1">
+                            <img src="/logoyuri.png" alt="Logo" width="50" height="50" crossOrigin="anonymous" />
+                        </div>
                         <p className="text-[10px] font-bold">ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES - EI / EF</p>
                         <p className="text-[8px] font-bold">Ato de Criação: Portaria Nº 105/2021 de 31/12/2021</p>
                         <p className="text-[8px]">AVENIDA PROFESSOR JOSE ARTHUR DE CARVALHO, Nº 1540, LAGOA REDONDA - CEP: 60831-600</p>
@@ -516,14 +516,14 @@ const ConclusionCertificate = ({ student, date }: { student: any, date: string }
             <div className="relative z-10 flex flex-col h-full">
                 <header className="flex justify-between items-center text-black">
                     <div className="w-16 h-16 relative">
-                        <Image src="/logoyuri.png" alt="Logo" width={64} height={64} objectFit="contain" crossOrigin="anonymous" />
+                        <img src="/logoyuri.png" alt="Logo" width="64" height="64" style={{ objectFit: 'contain' }} crossOrigin="anonymous" />
                     </div>
                     <div className="text-center">
                         <h1 className="text-xl font-bold" style={{ color: '#00564d' }}>ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES</h1>
                         <p className="text-xs">Reconhecida pela Portaria Nº 105/2021 de 31/12/2021</p>
                     </div>
                     <div className="w-16 h-16 relative">
-                        <Image src="/selo.png" alt="Selo da Escola" width={64} height={64} objectFit="contain" crossOrigin="anonymous" />
+                        <img src="/selo.png" alt="Selo da Escola" width="64" height="64" style={{ objectFit: 'contain' }} crossOrigin="anonymous" />
                     </div>
                 </header>
                 <main className="text-center flex-grow flex flex-col justify-center items-center -mt-8">

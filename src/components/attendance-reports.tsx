@@ -213,7 +213,7 @@ export default function AttendanceReports() {
         }
     };
 
-    useMemo(() => {
+    useEffect(() => {
         if (debouncedSearch.length < 3) {
             setSearchedStudents([]);
             return;

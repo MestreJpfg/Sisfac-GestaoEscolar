@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -116,7 +117,7 @@ export default function TranscriptGenerator() {
         setIsEditing(false);
     };
 
-    const initializeTranscriptData = (student: any) => {
+    const initializeTrajectoryData = (student: any) => {
         const anosSeriesTemplate = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
         const currentYear = new Date().getFullYear();
         
@@ -139,7 +140,6 @@ export default function TranscriptGenerator() {
             return {
                 anoSerie: serie,
                 anoCivil: yearValue,
-                // Only fill school info if yearValue is within current year limit
                 estabelecimento: yearValue ? 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES' : '',
                 municipioUF: yearValue ? 'Fortaleza/CE' : '',
                 resultado: yearValue ? 'Aprovado' : ''
@@ -162,13 +162,7 @@ export default function TranscriptGenerator() {
             });
         }
         
-        return {
-            ...student,
-            id: String(student.rm || `ID_${Date.now()}`),
-            rm: String(student.rm || ''),
-            trajectoryData,
-            updatedAt: new Date().toISOString()
-        };
+        return trajectoryData;
     };
 
     const handleCreateBlankTranscript = () => {
@@ -202,7 +196,14 @@ export default function TranscriptGenerator() {
             toast({ title: "Histórico já existe", description: "A carregar registo existente." });
             handleSelectSavedTranscript(existing);
         } else {
-            const transcript = initializeTranscriptData(student);
+            const trajectory = initializeTrajectoryData(student);
+            const transcript = {
+                ...student,
+                id: String(student.rm || `ID_${Date.now()}`),
+                rm: String(student.rm || ''),
+                trajectoryData: trajectory,
+                updatedAt: new Date().toISOString()
+            };
             setSelectedStudent(transcript);
             setIsEditing(true);
         }
