@@ -72,7 +72,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     return () => unsubscribe(); 
   }, [auth]); 
 
-  // Combined stable context value
+  // CRITICAL: Context value must be memoized to prevent app-wide re-render loops
   const contextValue: FirebaseContextState = useMemo(() => ({
     areServicesAvailable: true,
     firebaseApp,

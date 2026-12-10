@@ -35,20 +35,12 @@ export default function AttendancePage() {
     const isLoadingPermissions = isProfileLoading || isProfileDetailsLoading;
 
     const canViewReports = useMemo(() => {
-        if (!userProfile) return false;
-        
+        if (isLoadingPermissions || !userProfile) return false;
         const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com', 'mestrejp@hotmail.com'];
         if (user?.email && adminEmails.includes(user.email.toLowerCase())) return true;
-
-        if (userProfile.profileId === 'Administrador' || userProfile.profileId === 'Administrador(a)') {
-            return true;
-        }
-        
-        const hasCustomPermission = userProfile.customPermissions?.includes('manage:attendance');
-        const hasProfilePermission = profileDetails?.permissions?.['manage:attendance'] === true;
-        
-        return hasCustomPermission || hasProfilePermission;
-    }, [userProfile, profileDetails, user?.email]);
+        if (userProfile.profileId === 'Administrador' || userProfile.profileId === 'Administrador(a)') return true;
+        return userProfile.customPermissions?.includes('manage:attendance') || profileDetails?.permissions?.['manage:attendance'] === true;
+    }, [userProfile, profileDetails, user?.email, isLoadingPermissions]);
     
     return (
         <AuthGuard>

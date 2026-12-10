@@ -39,7 +39,6 @@ export function useCollection<T = any>(
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
-        // Combine path and query parameters if available
         const path = q.path || (q._query?.path?.segments?.join('/')) || "query";
         const queryParams = q._query ? JSON.stringify(q._query.filters || []) + JSON.stringify(q._query.explicitOrderBy || []) : "";
         return `${path}|${queryParams}`;
@@ -57,12 +56,14 @@ export function useCollection<T = any>(
         return;
     }
 
-    // CRITICAL: Prevent re-subscribing and resetting loading state if the query is logically the same
+    // Prevent re-subscribing and resetting loading state if the query is logically the same
     if (queryIdentity === activeQueryIdentityRef.current) return;
     activeQueryIdentityRef.current = queryIdentity;
     
     // Only set loading to true if we don't have data yet
-    setState(prev => prev.isLoading ? prev : { ...prev, isLoading: true, error: null });
+    if (!state.data) {
+        setState(prev => ({ ...prev, isLoading: true, error: null }));
+    }
     
     const unsubscribe = onSnapshot(
       targetRefOrQuery,
@@ -87,7 +88,7 @@ export function useCollection<T = any>(
     );
 
     return () => unsubscribe();
-  }, [queryIdentity, targetRefOrQuery]); 
+  }, [queryIdentity]); 
 
   return state;
 }
