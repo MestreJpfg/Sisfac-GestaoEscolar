@@ -72,7 +72,7 @@ export default function GradesManager() {
         return !!(filters.ensino && filters.serie && filters.classe && filters.turno && selectedDiscipline && selectedYear);
     }, [filters, selectedDiscipline, selectedYear]);
 
-    // Alunos da turma agora calculados via useMemo para estabilidade total
+    // Alunos da turma agora calculados via useMemo para estabilidade total e prevenção de loops
     const studentsInClass = useMemo(() => {
         if (!isReadyToLoad) return EMPTY_ARRAY;
         return allStudents.filter(s => 
@@ -91,6 +91,7 @@ export default function GradesManager() {
           .replace(/\//g, '-').replace(/\s+/g, '_');
     }, [selectedDiscipline]);
 
+    // Sincroniza notas quando o set de alunos ou a disciplina muda
     useEffect(() => {
         if (studentsInClass.length > 0 && disciplineId && selectedYear) {
             const newGrades: Grades = {};

@@ -22,8 +22,8 @@ export interface UseCollectionResult<T> {
 }
 
 /**
- * Hook blindado para subscrição de coleções do Firestore.
- * Utiliza comparação profunda dos dados e chaves de consulta estáveis para evitar loops.
+ * Hook otimizado para subscrição de coleções do Firestore.
+ * Garante estabilidade de referências para evitar loops de re-renderização.
  */
 export function useCollection<T = any>(
     targetRefOrQuery: CollectionReference<DocumentData> | Query<DocumentData> | null | undefined,
@@ -35,11 +35,13 @@ export function useCollection<T = any>(
   const lastDataHashRef = useRef<string>("");
   const lastQueryKeyRef = useRef<string | null>(null);
 
+  // Calcula uma chave única baseada no caminho da consulta para evitar instabilidade de objetos
   const queryKey = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
-        const internalQuery = (targetRefOrQuery as any)._query;
-        return internalQuery?.path?.toString() || JSON.stringify(internalQuery || "static");
+        // Tenta extrair o caminho ou a estrutura da query de forma estável
+        const q = (targetRefOrQuery as any);
+        return q.path?.toString() || q._query?.path?.toString() || JSON.stringify(q._query || "static");
     } catch (e) {
         return "dynamic_query";
     }
@@ -53,7 +55,7 @@ export function useCollection<T = any>(
       return;
     }
 
-    // Só reinicia o carregamento se a query mudou de fato
+    // Só sinaliza carregamento se a consulta mudou de fato o seu destino/filtros
     if (queryKey !== lastQueryKeyRef.current) {
         setIsLoading(true);
         lastQueryKeyRef.current = queryKey;
@@ -67,7 +69,7 @@ export function useCollection<T = any>(
           id: doc.id
         }));
         
-        // Comparação profunda para quebrar loops de renderização
+        // Comparação profunda para evitar re-render se os dados forem idênticos
         const currentDataHash = JSON.stringify(results);
         if (currentDataHash !== lastDataHashRef.current) {
             lastDataHashRef.current = currentDataHash;
