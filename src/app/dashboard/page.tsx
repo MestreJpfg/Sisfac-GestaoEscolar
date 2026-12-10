@@ -106,7 +106,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!isPermissionsLoading && userProfile) {
-        const defaultOrder: CardId[] = ['students', 'attendance', 'occurrences', 'classes', 'transcript', 'ranking', 'database', 'servidores', 'grades', 'migration', 'games'];
+        const defaultOrder: CardId[] = ['students', 'attendance', 'ranking', 'occurrences', 'classes', 'transcript', 'database', 'servidores', 'grades', 'migration', 'games'];
         const savedOrder = userProfile.dashboardOrder as CardId[];
         
         if (savedOrder && Array.isArray(savedOrder)) {
@@ -281,12 +281,12 @@ export default function DashboardPage() {
     ranking: {
         id: 'ranking',
         title: "Ranking",
-        value: "Top",
+        value: "Melhores",
         icon: Award,
         description: "Desempenho escolar",
         href: '/dashboard/ranking',
         actionLabel: 'Ver Ranking',
-        show: permissions.ranking
+        show: true
     },
     migration: {
         id: 'migration',
@@ -301,9 +301,9 @@ export default function DashboardPage() {
     database: {
         id: 'database',
         title: "Sistema",
-        value: "Base Dados",
+        value: "Admin",
         icon: Database,
-        description: "Importação e manutenção",
+        description: "Manutenção e importação",
         href: '/dashboard/database',
         actionLabel: 'Administrar',
         show: permissions.database
