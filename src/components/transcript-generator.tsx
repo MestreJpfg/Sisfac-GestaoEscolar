@@ -7,7 +7,7 @@ import { collection, query, doc, deleteDoc } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, Trash2, FileUp } from 'lucide-react';
@@ -25,7 +25,7 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    // Consulta memoizada para evitar re-subscrições infinitas
+    // Consulta estável para os históricos
     const transcriptsQuery = useMemo(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -50,14 +50,14 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Pesquisa de Históricos Salvos usando useMemo (sem setState)
+    // Pesquisa de Históricos Salvos (Derivada sem useEffect)
     const searchResults = useMemo(() => {
         if (!allTranscripts || debouncedSearchTerm.trim().length < 3) return EMPTY_ARRAY;
         const lower = debouncedSearchTerm.toLowerCase();
         return allTranscripts.filter(t => t.nome?.toLowerCase().includes(lower)).slice(0, 5);
     }, [debouncedSearchTerm, allTranscripts]);
 
-    // Busca de alunos para importação (Apenas quando o diálogo abre)
+    // Busca de alunos para importação
     useEffect(() => {
         if (!isNewTranscriptDialogOpen || !firestore) return;
         

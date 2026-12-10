@@ -4,20 +4,16 @@
 import Image from "next/image";
 import { Input } from "./ui/input";
 import { cn } from "@/lib/utils";
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useCallback, useMemo } from "react";
 import { municipios } from "@/lib/municipios";
-import escolasData from "@/lib/escolas.json";
 import { Card, CardContent } from "./ui/card";
 import { calculateSubjectAverage, normalizeAcademicString } from "@/lib/academic-utils";
 import { Button } from "./ui/button";
-import { Wand2, Zap, TrendingUp, TrendingDown, Shuffle } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 
 interface TranscriptPDFTemplateProps {
     student: any | null;
     isEditing?: boolean;
     onStudentChange?: React.Dispatch<React.SetStateAction<any>>;
-    extraSchools?: string[];
 }
 
 const DetailItem = ({ label, value, isEditing, field, onUpdate }: { label: string, value: any, isEditing?: boolean, field: string, onUpdate: (field: string, val: string) => void }) => {
@@ -52,7 +48,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
     student: any, 
     isEditing?: boolean, 
     onGradeChange?: (serie: string, disc: string, value: string) => void,
-    onSmartFill?: (profile: 'weak' | 'average' | 'random' | 'smart') => void
+    onSmartFill?: (profile: 'weak' | 'average' | 'random') => void
 }) => {
     const disciplinasBase = ["Arte", "Ciências", "Educação Física", "Ensino Religioso", "Geografia", "História", "Inglês", "Língua Portuguesa", "Matemática"];
     const anosSeries = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
@@ -90,7 +86,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
             }
         });
         return matrix;
-    }, [student, disciplinasBase, anosSeries]);
+    }, [student]);
 
     return (
         <div className="space-y-2">
@@ -129,11 +125,10 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
 });
 GradeMatrix.displayName = 'GradeMatrix';
 
-const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange, extraSchools = [] }: { 
+const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: { 
     student: any, 
     isEditing?: boolean, 
-    onTrajectoryChange?: (index: number, field: string, value: string) => void,
-    extraSchools?: string[]
+    onTrajectoryChange?: (index: number, field: string, value: string) => void
 }) => {
     const rows = student?.trajectoryData || [];
     return (
@@ -195,7 +190,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
         });
     }, [onStudentChange]);
 
-    const handleSmartFill = useCallback((profile: 'weak' | 'average' | 'random' | 'smart') => {
+    const handleSmartFill = useCallback((profile: 'weak' | 'average' | 'random') => {
         onStudentChange?.((prev: any) => {
             const newBoletim = JSON.parse(JSON.stringify(prev.boletim || {}));
             const series = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
