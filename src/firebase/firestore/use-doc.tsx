@@ -17,61 +17,56 @@ type WithId<T> = T & { id: string };
 export interface UseDocResult<T> {
   data: WithId<T> | null;
   isLoading: boolean;
-  error: Error | null;
+  error: FirestoreError | Error | null;
 }
 
-/**
- * Hook to subscribe to a single Firestore document with stability checks.
- */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
 ): UseDocResult<T> {
-  const [state, setState] = useState<UseDocResult<T>>({
-    data: null,
-    isLoading: !!memoizedDocRef,
-    error: null
-  });
+  const [data, setData] = useState<WithId<T> | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(!!memoizedDocRef);
+  const [error, setError] = useState<FirestoreError | Error | null>(null);
   
-  const activePathRef = useRef<string | null>(null);
-  const docPath = memoizedDocRef?.path || null;
+  const lastPath = useRef<string>("");
 
   useEffect(() => {
-    if (!docPath || !memoizedDocRef) {
-      if (state.data !== null || state.isLoading) {
-        setState({ data: null, isLoading: false, error: null });
-      }
-      activePathRef.current = null;
+    if (!memoizedDocRef) {
+      setData(null);
+      setIsLoading(false);
+      setError(null);
+      lastPath.current = "";
       return;
     }
 
-    if (docPath === activePathRef.current) return;
-    activePathRef.current = docPath;
-
-    setState(prev => prev.isLoading ? prev : { ...prev, isLoading: true, error: null });
+    if (memoizedDocRef.path !== lastPath.current) {
+        setIsLoading(true);
+        lastPath.current = memoizedDocRef.path;
+    }
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
       (snapshot: DocumentSnapshot<DocumentData>) => {
         if (snapshot.exists()) {
-          const docData = { ...(snapshot.data() as T), id: snapshot.id };
-          setState({ data: docData, isLoading: false, error: null });
+          setData({ ...(snapshot.data() as T), id: snapshot.id });
         } else {
-          setState({ data: null, isLoading: false, error: null });
+          setData(null);
         }
+        setError(null);
+        setIsLoading(false);
       },
-      (err: FirestoreError) => {
-        if (err.code === 'permission-denied') {
-            errorEmitter.emit('permission-error', new FirestorePermissionError({
-                operation: 'get',
-                path: docPath,
-            }));
-        }
-        setState(prev => ({ ...prev, isLoading: false, error: err }));
+      (error: FirestoreError) => {
+        const contextualError = new FirestorePermissionError({
+          operation: 'get',
+          path: memoizedDocRef.path,
+        });
+        setError(contextualError);
+        setIsLoading(false);
+        errorEmitter.emit('permission-error', contextualError);
       }
     );
 
     return () => unsubscribe();
-  }, [docPath, memoizedDocRef]);
+  }, [memoizedDocRef]);
 
-  return state;
+  return { data, isLoading, error };
 }

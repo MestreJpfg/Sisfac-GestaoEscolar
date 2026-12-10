@@ -6,11 +6,18 @@ import AuthGuard from "@/components/auth-guard";
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UserNav } from '@/components/user-nav';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Gamepad2, Play, BookOpen, Sparkles } from 'lucide-react';
+import { ArrowLeft, Gamepad2, Play, BookOpen, Wind, Sparkles } from 'lucide-react';
 import AppFooter from '@/components/app-footer';
-import { Card, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import Image from 'next/image';
 
 const games = [
+    {
+        title: "BOLA MALUCA",
+        description: "Incline o seu dispositivo para mover a esfera azul. Colete os orbes amarelos e evite os vermelhos o máximo de tempo que conseguir!",
+        href: "/dashboard/bola-maluca",
+        icon: <Gamepad2 className="w-16 h-16 text-muted-foreground" />,
+    },
     {
         title: "AVENTURAS FANTÁSTICAS",
         description: "Embarque numa aventura interativa com histórias pré-definidas. As suas escolhas moldam a história. Que caminho irá seguir?",
@@ -77,3 +84,5 @@ export default function GamesHubPage() {
         </AuthGuard>
     );
 }
+
+    

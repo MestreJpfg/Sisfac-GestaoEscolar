@@ -3,41 +3,44 @@
 
 import { useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
-  const redirectingRef = useRef(false);
 
   useEffect(() => {
-    // If auth state is resolved and no user exists, redirect to login
-    if (!isUserLoading && !user && !redirectingRef.current) {
-        redirectingRef.current = true;
-        router.replace('/login');
+    // Wait until the initial loading is finished.
+    if (!isUserLoading) {
+      // If loading is done and there's still no user, redirect to login.
+      if (!user) {
+        router.push('/login');
+      }
     }
   }, [user, isUserLoading, router]);
 
-  // Centralized loader while checking authentication
-  if (isUserLoading || (!user && redirectingRef.current)) {
+  // If the user is still loading, show the spinner and nothing else.
+  // This prevents children from rendering and making premature Firestore calls.
+  if (isUserLoading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4 text-center">
-            <Loader2 className="h-12 w-12 animate-spin text-primary" />
-            <div className="space-y-1">
-                <p className="font-bold text-lg">Acesso Restrito</p>
-                <p className="text-sm text-muted-foreground animate-pulse">A verificar as suas credenciais...</p>
-            </div>
-        </div>
+      <div className="flex h-screen w-full items-center justify-center">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
 
-  // Only render children if user is authenticated
+  // If loading is finished and we have a user, render the children.
+  // The useEffect above handles the no-user case.
   if (user) {
     return <>{children}</>;
   }
 
-  return null;
+  // If loading is finished and there's no user, we are about to redirect,
+  // so render the loader to avoid a flash of content from the children.
+  return (
+    <div className="flex h-screen w-full items-center justify-center">
+      <Loader2 className="h-12 w-12 animate-spin text-primary" />
+    </div>
+  );
 }

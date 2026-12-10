@@ -1,9 +1,8 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { useFirestore, useCollection } from '@/firebase';
-import { collection, query, doc, writeBatch, getDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import { collection, query, where, doc, writeBatch, getDocs, getDoc } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -21,27 +20,29 @@ type EtapaGrade = {
 };
 type Grades = { [studentId: string]: EtapaGrade };
 
-const EMPTY_ARRAY: any[] = [];
-const EMPTY_GRADES: Grades = {};
-
 export default function GradesManager() {
     const firestore = useFirestore();
     const { toast } = useToast();
     
-    const [filters, setFilters] = useState({ ensino: '', serie: '', classe: '', turno: '' });
+    // Filters
+    const [filters, setFilters] = useState({
+        ensino: '',
+        serie: '',
+        classe: '',
+        turno: '',
+    });
     const [selectedDiscipline, setSelectedDiscipline] = useState('');
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString());
-    const [grades, setGrades] = useState<Grades>(EMPTY_GRADES);
+
+
+    // Data
+    const [grades, setGrades] = useState<Grades>({});
     const [isSaving, setIsSaving] = useState(false);
 
-    const studentsQuery = useMemo(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, "alunos"));
-    }, [firestore]);
-
-    const { data: allStudentsData, isLoading: isLoadingOptions } = useCollection(studentsQuery);
-    
-    const allStudents = useMemo(() => allStudentsData || EMPTY_ARRAY, [allStudentsData]);
+    const [allStudents, setAllStudents] = useState<any[]>([]);
+    const [isLoadingOptions, setIsLoadingOptions] = useState(true);
+    const [studentsInClass, setStudentsInClass] = useState<any[]>([]);
+    const [isLoadingStudents, setIsLoadingStudents] = useState(false);
 
     const normalize = (val: any) => String(val || '').trim().toUpperCase();
 
@@ -50,18 +51,42 @@ export default function GradesManager() {
         return Array.from({ length: 5 }, (_, i) => (currentYear - i).toString());
     }, []);
 
+
+    useEffect(() => {
+        const fetchStudents = async () => {
+            if (!firestore) return;
+            setIsLoadingOptions(true);
+            try {
+                const q = query(collection(firestore, "alunos"));
+                const querySnapshot = await getDocs(q);
+                const studentsData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                setAllStudents(studentsData);
+            } catch (error) {
+                console.error("Error fetching students for filters:", error);
+                toast({ variant: "destructive", title: "Erro ao Carregar Alunos" });
+            } finally {
+                setIsLoadingOptions(false);
+            }
+        };
+        fetchStudents();
+    }, [firestore, toast]);
+    
+    // Derived unique options for filters
     const uniqueFilterOptions = useMemo(() => {
-        if (!allStudents.length) return { ensinos: EMPTY_ARRAY, series: EMPTY_ARRAY, classes: EMPTY_ARRAY, turnos: EMPTY_ARRAY };
+        if (!allStudents) return { ensinos: [], series: [], classes: [], turnos: [] };
         
         const getUniqueValues = (key: string, data: any[]) =>
             [...new Set(data.map(s => normalize(s[key])).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
 
         let filteredForOptions = allStudents;
         const ensinos = getUniqueValues('ensino', filteredForOptions);
+
         if(filters.ensino) filteredForOptions = filteredForOptions.filter(s => normalize(s.ensino) === normalize(filters.ensino));
         const series = getUniqueValues('serie', filteredForOptions);
+
         if(filters.serie) filteredForOptions = filteredForOptions.filter(s => normalize(s.serie) === normalize(filters.serie));
         const classes = getUniqueValues('classe', filteredForOptions);
+        
         if(filters.classe) filteredForOptions = filteredForOptions.filter(s => normalize(s.classe) === normalize(filters.classe));
         const turnos = getUniqueValues('turno', filteredForOptions);
         
@@ -69,99 +94,176 @@ export default function GradesManager() {
     }, [allStudents, filters]);
     
     const isReadyToLoad = useMemo(() => {
-        return !!(filters.ensino && filters.serie && filters.classe && filters.turno && selectedDiscipline && selectedYear);
+        return filters.ensino && filters.serie && filters.classe && filters.turno && selectedDiscipline && selectedYear;
     }, [filters, selectedDiscipline, selectedYear]);
 
-    // Filtragem síncrona via useMemo para evitar loops de renderização
-    const studentsInClass = useMemo(() => {
-        if (!isReadyToLoad) return EMPTY_ARRAY;
-        return allStudents.filter(s => 
-            normalize(s.ensino) === normalize(filters.ensino) &&
-            normalize(s.serie) === normalize(filters.serie) &&
-            normalize(s.classe) === normalize(filters.classe) &&
-            normalize(s.turno) === normalize(filters.turno)
-        ).sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+    useEffect(() => {
+        if (isReadyToLoad && allStudents.length > 0) {
+            setIsLoadingStudents(true);
+            const filtered = allStudents.filter(s => 
+                normalize(s.ensino) === normalize(filters.ensino) &&
+                normalize(s.serie) === normalize(filters.serie) &&
+                normalize(s.classe) === normalize(filters.classe) &&
+                normalize(s.turno) === normalize(filters.turno)
+            ).sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+            setStudentsInClass(filtered);
+            setIsLoadingStudents(false);
+        } else {
+            setStudentsInClass([]);
+        }
     }, [isReadyToLoad, filters, allStudents]);
+
+    const sortedStudentsInClass = studentsInClass;
+
 
     const disciplineId = useMemo(() => {
         if (!selectedDiscipline) return '';
         return selectedDiscipline.trim().toLowerCase()
-          .replace(/ç/g, 'c').replace(/[áàâã]/g, 'a').replace(/[éê]/g, 'e').replace(/[í]/g, 'i')
-          .replace(/[óôõ]/g, 'o').replace(/[ú]/g, 'u').replace(/º/g, '').replace(/\./g, '')
-          .replace(/\//g, '-').replace(/\s+/g, '_');
-    }, [selectedDiscipline]);
+          .replace(/ç/g, 'c')
+          .replace(/[áàâã]/g, 'a')
+          .replace(/[éê]/g, 'e')
+          .replace(/[í]/g, 'i')
+          .replace(/[óôõ]/g, 'o')
+          .replace(/[ú]/g, 'u')
+          .replace(/º/g, '')
+          .replace(/\./g, '')
+          .replace(/\//g, '-') 
+          .replace(/[\[\]*~]/g, '') 
+          .replace(/\s+/g, '_');
+      }, [selectedDiscipline]);
 
-    // Sincronização de notas local
     useEffect(() => {
-        if (studentsInClass.length > 0 && disciplineId && selectedYear) {
+        if (sortedStudentsInClass.length > 0 && disciplineId && selectedYear) {
             const newGrades: Grades = {};
-            studentsInClass.forEach(student => {
-                const discNotas = student.boletim?.[selectedYear]?.notas?.[disciplineId];
+            sortedStudentsInClass.forEach(student => {
+                const disciplineGrades = student.boletim?.[selectedYear]?.notas?.[disciplineId];
                 newGrades[student.id] = {
-                    etapa1: discNotas?.etapa1 ?? null,
-                    etapa2: discNotas?.etapa2 ?? null,
-                    etapa3: discNotas?.etapa3 ?? null,
-                    etapa4: discNotas?.etapa4 ?? null,
+                    etapa1: disciplineGrades?.etapa1 ?? null,
+                    etapa2: disciplineGrades?.etapa2 ?? null,
+                    etapa3: disciplineGrades?.etapa3 ?? null,
+                    etapa4: disciplineGrades?.etapa4 ?? null,
                 };
             });
-            
-            setGrades(prev => {
-                const isSame = JSON.stringify(prev) === JSON.stringify(newGrades);
-                return isSame ? prev : newGrades;
-            });
+            setGrades(newGrades);
         } else {
-            setGrades(prev => Object.keys(prev).length === 0 ? prev : EMPTY_GRADES);
+            setGrades({});
         }
-    }, [studentsInClass, disciplineId, selectedYear]);
+    }, [sortedStudentsInClass, disciplineId, selectedYear]);
+
+    const handleFilterChange = (name: string, value: string) => {
+        const newValue = value === 'all' ? '' : value;
+        setFilters(prev => {
+            const newFilters = { ...prev, [name]: newValue };
+            if (name === 'ensino') { newFilters.serie = ''; newFilters.classe = ''; newFilters.turno = ''; }
+            else if (name === 'serie') { newFilters.classe = ''; newFilters.turno = ''; }
+            else if (name === 'classe') { newFilters.turno = ''; }
+            return newFilters;
+        });
+        // Do not reset discipline when only class/turno changes
+        if (['ensino', 'serie'].includes(name)) {
+            setSelectedDiscipline('');
+        }
+    };
 
     const handleGradeChange = (studentId: string, etapa: keyof EtapaGrade, value: string) => {
-        const num = value === '' ? null : parseFloat(value.replace(',', '.'));
-        if (value !== '' && (num === null || isNaN(num!) || num! < 0 || num! > 10)) {
-            toast({ variant: 'destructive', title: 'Nota Inválida', description: 'Insira um valor entre 0 e 10.' });
+        const numericValue = value === '' ? null : parseFloat(value.replace(',', '.'));
+        if (value !== '' && (isNaN(numericValue!) || numericValue! < 0 || numericValue! > 10)) {
+            toast({
+                variant: 'destructive',
+                title: 'Nota Inválida',
+                description: 'A nota deve ser um número entre 0 e 10.',
+            });
             return;
         }
-        setGrades(prev => ({ ...prev, [studentId]: { ...prev[studentId], [etapa]: num } }));
+        setGrades(prev => ({
+            ...prev,
+            [studentId]: {
+                ...prev[studentId],
+                [etapa]: numericValue,
+            }
+        }));
     };
     
-    const calculateAverage = (studentId: string) => {
-        const g = grades[studentId];
-        if (!g) return '-';
-        const valid = Object.values(g).filter((n): n is number => n !== null && n !== undefined && !isNaN(n));
-        return valid.length === 0 ? '-' : (valid.reduce((a, b) => a + b, 0) / valid.length).toFixed(1).replace('.', ',');
+    const calculateAverage = (studentId: string): string => {
+        const studentGrades = grades[studentId];
+        if (!studentGrades) return '-';
+
+        const validGrades = Object.values(studentGrades).filter(
+            (nota): nota is number => nota !== null && nota !== undefined && !isNaN(nota)
+        );
+
+        if (validGrades.length === 0) return '-';
+
+        const average = validGrades.reduce((a, b) => a + b, 0) / validGrades.length;
+        return average.toFixed(1).replace('.', ',');
     };
 
+
     const handleSaveChanges = async () => {
-        if (!firestore || !studentsInClass.length || !disciplineId || !selectedYear) return;
+        if (!firestore || !sortedStudentsInClass || !disciplineId || !selectedYear || Object.keys(grades).length === 0) return;
+    
         setIsSaving(true);
+        
         try {
             const batch = writeBatch(firestore);
-            for (const student of studentsInClass) {
+            
+            for (const student of sortedStudentsInClass) {
                 const studentId = student.id;
                 const studentDocRef = doc(firestore, 'alunos', studentId);
                 const studentGrades = grades[studentId];
                 if (!studentGrades) continue;
 
+                // Create a deep copy of the student's existing boletim or an empty object
                 const studentData = (await getDoc(studentDocRef)).data();
                 const boletim = JSON.parse(JSON.stringify(studentData?.boletim || {}));
 
-                if (!boletim[selectedYear]) boletim[selectedYear] = { info: {}, notas: {} };
-                if (!boletim[selectedYear].notas) boletim[selectedYear].notas = {};
-                if (!boletim[selectedYear].notas[disciplineId]) boletim[selectedYear].notas[disciplineId] = {};
+                // Ensure the structure for the current year exists
+                if (!boletim[selectedYear]) {
+                    boletim[selectedYear] = { info: {}, notas: {} };
+                }
+                if (!boletim[selectedYear].info) {
+                    boletim[selectedYear].info = {};
+                }
+                if (!boletim[selectedYear].notas) {
+                    boletim[selectedYear].notas = {};
+                }
+                if (!boletim[selectedYear].notas[disciplineId]) {
+                    boletim[selectedYear].notas[disciplineId] = {};
+                }
 
-                boletim[selectedYear].info = { serie: student.serie, classe: student.classe, turno: student.turno };
-                boletim[selectedYear].notas[disciplineId] = {
-                    ...studentGrades,
-                    mediaFinal: (() => {
-                        const v = Object.values(studentGrades).filter((n): n is number => n !== null && !isNaN(n));
-                        return v.length > 0 ? parseFloat((v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)) : null;
-                    })()
-                };
+                // Update info for the year
+                boletim[selectedYear].info.serie = student.serie;
+                boletim[selectedYear].info.classe = student.classe;
+                boletim[selectedYear].info.turno = student.turno;
+
+                // Update grades for the discipline
+                boletim[selectedYear].notas[disciplineId].etapa1 = studentGrades.etapa1;
+                boletim[selectedYear].notas[disciplineId].etapa2 = studentGrades.etapa2;
+                boletim[selectedYear].notas[disciplineId].etapa3 = studentGrades.etapa3;
+                boletim[selectedYear].notas[disciplineId].etapa4 = studentGrades.etapa4;
+
+                // Calculate and update average
+                const validGrades = Object.values(studentGrades).filter((nota): nota is number => nota !== null && nota !== undefined && !isNaN(nota));
+                const average = validGrades.length > 0 ? validGrades.reduce((a, b) => a + b, 0) / validGrades.length : null;
+                boletim[selectedYear].notas[disciplineId].mediaFinal = average !== null ? parseFloat(average.toFixed(1)) : null;
+    
                 batch.set(studentDocRef, { boletim }, { merge: true });
             }
+            
             await batch.commit();
-            toast({ title: "Notas Salvas!" });
+    
+            toast({
+                title: "Notas Salvas!",
+                description: "As notas e as médias foram atualizadas com sucesso.",
+            });
         } catch (error) {
-            toast({ variant: "destructive", title: "Erro ao Salvar" });
+            console.error("Error saving grades:", error);
+            toast({
+                variant: "destructive",
+                title: "Erro ao Salvar",
+                description: "Não foi possível salvar as notas. Verifique se possui permissão e tente novamente.",
+            });
         } finally {
             setIsSaving(false);
         }
@@ -172,72 +274,118 @@ export default function GradesManager() {
             <Card>
                 <CardHeader>
                     <CardTitle>Lançamento de Notas</CardTitle>
-                    <CardDescription>Selecione a turma e disciplina para lançar as notas.</CardDescription>
+                    <CardDescription>Escolha os filtros para lançar as notas de uma turma específica.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        <Select value={selectedYear} onValueChange={setSelectedYear}>
-                            <SelectTrigger><SelectValue placeholder="Ano Letivo..." /></SelectTrigger>
-                            <SelectContent>{availableYears.map(y => <SelectItem key={y} value={y}>Ano de {y}</SelectItem>)}</SelectContent>
-                        </Select>
-                        <Select value={filters.ensino} onValueChange={(v) => setFilters(p => ({...p, ensino: v, serie: '', classe: '', turno: ''}))}>
-                            <SelectTrigger><SelectValue placeholder="Ensino..." /></SelectTrigger>
-                            <SelectContent>{uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                        </Select>
-                        <Select value={filters.serie} onValueChange={(v) => setFilters(p => ({...p, serie: v, classe: '', turno: ''}))} disabled={!filters.ensino}>
-                            <SelectTrigger><SelectValue placeholder="Série..." /></SelectTrigger>
-                            <SelectContent>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                        </Select>
-                        <Select value={filters.classe} onValueChange={(v) => setFilters(p => ({...p, classe: v, turno: ''}))} disabled={!filters.serie}>
-                            <SelectTrigger><SelectValue placeholder="Classe..." /></SelectTrigger>
-                            <SelectContent>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                        </Select>
-                        <Select value={filters.turno} onValueChange={(v) => setFilters(p => ({...p, turno: v}))} disabled={!filters.classe}>
-                            <SelectTrigger><SelectValue placeholder="Turno..." /></SelectTrigger>
-                            <SelectContent>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                        </Select>
-                        <Select value={selectedDiscipline} onValueChange={setSelectedDiscipline} disabled={!filters.turno}>
-                            <SelectTrigger><SelectValue placeholder="Disciplina..." /></SelectTrigger>
-                            <SelectContent>{availableDisciplines.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
-                        </Select>
-                    </div>
+                    {isLoadingOptions ? (
+                        <div className="flex items-center justify-center h-24">
+                            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                             <Select value={selectedYear} onValueChange={setSelectedYear}>
+                                <SelectTrigger><SelectValue placeholder="Ano Letivo..." /></SelectTrigger>
+                                <SelectContent>
+                                    {availableYears.map(y => <SelectItem key={y} value={y}>Ano de {y}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                            <Select value={filters.ensino} onValueChange={(v) => handleFilterChange('ensino', v)}>
+                                <SelectTrigger><SelectValue placeholder="Ensino..." /></SelectTrigger>
+                                <SelectContent>{uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                            </Select>
+                            <Select value={filters.serie} onValueChange={(v) => handleFilterChange('serie', v)} disabled={!filters.ensino}>
+                                <SelectTrigger><SelectValue placeholder="Série..." /></SelectTrigger>
+                                <SelectContent>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                            </Select>
+                            <Select value={filters.classe} onValueChange={(v) => handleFilterChange('classe', v)} disabled={!filters.serie}>
+                                <SelectTrigger><SelectValue placeholder="Classe..." /></SelectTrigger>
+                                <SelectContent>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                            </Select>
+                            <Select value={filters.turno} onValueChange={(v) => handleFilterChange('turno', v)} disabled={!filters.classe}>
+                                <SelectTrigger><SelectValue placeholder="Turno..." /></SelectTrigger>
+                                <SelectContent>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                            </Select>
+                             <Select value={selectedDiscipline} onValueChange={setSelectedDiscipline} disabled={!filters.turno}>
+                                <SelectTrigger><SelectValue placeholder="Disciplina..." /></SelectTrigger>
+                                <SelectContent>
+                                    {availableDisciplines.map(d => 
+                                        <SelectItem key={d} value={d}>{d}</SelectItem>
+                                    )}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
 
             {isReadyToLoad ? (
-                studentsInClass.length > 0 ? (
+                isLoadingStudents ? (
+                    <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                ) : sortedStudentsInClass && sortedStudentsInClass.length > 0 ? (
                     <Card>
                         <CardHeader>
-                            <CardTitle>Notas: <span className="text-primary">{selectedDiscipline}</span></CardTitle>
+                            <CardTitle>Lançamento de Notas: <span className="text-primary">{selectedDiscipline} ({selectedYear})</span></CardTitle>
+                            <CardDescription>
+                                Insira as notas para todas as etapas. A média final será calculada automaticamente.
+                            </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <div className="overflow-x-auto">
+                             {/* Mobile View */}
+                            <div className="space-y-4 sm:hidden">
+                                {sortedStudentsInClass.map((student) => (
+                                    <div key={student.id} className="p-4 border rounded-lg">
+                                        <p className="font-semibold mb-3">{student.nome}</p>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            {(['etapa1', 'etapa2', 'etapa3', 'etapa4'] as const).map(etapa => (
+                                                <div key={etapa}>
+                                                    <label className="text-sm text-muted-foreground">{etapa.replace('etapa', 'Etapa ')}</label>
+                                                    <Input
+                                                        type="text"
+                                                        value={grades[student.id]?.[etapa] === null || grades[student.id]?.[etapa] === undefined ? '' : String(grades[student.id]?.[etapa]).replace('.', ',')}
+                                                        onChange={(e) => handleGradeChange(student.id, etapa, e.target.value)}
+                                                        className="w-full text-center mt-1"
+                                                        placeholder="-"
+                                                    />
+                                                </div>
+                                            ))}
+                                            <div>
+                                                 <label className="text-sm text-muted-foreground">Média Final</label>
+                                                 <p className="font-bold text-lg mt-1 h-10 flex items-center justify-center">{calculateAverage(student.id)}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                             {/* Desktop View */}
+                            <div className="overflow-x-auto hidden sm:block">
                                <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className="w-[30%] min-w-[200px]">Aluno</TableHead>
+                                            <TableHead className="w-[30%] min-w-[200px] sticky left-0 bg-background z-10">Aluno</TableHead>
                                             <TableHead className="text-center">Etapa 1</TableHead>
                                             <TableHead className="text-center">Etapa 2</TableHead>
                                             <TableHead className="text-center">Etapa 3</TableHead>
                                             <TableHead className="text-center">Etapa 4</TableHead>
-                                            <TableHead className="text-center font-bold">Média</TableHead>
+                                            <TableHead className="text-center font-bold sticky right-0 bg-background z-10">Média Final</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {studentsInClass.map((student) => (
+                                        {sortedStudentsInClass.map((student) => (
                                             <TableRow key={student.id}>
-                                                <TableCell className="font-medium">{student.nome}</TableCell>
+                                                <TableCell className="font-medium sticky left-0 bg-background z-10">{student.nome}</TableCell>
                                                 {(['etapa1', 'etapa2', 'etapa3', 'etapa4'] as const).map(etapa => (
                                                     <TableCell key={etapa} className="text-center">
                                                         <Input
                                                             type="text"
                                                             value={grades[student.id]?.[etapa] === null || grades[student.id]?.[etapa] === undefined ? '' : String(grades[student.id]?.[etapa]).replace('.', ',')}
                                                             onChange={(e) => handleGradeChange(student.id, etapa, e.target.value)}
-                                                            className="w-16 mx-auto text-center h-8"
+                                                            className="w-20 mx-auto text-center"
+                                                            placeholder="-"
                                                         />
                                                     </TableCell>
                                                 ))}
-                                                <TableCell className="text-center font-bold">{calculateAverage(student.id)}</TableCell>
+                                                <TableCell className="text-center font-bold sticky right-0 bg-background z-10">{calculateAverage(student.id)}</TableCell>
                                             </TableRow>
                                         ))}
                                     </TableBody>
@@ -252,10 +400,26 @@ export default function GradesManager() {
                         </CardContent>
                     </Card>
                 ) : (
-                    <Card><CardContent className="p-12 text-center text-muted-foreground">Nenhum aluno encontrado.</CardContent></Card>
+                     <Card>
+                        <CardContent className="p-6 text-center h-64 flex flex-col items-center justify-center">
+                            <Users className="mx-auto h-12 w-12 text-muted-foreground" />
+                            <h3 className="mt-4 text-lg font-medium text-foreground">Nenhum Aluno na Turma</h3>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                Não foram encontrados alunos para os filtros selecionados.
+                            </p>
+                        </CardContent>
+                    </Card>
                 )
             ) : (
-                <Card><CardContent className="p-12 text-center text-muted-foreground">Preencha os filtros para carregar as notas.</CardContent></Card>
+                <Card>
+                    <CardContent className="p-6 text-center h-64 flex flex-col items-center justify-center">
+                        <NotebookPen className="mx-auto h-12 w-12 text-muted-foreground" />
+                        <h3 className="mt-4 text-lg font-medium text-foreground">Aguardando Seleção</h3>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Por favor, preencha todos os filtros para carregar a lista de lançamento.
+                        </p>
+                    </CardContent>
+                </Card>
             )}
         </div>
     );
