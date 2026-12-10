@@ -12,25 +12,29 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const redirectingRef = useRef(false);
 
   useEffect(() => {
+    // If auth state is resolved and no user exists, redirect to login
     if (!isUserLoading && !user && !redirectingRef.current) {
         redirectingRef.current = true;
         router.replace('/login');
     }
   }, [user, isUserLoading, router]);
 
-  // Renderiza um loader centralizado enquanto verifica o estado
+  // Centralized loader while checking authentication
   if (isUserLoading || (!user && redirectingRef.current)) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
+        <div className="flex flex-col items-center gap-4 text-center">
             <Loader2 className="h-12 w-12 animate-spin text-primary" />
-            <p className="text-sm text-muted-foreground animate-pulse">A verificar autenticação...</p>
+            <div className="space-y-1">
+                <p className="font-bold text-lg">Acesso Restrito</p>
+                <p className="text-sm text-muted-foreground animate-pulse">A verificar as suas credenciais...</p>
+            </div>
         </div>
       </div>
     );
   }
 
-  // Só renderiza os filhos se houver um utilizador autenticado
+  // Only render children if user is authenticated
   if (user) {
     return <>{children}</>;
   }

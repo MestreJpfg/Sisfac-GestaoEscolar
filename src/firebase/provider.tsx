@@ -22,25 +22,19 @@ interface UserAuthState {
   userError: Error | null;
 }
 
-export interface FirebaseContextState {
+export interface FirebaseContextState extends UserAuthState {
   areServicesAvailable: boolean;
   firebaseApp: FirebaseApp | null;
   firestore: Firestore | null;
   auth: Auth | null;
   storage: FirebaseStorage | null;
-  user: User | null;
-  isUserLoading: boolean;
-  userError: Error | null;
 }
 
-export interface FirebaseServicesAndUser {
+export interface FirebaseServicesAndUser extends UserAuthState {
   firebaseApp: FirebaseApp;
   firestore: Firestore;
   auth: Auth;
   storage: FirebaseStorage;
-  user: User | null;
-  isUserLoading: boolean;
-  userError: Error | null;
 }
 
 export interface UserHookResult { 
@@ -78,20 +72,20 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     return () => unsubscribe(); 
   }, [auth]); 
 
-  // Referência estável para os serviços principais
-  const stableServices = useMemo(() => ({
+  // Memoize services separately to ensure they are stable references
+  const services = useMemo(() => ({
     firebaseApp,
     firestore,
     auth,
     storage,
   }), [firebaseApp, firestore, auth, storage]);
 
-  // Memoriza o valor do contexto para evitar re-renderizações desnecessárias dos consumidores
+  // Combine services and auth state into a single stable context value
   const contextValue: FirebaseContextState = useMemo(() => ({
     areServicesAvailable: true,
-    ...stableServices,
+    ...services,
     ...userAuthState,
-  }), [stableServices, userAuthState.user, userAuthState.isUserLoading, userAuthState.userError]);
+  }), [services, userAuthState.user, userAuthState.isUserLoading, userAuthState.userError]);
 
   return (
     <FirebaseContext.Provider value={contextValue}>
@@ -106,6 +100,7 @@ export const useFirebase = (): FirebaseServicesAndUser => {
   if (!context || !context.areServicesAvailable) {
     throw new Error('useFirebase must be used within a FirebaseProvider.');
   }
+  // We can safely cast because areServicesAvailable is true
   return context as FirebaseServicesAndUser;
 };
 
@@ -114,7 +109,12 @@ export const useFirestore = (): Firestore => useFirebase().firestore;
 export const useStorage = (): FirebaseStorage => useFirebase().storage;
 export const useFirebaseApp = (): FirebaseApp => useFirebase().firebaseApp;
 
+/**
+ * Custom memoization hook for Firebase references (CollectionReference, Query, DocumentReference).
+ * Prevents unnecessary re-renders by only re-creating the reference when dependencies change.
+ */
 export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(factory, deps);
 }
 

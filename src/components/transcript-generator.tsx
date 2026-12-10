@@ -25,6 +25,7 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
+    // Use memoized query to prevent re-render loop in useCollection
     const transcriptsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -49,6 +50,7 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
+    // Synchronous search logic to avoid cycles
     const searchResults = useMemo(() => {
         const term = debouncedSearchTerm.trim().toLowerCase();
         if (term.length < 3 || !allTranscripts) return EMPTY_ARRAY;

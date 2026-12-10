@@ -20,6 +20,10 @@ export interface UseCollectionResult<T> {
   error: Error | null;
 }
 
+/**
+ * Hook to subscribe to a Firestore collection or query.
+ * Uses a stable path-based key to prevent infinite re-render loops.
+ */
 export function useCollection<T = any>(
   targetRefOrQuery: Query<DocumentData> | null | undefined,
 ): UseCollectionResult<T> {
@@ -29,35 +33,38 @@ export function useCollection<T = any>(
     error: null,
   });
   
+  // Keep track of the last data and query to avoid redundant state updates
   const lastDataHashRef = useRef<string>("");
-  const activeQueryHashRef = useRef<string | null>(null);
+  const activeQueryIdentityRef = useRef<string | null>(null);
 
-  const queryHash = useMemo(() => {
+  // Generate a stable identity for the query
+  const queryIdentity = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
+        // Use the internal path or query segments to identify the query
         const q = (targetRefOrQuery as any);
-        // Tenta criar uma chave de identidade baseada no caminho da coleção
-        const path = q.path || (q._query?.path?.segments?.join('/')) || "dynamic";
-        return path;
+        return q.path || (q._query?.path?.segments?.join('/')) || "dynamic-query";
     } catch (e) {
-        return null;
+        return "unknown-query";
     }
   }, [targetRefOrQuery]);
 
   useEffect(() => {
-    if (!targetRefOrQuery || !queryHash) {
+    // Reset state if query is removed
+    if (!targetRefOrQuery || !queryIdentity) {
         if (state.data !== null || state.isLoading) {
             setState({ data: null, isLoading: false, error: null });
         }
-        activeQueryHashRef.current = null;
+        activeQueryIdentityRef.current = null;
         lastDataHashRef.current = "";
         return;
     }
 
-    if (queryHash === activeQueryHashRef.current) return;
-    activeQueryHashRef.current = queryHash;
+    // Don't restart the subscription if it's the same query identity
+    if (queryIdentity === activeQueryIdentityRef.current) return;
+    activeQueryIdentityRef.current = queryIdentity;
     
-    // Só altera para loading se não houver dados
+    // Only set loading if we don't already have data to prevent flashing
     if (!state.data) {
         setState(prev => prev.isLoading ? prev : { ...prev, isLoading: true, error: null });
     }
@@ -70,11 +77,13 @@ export function useCollection<T = any>(
           id: doc.id
         }));
         
+        // Deep comparison using stringification to prevent loop-triggering updates
         const currentHash = JSON.stringify(results);
         if (currentHash !== lastDataHashRef.current) {
             lastDataHashRef.current = currentHash;
             setState({ data: results, isLoading: false, error: null });
         } else {
+            // Data is the same, just clear loading if it was true
             setState(prev => prev.isLoading ? { ...prev, isLoading: false } : prev);
         }
       },
@@ -82,7 +91,7 @@ export function useCollection<T = any>(
         if (err.code === 'permission-denied') {
             errorEmitter.emit('permission-error', new FirestorePermissionError({
               operation: 'list',
-              path: queryHash,
+              path: queryIdentity,
             }));
         }
         setState(prev => ({ ...prev, isLoading: false, error: err }));
@@ -90,7 +99,7 @@ export function useCollection<T = any>(
     );
 
     return () => unsubscribe();
-  }, [queryHash]); 
+  }, [queryIdentity, targetRefOrQuery]); 
 
   return state;
 }

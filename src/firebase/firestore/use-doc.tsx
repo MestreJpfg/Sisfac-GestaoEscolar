@@ -20,6 +20,10 @@ export interface UseDocResult<T> {
   error: Error | null;
 }
 
+/**
+ * Hook to subscribe to a single Firestore document.
+ * Prevents loops by using stable path references.
+ */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
 ): UseDocResult<T> {
@@ -80,7 +84,7 @@ export function useDoc<T = any>(
     );
 
     return () => unsubscribe();
-  }, [docPath]);
+  }, [docPath, memoizedDocRef]);
 
   return state;
 }

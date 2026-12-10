@@ -34,6 +34,7 @@ const EMPTY_MAP = new Map<string, AttendanceStatus>();
 export default function AttendanceManager() {
     const firestore = useFirestore();
     const { toast } = useToast();
+    
     const [filters, setFilters] = useState({
         ensino: '',
         serie: '',
@@ -44,7 +45,7 @@ export default function AttendanceManager() {
     const [attendance, setAttendance] = useState<Map<string, AttendanceStatus>>(EMPTY_MAP);
     const [isSaving, setIsSaving] = useState(false);
     
-    // Consulta memoizada para evitar loops de re-subscrição
+    // Stabilize query to prevent re-render loop
     const studentsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, "alunos"));
@@ -53,8 +54,7 @@ export default function AttendanceManager() {
     const { data: allStudentsData, isLoading: isLoadingAll } = useCollection(studentsQuery);
     
     const allStudents = useMemo(() => {
-        if (!allStudentsData) return EMPTY_ARRAY;
-        return allStudentsData.filter(s => !s.status || s.status === 'ATIVO');
+        return (allStudentsData || []).filter(s => !s.status || s.status === 'ATIVO');
     }, [allStudentsData]);
 
     const normalize = (val: any) => 
@@ -64,9 +64,9 @@ export default function AttendanceManager() {
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "");
 
-    // Opções de filtro derivadas de forma síncrona para evitar delays nos Selects
+    // Derive filter options synchronously
     const uniqueFilterOptions = useMemo(() => {
-        if (allStudents.length === 0) return { ensinos: EMPTY_ARRAY, series: EMPTY_ARRAY, classes: EMPTY_ARRAY, turnos: EMPTY_ARRAY };
+        if (allStudents.length === 0) return { ensinos: [], series: [], classes: [], turnos: [] };
         
         const getUniqueValues = (key: string, data: any[]) =>
             [...new Set(data.map(s => normalize(s[key])).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
@@ -107,7 +107,7 @@ export default function AttendanceManager() {
         return `${normalize(filters.ensino)}-${normalize(filters.serie)}-${normalize(filters.classe)}-${normalize(filters.turno)}`.replace(/\s+/g, '_');
     }, [isClassSelected, filters]);
 
-    // Busca as presenças gravadas para a turma e data selecionadas
+    // Fetch existing attendance records
     useEffect(() => {
         let isMounted = true;
         const fetchAttendance = async () => {
@@ -121,7 +121,7 @@ export default function AttendanceManager() {
             const existingAttendance = new Map<string, AttendanceStatus>();
 
             try {
-                // Busca em pedaços de 30 para evitar limites de 'in' do Firestore
+                // Chunk to avoid 'in' limit
                 const chunkSize = 30;
                 for (let i = 0; i < studentIds.length; i += chunkSize) {
                     const chunk = studentIds.slice(i, i + chunkSize);
@@ -213,7 +213,7 @@ export default function AttendanceManager() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                        <Select value={filters.ensino} onValueChange={(v) => handleFilterChange('ensino', v)} disabled={isLoadingAll}>
+                        <Select value={filters.ensino} onValueChange={(v) => handleFilterChange('ensino', v)}>
                             <SelectTrigger>
                                 <SelectValue placeholder={isLoadingAll ? "A carregar..." : "Ensino..."} />
                             </SelectTrigger>
@@ -221,21 +221,21 @@ export default function AttendanceManager() {
                                 {uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
                             </SelectContent>
                         </Select>
-                        <Select value={filters.serie} onValueChange={(v) => handleFilterChange('serie', v)} disabled={!filters.ensino || isLoadingAll}>
+                        <Select value={filters.serie} onValueChange={(v) => handleFilterChange('serie', v)} disabled={!filters.ensino}>
                             <SelectTrigger>
-                                <SelectValue placeholder={isLoadingAll ? "A carregar..." : "Série..."} />
+                                <SelectValue placeholder="Série..." />
                             </SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Select value={filters.classe} onValueChange={(v) => handleFilterChange('classe', v)} disabled={!filters.serie || isLoadingAll}>
+                        <Select value={filters.classe} onValueChange={(v) => handleFilterChange('classe', v)} disabled={!filters.serie}>
                             <SelectTrigger>
-                                <SelectValue placeholder={isLoadingAll ? "A carregar..." : "Classe..."} />
+                                <SelectValue placeholder="Classe..." />
                             </SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Select value={filters.turno} onValueChange={(v) => handleFilterChange('turno', v)} disabled={!filters.classe || isLoadingAll}>
+                        <Select value={filters.turno} onValueChange={(v) => handleFilterChange('turno', v)} disabled={!filters.classe}>
                             <SelectTrigger>
-                                <SelectValue placeholder={isLoadingAll ? "A carregar..." : "Turno..."} />
+                                <SelectValue placeholder="Turno..." />
                             </SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>

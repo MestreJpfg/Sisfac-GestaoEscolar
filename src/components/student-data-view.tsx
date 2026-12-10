@@ -1,7 +1,8 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useFirestore, useCollection } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
 
 import StudentTable from './student-table';
@@ -23,6 +24,7 @@ import { useToast } from '@/hooks/use-toast';
 export default function StudentDataView() {
   const { toast } = useToast();
   const firestore = useFirestore();
+  
   const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
   const [reportCardStudent, setReportCardStudent] = useState<any | null>(null);
   const [isAdvancedSearchOpen, setIsAdvancedSearchOpen] = useState(false);
@@ -39,7 +41,8 @@ export default function StudentDataView() {
   const debouncedNome = useDebounce(filters.nome, 300);
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: 'nome', direction: 'ascending' });
 
-  const studentsQuery = useMemo(() => {
+  // Memoize query to prevent loops in useCollection
+  const studentsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'alunos'));
   }, [firestore]);
@@ -50,7 +53,7 @@ export default function StudentDataView() {
     return (allStudentsData || []).filter(s => !s.status || s.status === 'ATIVO');
   }, [allStudentsData]);
 
-  // Normalização agressiva incluindo remoção de acentos para matching perfeito
+  // Aggressive normalization for perfect matching
   const normalize = (val: any) => 
     String(val || '')
         .trim()
@@ -59,7 +62,7 @@ export default function StudentDataView() {
         .replace(/[\u0300-\u036f]/g, "");
 
   const uniqueFilterOptions = useMemo(() => {
-    if (!allStudents || allStudents.length === 0) {
+    if (allStudents.length === 0) {
         return { ensinos: [], series: [], classes: [], turnos: [] };
     }
 
@@ -89,12 +92,11 @@ export default function StudentDataView() {
     return { ensinos, series, classes, turnos };
   }, [allStudents, filters.ensino, filters.serie, filters.classe]);
 
-  
   const isAnyFilterActive = useMemo(() => {
     return debouncedNome.trim().length >= 3 || filters.ensino || filters.serie || filters.classe || filters.turno || filters.nee;
   }, [debouncedNome, filters]);
 
-  
+  // Compute filtered students synchronously during render
   const filteredAndSortedStudents = useMemo(() => {
     if (!isAnyFilterActive) return [];
     
@@ -154,22 +156,6 @@ export default function StudentDataView() {
       nee: false,
     });
   };
-  
-  const handleStudentSelect = (student: any) => {
-    setSelectedStudent(student);
-  };
-
-  const handleOpenReportCard = (student: any) => {
-    setReportCardStudent(student);
-  };
-
-  const handleCloseSheet = () => {
-    setSelectedStudent(null);
-  };
-
-  const handleStudentUpdate = (updatedStudentData: any) => {
-    // A sincronização em tempo real cuida disso automaticamente via useCollection
-  };
     
   return (
     <div className="space-y-6">
@@ -190,9 +176,9 @@ export default function StudentDataView() {
                 <ChevronDown className={cn("ml-auto h-4 w-4 transition-transform", isAdvancedSearchOpen && "rotate-180")} />
               </Button>
             </CollapsibleTrigger>
-            <CollapsibleContent className="space-y-4 pt-4 data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up">
+            <CollapsibleContent className="space-y-4 pt-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <Select value={filters.ensino || ''} onValueChange={(value) => handleFilterChange('ensino', value)} disabled={isLoadingAllStudents}>
+                  <Select value={filters.ensino || ''} onValueChange={(value) => handleFilterChange('ensino', value)}>
                     <SelectTrigger>
                       <SelectValue placeholder={isLoadingAllStudents ? "A carregar..." : "Filtrar por ensino..."} />
                     </SelectTrigger>
@@ -201,27 +187,27 @@ export default function StudentDataView() {
                       {uniqueFilterOptions.ensinos.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <Select value={filters.serie || ''} onValueChange={(value) => handleFilterChange('serie', value)} disabled={isLoadingAllStudents || !filters.ensino}>
+                  <Select value={filters.serie || ''} onValueChange={(value) => handleFilterChange('serie', value)} disabled={!filters.ensino}>
                     <SelectTrigger>
-                       <SelectValue placeholder={isLoadingAllStudents ? "A carregar..." : "Filtrar por série..."} />
+                       <SelectValue placeholder="Filtrar por série..." />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Todas as séries</SelectItem>
                       {uniqueFilterOptions.series.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <Select value={filters.classe || ''} onValueChange={(value) => handleFilterChange('classe', value)} disabled={isLoadingAllStudents || !filters.serie}>
+                  <Select value={filters.classe || ''} onValueChange={(value) => handleFilterChange('classe', value)} disabled={!filters.serie}>
                     <SelectTrigger>
-                       <SelectValue placeholder={isLoadingAllStudents ? "A carregar..." : "Filtrar por classe..."} />
+                       <SelectValue placeholder="Filtrar por classe..." />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Todas as classes</SelectItem>
                       {uniqueFilterOptions.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <Select value={filters.turno || ''} onValueChange={(value) => handleFilterChange('turno', value)} disabled={isLoadingAllStudents || !filters.classe}>
+                  <Select value={filters.turno || ''} onValueChange={(value) => handleFilterChange('turno', value)} disabled={!filters.classe}>
                     <SelectTrigger>
-                       <SelectValue placeholder={isLoadingAllStudents ? "A carregar..." : "Filtrar por turno..."} />
+                       <SelectValue placeholder="Filtrar por turno..." />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Todos os turnos</SelectItem>
@@ -263,11 +249,11 @@ export default function StudentDataView() {
       
       <StudentTable
           students={filteredAndSortedStudents}
-          onRowClick={handleStudentSelect}
-          onReportCardClick={handleOpenReportCard}
+          onRowClick={setSelectedStudent}
+          onReportCardClick={setReportCardStudent}
           onSort={handleSort}
           sortConfig={sortConfig}
-          isLoading={isLoadingAllStudents && isAnyFilterActive}
+          isLoading={isLoadingAllStudents && !allStudents.length}
           isSearchActive={isAnyFilterActive}
       />
       
@@ -275,7 +261,7 @@ export default function StudentDataView() {
         student={selectedStudent}
         allStudents={allStudents}
         isOpen={!!selectedStudent}
-        onClose={handleCloseSheet}
+        onClose={() => setSelectedStudent(null)}
         onUpdate={() => {}}
       />
 
