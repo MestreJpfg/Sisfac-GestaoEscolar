@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from './ui/scroll-area';
 import Link from 'next/link';
 
 export function NotificationCenter() {
@@ -105,5 +106,3 @@ export function NotificationCenter() {
     </DropdownMenu>
   );
 }
-
-import { ScrollArea } from './ui/scroll-area';

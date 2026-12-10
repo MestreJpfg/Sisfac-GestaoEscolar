@@ -43,6 +43,8 @@ interface AttendanceRecord {
     turno?: string;
 }
 
+const EMPTY_ARRAY: any[] = [];
+
 export default function AttendanceReports() {
     const firestore = useFirestore();
     const { toast } = useToast();
@@ -54,32 +56,32 @@ export default function AttendanceReports() {
     }, [firestore]);
 
     const { data: allStudentsData, isLoading: isLoadingStudentsOptions } = useCollection(studentsQuery);
-    const allStudents = useMemo(() => allStudentsData || [], [allStudentsData]);
+    const allStudents = useMemo(() => allStudentsData || EMPTY_ARRAY, [allStudentsData]);
     
     // Daily Report State
     const [dailyFilters, setDailyFilters] = useState<ReportFilters>({ ensino: '', serie: '', classe: '', turno: '' });
     const [dailyDate, setDailyDate] = useState<Date | undefined>(new Date());
-    const [dailyReportData, setDailyReportData] = useState<AttendanceRecord[]>([]);
+    const [dailyReportData, setDailyReportData] = useState<AttendanceRecord[]>(EMPTY_ARRAY);
     const [isLoadingDaily, setIsLoadingDaily] = useState(false);
 
     // Individual Report State
     const [individualSearch, setIndividualSearch] = useState('');
     const debouncedSearch = useDebounce(individualSearch, 500);
-    const [searchedStudents, setSearchedStudents] = useState<any[]>([]);
+    const [searchedStudents, setSearchedStudents] = useState<any[]>(EMPTY_ARRAY);
     const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
     const [individualDateRange, setIndividualDateRange] = useState<DateRange | undefined>();
-    const [individualReportData, setIndividualReportData] = useState<AttendanceRecord[]>([]);
+    const [individualReportData, setIndividualReportData] = useState<AttendanceRecord[]>(EMPTY_ARRAY);
     const [isLoadingIndividual, setIsLoadingIndividual] = useState(false);
 
 
     const studentMap = useMemo(() => {
-        if (!allStudents) return new Map();
+        if (!allStudents.length) return new Map();
         return new Map(allStudents.map(s => [s.id, s.nome]));
     }, [allStudents]);
 
     // Common filter logic
     const uniqueFilterOptions = useMemo(() => {
-        if (!allStudents) return { ensinos: [], series: [], classes: [], turnos: [] };
+        if (!allStudents.length) return { ensinos: EMPTY_ARRAY, series: EMPTY_ARRAY, classes: EMPTY_ARRAY, turnos: EMPTY_ARRAY };
         const getUniqueValues = (key: string, data: any[]) =>
           [...new Set(data.map(s => s[key]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
   
@@ -116,15 +118,13 @@ export default function AttendanceReports() {
                 newFilters.turno = ''; 
             } else if (name === 'serie') { 
                 newFilters.classe = ''; 
-            } else if (name === 'classe') { 
-                // Não reseta turno aqui para permitir independência
             }
             return newFilters;
         });
     };
 
     const generateDailyReport = async () => {
-        if (!firestore || !dailyDate || !allStudents) {
+        if (!firestore || !dailyDate || !allStudents.length) {
             toast({ variant: 'destructive', title: 'Dados não carregados', description: 'Aguarde o carregamento dos dados dos alunos.' });
             return;
         }
@@ -134,7 +134,7 @@ export default function AttendanceReports() {
         }
 
         setIsLoadingDaily(true);
-        setDailyReportData([]);
+        setDailyReportData(EMPTY_ARRAY);
 
         let studentsToQuery = allStudents.filter(s => {
             return (!dailyFilters.ensino || s.ensino === dailyFilters.ensino) &&
@@ -190,7 +190,7 @@ export default function AttendanceReports() {
             return;
         }
         setIsLoadingIndividual(true);
-        setIndividualReportData([]);
+        setIndividualReportData(EMPTY_ARRAY);
 
         const startDate = format(individualDateRange.from, 'yyyy-MM-dd');
         const endDate = format(individualDateRange.to, 'yyyy-MM-dd');
@@ -213,15 +213,14 @@ export default function AttendanceReports() {
         }
     };
 
-    useMemo(() => {
+    useEffect(() => {
         if (debouncedSearch.length < 3) {
-            setSearchedStudents([]);
+            setSearchedStudents(EMPTY_ARRAY);
             return;
         }
         const searchLower = debouncedSearch.toLowerCase();
-        setSearchedStudents(
-            allStudents?.filter(s => s.nome.toLowerCase().includes(searchLower)).slice(0, 5) || []
-        );
+        const results = allStudents.filter(s => s.nome.toLowerCase().includes(searchLower)).slice(0, 5);
+        setSearchedStudents(results);
     }, [debouncedSearch, allStudents]);
 
     const exportToPDF = (data: any[], title: string, head: string[][], body: any[][], subtitle?: string) => {
@@ -326,7 +325,7 @@ export default function AttendanceReports() {
                         <Card className="absolute z-10 w-full mt-1">
                             <CardContent className="p-2">
                                 {searchedStudents.map(s => (
-                                    <div key={s.id} onClick={() => { setSelectedStudent(s); setIndividualSearch(s.nome); setSearchedStudents([]); }} className="p-2 hover:bg-muted rounded-md cursor-pointer">{s.nome}</div>
+                                    <div key={s.id} onClick={() => { setSelectedStudent(s); setIndividualSearch(s.nome); setSearchedStudents(EMPTY_ARRAY); }} className="p-2 hover:bg-muted rounded-md cursor-pointer">{s.nome}</div>
                                 ))}
                             </CardContent>
                         </Card>

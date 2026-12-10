@@ -76,11 +76,14 @@ export default function TranscriptGenerator() {
         const lower = debouncedSearchTerm.toLowerCase();
         const filtered = allTranscripts.filter(t => t.nome?.toLowerCase().includes(lower)).slice(0, 5);
         
-        // Só atualiza se o resultado for diferente para evitar loops
-        if (JSON.stringify(filtered) !== JSON.stringify(searchResults)) {
+        // Só atualiza se o resultado for diferente para evitar loops (compara apenas IDs)
+        const currentIds = searchResults.map(r => r.id).join(',');
+        const filteredIds = filtered.map(r => r.id).join(',');
+        
+        if (currentIds !== filteredIds) {
             setSearchResults(filtered);
         }
-    }, [debouncedSearchTerm, allTranscripts, searchResults]);
+    }, [debouncedSearchTerm, allTranscripts]); // Removido searchResults das dependências
 
     // Carregar Alunos para o Diálogo de Importação
     useEffect(() => {
