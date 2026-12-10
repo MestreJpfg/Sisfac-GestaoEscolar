@@ -20,46 +20,56 @@ export interface UseCollectionResult<T> {
   error: Error | null;
 }
 
+/**
+ * Hook robusto para coleções do Firestore. 
+ * Garante estabilidade contra re-renderizações do componente pai.
+ */
 export function useCollection<T = any>(
   targetRefOrQuery: Query<DocumentData> | null | undefined,
 ): UseCollectionResult<T> {
-  const [data, setData] = useState<WithId<T>[] | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [error, setError] = useState<Error | null>(null);
+  const [state, setState] = useState<UseCollectionResult<T>>({
+    data: null,
+    isLoading: false,
+    error: null,
+  });
   
   const lastDataHashRef = useRef<string>("");
-  const activeQueryKeyRef = useRef<string | null>(null);
+  const activeQueryHashRef = useRef<string | null>(null);
 
-  // Calcula uma chave única baseada no caminho e filtros para evitar loops por mudança de referência de objeto
-  const queryKey = useMemo(() => {
+  // Calcula um hash de identidade da consulta para detectar mudanças reais de parâmetros
+  const queryHash = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
+        // Tenta extrair informações de caminho e filtros do objeto de consulta interno
         const path = q.path || (q._query?.path?.segments?.join('/')) || "dynamic";
-        // Stringify filters safely to detect actual changes in the query logic
-        const filtersStr = q._query?.filters ? JSON.stringify(q._query.filters, (k, v) => typeof v === 'function' ? undefined : v) : "";
-        return `${path}|${filtersStr}`;
+        const filtersStr = q._query?.filters ? JSON.stringify(q._query.filters) : "";
+        const ordersStr = q._query?.explicitOrderBy ? JSON.stringify(q._query.explicitOrderBy) : "";
+        return `${path}|${filtersStr}|${ordersStr}`;
     } catch (e) {
-        return "stable_query_key";
+        // Fallback para uma chave única caso o objeto mude (menos estável mas seguro)
+        return null;
     }
   }, [targetRefOrQuery]);
 
   useEffect(() => {
-    if (!queryKey || !targetRefOrQuery) {
-        if (data !== null) setData(null);
-        if (isLoading !== false) setIsLoading(false);
-        activeQueryKeyRef.current = null;
+    // Se não houver consulta, limpa o estado
+    if (!targetRefOrQuery || !queryHash) {
+        if (state.data !== null || state.isLoading) {
+            setState({ data: null, isLoading: false, error: null });
+        }
+        activeQueryHashRef.current = null;
         lastDataHashRef.current = "";
         return;
     }
 
-    // Se a chave for a mesma, não reiniciamos a subscrição nem o loading
-    if (queryKey === activeQueryKeyRef.current) return;
+    // Se a consulta for a mesma (mesmo caminho e filtros), ignora a mudança de referência
+    if (queryHash === activeQueryHashRef.current) return;
 
-    activeQueryKeyRef.current = queryKey;
+    activeQueryHashRef.current = queryHash;
     
-    // Apenas definimos loading se não tivermos dados prévios para evitar flickering
-    if (!data) setIsLoading(true);
+    // Inicia o carregamento apenas se não houver dados prévios para evitar flickering
+    setState(prev => prev.isLoading ? prev : { ...prev, isLoading: true, error: null });
     
     const unsubscribe = onSnapshot(
       targetRefOrQuery,
@@ -72,26 +82,24 @@ export function useCollection<T = any>(
         const currentHash = JSON.stringify(results);
         if (currentHash !== lastDataHashRef.current) {
             lastDataHashRef.current = currentHash;
-            setData(results);
+            setState({ data: results, isLoading: false, error: null });
+        } else {
+            setState(prev => prev.isLoading ? { ...prev, isLoading: false } : prev);
         }
-        
-        setError(null);
-        setIsLoading(false);
       },
       (err: FirestoreError) => {
         if (err.code === 'permission-denied') {
             errorEmitter.emit('permission-error', new FirestorePermissionError({
               operation: 'list',
-              path: queryKey,
+              path: queryHash,
             }));
         }
-        setError(err);
-        setIsLoading(false);
+        setState({ data: null, isLoading: false, error: err });
       }
     );
 
     return () => unsubscribe();
-  }, [queryKey]); // Depende apenas da chave estável
+  }, [queryHash]); // Depende apenas do hash estável
 
-  return { data, isLoading, error };
+  return state;
 }

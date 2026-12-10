@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
@@ -24,6 +25,7 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
+    // Consulta estável para evitar loops
     const transcriptsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -48,12 +50,12 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
+    // Filtragem síncrona derivada via useMemo
     const searchResults = useMemo(() => {
         const term = debouncedSearchTerm.trim().toLowerCase();
         if (term.length < 3 || !allTranscripts) return EMPTY_ARRAY;
         return allTranscripts.filter(t => 
-            t.nome?.toLowerCase().includes(term) || 
-            t.rm?.toLowerCase().includes(term)
+            (t.nome?.toLowerCase().includes(term) || t.rm?.toLowerCase().includes(term))
         ).slice(0, 5);
     }, [debouncedSearchTerm, allTranscripts]);
 
@@ -81,11 +83,11 @@ export default function TranscriptGenerator() {
         fetchStudents();
     }, [isNewTranscriptDialogOpen, firestore]);
 
-    const handleSelectSavedTranscript = useCallback((transcript: any) => {
+    const handleSelectSavedTranscript = (transcript: any) => {
         setSelectedStudent(transcript);
         setSearchTerm(transcript.nome || '');
         setIsEditing(false);
-    }, []);
+    };
 
     const handleSaveTranscript = async () => {
         if (!firestore || !selectedStudent) return;
@@ -151,27 +153,28 @@ export default function TranscriptGenerator() {
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                             <History className="h-5 w-5 text-primary" />
-                            Pesquisar Históricos Salvos
+                            Pesquisar Históricos Guardados
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                             <Input
-                                placeholder="Pesquisar por nome ou RM..."
+                                placeholder="Nome do aluno ou RM..."
                                 className="pl-10"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
-                            {isLoadingTranscripts && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 animate-spin" />}
+                            {isLoadingTranscripts && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 animate-spin text-primary" />}
+                            
                             {searchResults.length > 0 && (
                                 <Card className="absolute z-50 w-full mt-1 shadow-xl">
                                     <CardContent className="p-2 max-h-60 overflow-y-auto">
                                         {searchResults.map(s => (
-                                            <div key={s.id} className="flex justify-between items-center p-2 hover:bg-accent rounded-md cursor-pointer group" onMouseDown={() => handleSelectSavedTranscript(s)}>
+                                            <div key={s.id} className="flex justify-between items-center p-3 hover:bg-accent rounded-md cursor-pointer group" onMouseDown={() => handleSelectSavedTranscript(s)}>
                                                 <div className="flex-1">
                                                     <p className="font-bold text-sm">{s.nome}</p>
-                                                    <p className="text-[10px] text-muted-foreground">RM: {s.rm} • Atualizado: {s.updatedAt ? new Date(s.updatedAt).toLocaleDateString() : 'N/A'}</p>
+                                                    <p className="text-[10px] text-muted-foreground">RM: {s.rm} • {s.updatedAt ? `Última edição: ${new Date(s.updatedAt).toLocaleDateString()}` : 'Sem data'}</p>
                                                 </div>
                                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onMouseDown={(e) => { e.stopPropagation(); setDeletingTranscript(s); }}>
                                                     <Trash2 className="h-4 w-4" />
@@ -186,43 +189,49 @@ export default function TranscriptGenerator() {
                 </Card>
 
                 <Card className="bg-primary/5 border-primary/20">
-                    <CardHeader><CardTitle className="text-base">Novas Opções</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-base">Acções</CardTitle></CardHeader>
                     <CardContent className="space-y-2">
-                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsNewTranscriptDialogOpen(true)}><UserPlus className="mr-2 h-4 w-4" /> Novo Manual</Button>
-                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsPdfImportDialogOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar de PDF</Button>
+                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsNewTranscriptDialogOpen(true)}><UserPlus className="mr-2 h-4 w-4" /> Criar Manualmente</Button>
+                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsPdfImportDialogOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar de PDF (IA)</Button>
                     </CardContent>
                 </Card>
             </div>
 
-            {selectedStudent && (
-                 <Card className="animate-in fade-in">
+            {selectedStudent ? (
+                 <Card className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                     <CardHeader className="border-b bg-muted/30">
                         <div className="flex justify-between items-center flex-wrap gap-4">
                             <div className="flex items-center gap-3">
-                                <Badge className="h-6">HISTÓRICO</Badge>
+                                <Badge className="h-6 bg-primary">HISTÓRICO</Badge>
                                 <CardTitle className="text-lg">{selectedStudent.nome}</CardTitle>
                             </div>
                             <div className="flex items-center gap-2">
                                 {isEditing ? (
                                     <Button size="sm" onClick={handleSaveTranscript} disabled={isSaving}>
-                                        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Guardar
+                                        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Gravar Alterações
                                     </Button>
                                 ) : (
                                      <>
                                         <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)}><Edit className="mr-2 h-4 w-4" /> Editar</Button>
                                         <Button size="sm" onClick={handleGeneratePDF} disabled={isGenerating}>
-                                            {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4"/>} PDF
+                                            {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4"/>} Gerar PDF
                                         </Button>
                                      </>
                                 )}
-                                <Button variant="ghost" size="icon" onClick={() => setSelectedStudent(null)}><X className="h-4 w-4" /></Button>
+                                <Button variant="ghost" size="icon" onClick={() => { setSelectedStudent(null); setSearchTerm(''); }}><X className="h-4 w-4" /></Button>
                             </div>
                         </div>
                     </CardHeader>
-                    <CardContent className="p-0 overflow-auto flex justify-center bg-gray-100 py-6">
+                    <CardContent className="p-0 overflow-auto flex justify-center bg-gray-100 py-8 min-h-[600px]">
                         <TranscriptPDFTemplate student={selectedStudent} isEditing={isEditing} onStudentChange={setSelectedStudent} />
                     </CardContent>
                 </Card>
+            ) : (
+                <div className="flex flex-col items-center justify-center py-20 text-muted-foreground border-2 border-dashed rounded-lg bg-card/30">
+                    <Search className="h-16 w-16 mb-4 opacity-10" />
+                    <h3 className="text-lg font-semibold">Inicie um Histórico</h3>
+                    <p className="text-sm">Pesquise um histórico guardado ou crie um novo para começar.</p>
+                </div>
             )}
 
             <Dialog open={isNewTranscriptDialogOpen} onOpenChange={setIsNewTranscriptDialogOpen}>
@@ -234,7 +243,7 @@ export default function TranscriptGenerator() {
                             {isSearchingStudents ? (
                                 <div className="flex justify-center p-4"><Loader2 className="animate-spin text-primary" /></div>
                             ) : studentResults.map(s => (
-                                <div key={s.id} className="flex justify-between items-center p-3 border rounded-md hover:bg-accent cursor-pointer" onClick={() => { setSelectedStudent(s); setIsNewTranscriptDialogOpen(false); }}>
+                                <div key={s.id} className="flex justify-between items-center p-3 border rounded-md hover:bg-accent cursor-pointer" onClick={() => { setSelectedStudent(s); setIsNewTranscriptDialogOpen(false); setSearchTerm(s.nome); }}>
                                     <div>
                                         <p className="font-bold text-sm">{s.nome}</p>
                                         <p className="text-xs text-muted-foreground">RM: {s.rm} • {s.serie} {s.classe}</p>
@@ -242,6 +251,9 @@ export default function TranscriptGenerator() {
                                     <UserPlus className="h-4 w-4 text-primary" />
                                 </div>
                             ))}
+                            {studentSearchTerm.length >= 3 && studentResults.length === 0 && !isSearchingStudents && (
+                                <p className="text-center text-sm text-muted-foreground py-4">Nenhum aluno encontrado.</p>
+                            )}
                         </div>
                     </div>
                 </DialogContent>
@@ -257,11 +269,11 @@ export default function TranscriptGenerator() {
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>Eliminar Histórico?</AlertDialogTitle>
-                        <AlertDialogDescription>Esta ação apagará permanentemente o histórico de <strong>{deletingTranscript?.nome}</strong>.</AlertDialogDescription>
+                        <AlertDialogDescription>Esta ação apagará permanentemente o histórico de <strong>{deletingTranscript?.nome}</strong>. Não é possível reverter.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDeleteTranscript} className="bg-destructive hover:bg-destructive/90">Eliminar</AlertDialogAction>
+                        <AlertDialogAction onClick={handleDeleteTranscript} className="bg-destructive hover:bg-destructive/90">Confirmar Exclusão</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

@@ -20,12 +20,18 @@ export interface UseDocResult<T> {
   error: Error | null;
 }
 
+/**
+ * Hook robusto para documentos do Firestore.
+ * Protege contra re-renderizações e loops infinitos de loading.
+ */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
 ): UseDocResult<T> {
-  const [data, setData] = useState<WithId<T> | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [error, setError] = useState<Error | null>(null);
+  const [state, setState] = useState<UseDocResult<T>>({
+    data: null,
+    isLoading: false,
+    error: null
+  });
   
   const lastDataHashRef = useRef<string>("");
   const activePathRef = useRef<string | null>(null);
@@ -33,17 +39,19 @@ export function useDoc<T = any>(
 
   useEffect(() => {
     if (!docPath || !memoizedDocRef) {
-      if (data !== null) setData(null);
-      if (isLoading !== false) setIsLoading(false);
+      if (state.data !== null || state.isLoading) {
+        setState({ data: null, isLoading: false, error: null });
+      }
       activePathRef.current = null;
       lastDataHashRef.current = "";
       return;
     }
 
+    // Se o caminho for o mesmo, não reinicia a subscrição
     if (docPath === activePathRef.current) return;
 
     activePathRef.current = docPath;
-    if (!data) setIsLoading(true);
+    setState(prev => prev.isLoading ? prev : { ...prev, isLoading: true, error: null });
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
@@ -54,16 +62,14 @@ export function useDoc<T = any>(
           
           if (currentHash !== lastDataHashRef.current) {
               lastDataHashRef.current = currentHash;
-              setData(docData);
+              setState({ data: docData, isLoading: false, error: null });
+          } else {
+              setState(prev => prev.isLoading ? { ...prev, isLoading: false } : prev);
           }
         } else {
-          if (data !== null) {
-              setData(null);
-              lastDataHashRef.current = "";
-          }
+          setState({ data: null, isLoading: false, error: null });
+          lastDataHashRef.current = "";
         }
-        setError(null);
-        setIsLoading(false);
       },
       (err: FirestoreError) => {
         if (err.code === 'permission-denied') {
@@ -72,13 +78,12 @@ export function useDoc<T = any>(
                 path: docPath,
             }));
         }
-        setError(err);
-        setIsLoading(false);
+        setState({ data: null, isLoading: false, error: err });
       }
     );
 
     return () => unsubscribe();
-  }, [docPath]); // Depende apenas do caminho do documento
+  }, [docPath]);
 
-  return { data, isLoading, error };
+  return state;
 }
