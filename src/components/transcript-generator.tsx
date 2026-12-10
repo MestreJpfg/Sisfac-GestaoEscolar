@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, doc, deleteDoc, getDocs } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -25,7 +25,6 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    // Consulta estável para evitar loops
     const transcriptsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -50,7 +49,6 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Filtragem síncrona derivada via useMemo
     const searchResults = useMemo(() => {
         const term = debouncedSearchTerm.trim().toLowerCase();
         if (term.length < 3 || !allTranscripts) return EMPTY_ARRAY;
@@ -251,9 +249,6 @@ export default function TranscriptGenerator() {
                                     <UserPlus className="h-4 w-4 text-primary" />
                                 </div>
                             ))}
-                            {studentSearchTerm.length >= 3 && studentResults.length === 0 && !isSearchingStudents && (
-                                <p className="text-center text-sm text-muted-foreground py-4">Nenhum aluno encontrado.</p>
-                            )}
                         </div>
                     </div>
                 </DialogContent>

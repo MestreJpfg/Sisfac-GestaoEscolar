@@ -20,16 +20,12 @@ export interface UseDocResult<T> {
   error: Error | null;
 }
 
-/**
- * Hook robusto para documentos do Firestore.
- * Protege contra re-renderizações e loops infinitos de loading.
- */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
 ): UseDocResult<T> {
   const [state, setState] = useState<UseDocResult<T>>({
     data: null,
-    isLoading: false,
+    isLoading: !!memoizedDocRef,
     error: null
   });
   
@@ -47,11 +43,12 @@ export function useDoc<T = any>(
       return;
     }
 
-    // Se o caminho for o mesmo, não reinicia a subscrição
     if (docPath === activePathRef.current) return;
-
     activePathRef.current = docPath;
-    setState(prev => prev.isLoading ? prev : { ...prev, isLoading: true, error: null });
+
+    if (!state.data) {
+        setState(prev => prev.isLoading ? prev : { ...prev, isLoading: true, error: null });
+    }
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
@@ -78,7 +75,7 @@ export function useDoc<T = any>(
                 path: docPath,
             }));
         }
-        setState({ data: null, isLoading: false, error: err });
+        setState(prev => ({ ...prev, isLoading: false, error: err }));
       }
     );
 

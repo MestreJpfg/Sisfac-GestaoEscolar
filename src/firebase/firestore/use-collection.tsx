@@ -20,40 +20,31 @@ export interface UseCollectionResult<T> {
   error: Error | null;
 }
 
-/**
- * Hook robusto para coleções do Firestore. 
- * Garante estabilidade contra re-renderizações do componente pai.
- */
 export function useCollection<T = any>(
   targetRefOrQuery: Query<DocumentData> | null | undefined,
 ): UseCollectionResult<T> {
   const [state, setState] = useState<UseCollectionResult<T>>({
     data: null,
-    isLoading: false,
+    isLoading: !!targetRefOrQuery,
     error: null,
   });
   
   const lastDataHashRef = useRef<string>("");
   const activeQueryHashRef = useRef<string | null>(null);
 
-  // Calcula um hash de identidade da consulta para detectar mudanças reais de parâmetros
   const queryHash = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
-        // Tenta extrair informações de caminho e filtros do objeto de consulta interno
+        // Tenta criar uma chave de identidade baseada no caminho da coleção
         const path = q.path || (q._query?.path?.segments?.join('/')) || "dynamic";
-        const filtersStr = q._query?.filters ? JSON.stringify(q._query.filters) : "";
-        const ordersStr = q._query?.explicitOrderBy ? JSON.stringify(q._query.explicitOrderBy) : "";
-        return `${path}|${filtersStr}|${ordersStr}`;
+        return path;
     } catch (e) {
-        // Fallback para uma chave única caso o objeto mude (menos estável mas seguro)
         return null;
     }
   }, [targetRefOrQuery]);
 
   useEffect(() => {
-    // Se não houver consulta, limpa o estado
     if (!targetRefOrQuery || !queryHash) {
         if (state.data !== null || state.isLoading) {
             setState({ data: null, isLoading: false, error: null });
@@ -63,13 +54,13 @@ export function useCollection<T = any>(
         return;
     }
 
-    // Se a consulta for a mesma (mesmo caminho e filtros), ignora a mudança de referência
     if (queryHash === activeQueryHashRef.current) return;
-
     activeQueryHashRef.current = queryHash;
     
-    // Inicia o carregamento apenas se não houver dados prévios para evitar flickering
-    setState(prev => prev.isLoading ? prev : { ...prev, isLoading: true, error: null });
+    // Só altera para loading se não houver dados
+    if (!state.data) {
+        setState(prev => prev.isLoading ? prev : { ...prev, isLoading: true, error: null });
+    }
     
     const unsubscribe = onSnapshot(
       targetRefOrQuery,
@@ -94,12 +85,12 @@ export function useCollection<T = any>(
               path: queryHash,
             }));
         }
-        setState({ data: null, isLoading: false, error: err });
+        setState(prev => ({ ...prev, isLoading: false, error: err }));
       }
     );
 
     return () => unsubscribe();
-  }, [queryHash]); // Depende apenas do hash estável
+  }, [queryHash]); 
 
   return state;
 }

@@ -78,16 +78,17 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     return () => unsubscribe(); 
   }, [auth]); 
 
+  // Referência estável para os serviços principais
   const stableServices = useMemo(() => ({
-    areServicesAvailable: true,
     firebaseApp,
     firestore,
     auth,
     storage,
   }), [firebaseApp, firestore, auth, storage]);
 
-  // Memoriza o estado completo para evitar que descendentes re-renderizem se nada mudou
+  // Memoriza o valor do contexto para evitar re-renderizações desnecessárias dos consumidores
   const contextValue: FirebaseContextState = useMemo(() => ({
+    areServicesAvailable: true,
     ...stableServices,
     ...userAuthState,
   }), [stableServices, userAuthState.user, userAuthState.isUserLoading, userAuthState.userError]);
@@ -102,45 +103,22 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
 
 export const useFirebase = (): FirebaseServicesAndUser => {
   const context = useContext(FirebaseContext);
-  if (context === undefined) {
+  if (!context || !context.areServicesAvailable) {
     throw new Error('useFirebase must be used within a FirebaseProvider.');
-  }
-  if (!context.areServicesAvailable || !context.firebaseApp || !context.firestore || !context.auth || !context.storage) {
-    throw new Error('Firebase core services not available.');
   }
   return context as FirebaseServicesAndUser;
 };
 
-// Hooks com retorno estável
-export const useAuth = (): Auth => {
-    const services = useFirebase();
-    return services.auth;
-};
-
-export const useFirestore = (): Firestore => {
-    const services = useFirebase();
-    return services.firestore;
-};
-
-export const useStorage = (): FirebaseStorage => {
-    const services = useFirebase();
-    return services.storage;
-};
-
-export const useFirebaseApp = (): FirebaseApp => {
-    const services = useFirebase();
-    return services.firebaseApp;
-};
+export const useAuth = (): Auth => useFirebase().auth;
+export const useFirestore = (): Firestore => useFirebase().firestore;
+export const useStorage = (): FirebaseStorage => useFirebase().storage;
+export const useFirebaseApp = (): FirebaseApp => useFirebase().firebaseApp;
 
 export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T {
   return useMemo(factory, deps);
 }
 
 export const useUser = (): UserHookResult => { 
-  const context = useFirebase(); 
-  return useMemo(() => ({
-    user: context.user,
-    isUserLoading: context.isUserLoading,
-    userError: context.userError
-  }), [context.user, context.isUserLoading, context.userError]);
+  const { user, isUserLoading, userError } = useFirebase(); 
+  return useMemo(() => ({ user, isUserLoading, userError }), [user, isUserLoading, userError]);
 };
