@@ -309,9 +309,15 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
 
             if (field === 'anoCivil' && value.length === 4 && !isNaN(parseInt(value))) {
                 const baseYear = parseInt(value);
+                const currentYear = new Date().getFullYear();
                 newTrajectory.forEach((row, idx) => {
                     const diff = idx - index;
-                    row.anoCivil = String(baseYear + diff);
+                    const calculatedYear = baseYear + diff;
+                    if (calculatedYear <= currentYear) {
+                        row.anoCivil = String(calculatedYear);
+                    } else {
+                        row.anoCivil = '';
+                    }
                 });
             }
 
@@ -512,7 +518,7 @@ const ConclusionCertificate = ({ student, date }: { student: any, date: string }
                     </p>
                     <p className="text-base max-w-2xl mx-auto">
                         concluiu com aproveitamento o <strong className="font-semibold">Ensino Fundamental</strong>,
-                        em conformidade com a legislação vigente, nesta instituição de ensino no ano letivo de {ninthGradeYear}.
+                        em conformidade com a legislação vigente, nesta institution de ensino no ano letivo de {ninthGradeYear}.
                     </p>
                 </main>
                 <footer className="flex justify-around items-end text-center text-xs mt-8">

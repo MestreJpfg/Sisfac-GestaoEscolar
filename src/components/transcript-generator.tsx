@@ -130,7 +130,10 @@ export default function TranscriptGenerator() {
             let yearValue = '';
             if (currentSerieIndex !== -1) {
                 const diff = index - currentSerieIndex;
-                yearValue = String(currentYear + diff);
+                const calculatedYear = currentYear + diff;
+                if (calculatedYear <= currentYear) {
+                    yearValue = String(calculatedYear);
+                }
             }
 
             return {
@@ -276,7 +279,7 @@ export default function TranscriptGenerator() {
             
             pdf.save(`Historico_${selectedStudent.nome.replace(/\s+/g, '_')}.pdf`);
         } catch (error) {
-            console.error("Error generating PDF:", error);
+            console.error("Erro ao Gerar PDF:", error);
             toast({ variant: "destructive", title: "Erro ao Gerar PDF" });
         } finally {
             setIsGenerating(false);
