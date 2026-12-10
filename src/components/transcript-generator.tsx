@@ -1,9 +1,9 @@
 
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, query, doc, deleteDoc } from 'firebase/firestore';
+import { collection, query, doc, deleteDoc, getDocs } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useToast } from '@/hooks/use-toast';
@@ -25,6 +25,7 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
+    // Consulta de históricos guardados
     const transcriptsQuery = useMemo(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -48,6 +49,7 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
+    // Resultados de pesquisa de históricos (Derivados, não estado)
     const searchResults = useMemo(() => {
         if (!allTranscripts || debouncedSearchTerm.trim().length < 3) return EMPTY_ARRAY;
         const lower = debouncedSearchTerm.toLowerCase();
@@ -57,13 +59,13 @@ export default function TranscriptGenerator() {
         ).slice(0, 5);
     }, [debouncedSearchTerm, allTranscripts]);
 
+    // Carregar alunos apenas quando o diálogo de novo histórico for aberto
     useEffect(() => {
-        if (!isNewTranscriptDialogOpen || !firestore) return;
+        if (!isNewTranscriptDialogOpen || !firestore || allStudents.length > 0) return;
         
         const fetchStudents = async () => {
             setIsSearchingStudents(true);
             try {
-                const { getDocs } = await import('firebase/firestore');
                 const q = query(collection(firestore, 'alunos'));
                 const snapshot = await getDocs(q);
                 setAllStudents(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
@@ -74,8 +76,9 @@ export default function TranscriptGenerator() {
             }
         };
         fetchStudents();
-    }, [isNewTranscriptDialogOpen, firestore]);
+    }, [isNewTranscriptDialogOpen, firestore, allStudents.length]);
 
+    // Resultados de pesquisa de alunos para novo histórico
     const studentResults = useMemo(() => {
         if (debouncedStudentSearch.length < 3) return EMPTY_ARRAY;
         const lower = debouncedStudentSearch.toLowerCase();
@@ -118,6 +121,8 @@ export default function TranscriptGenerator() {
                 setSearchTerm('');
             }
             toast({ title: "Histórico Eliminado" });
+        } catch (err) {
+            toast({ variant: 'destructive', title: "Erro ao eliminar" });
         } finally {
             setDeletingTranscript(null);
         }
@@ -175,7 +180,7 @@ export default function TranscriptGenerator() {
                                             <div key={s.id} className="flex justify-between items-center p-2 hover:bg-accent rounded-md cursor-pointer group" onMouseDown={() => handleSelectSavedTranscript(s)}>
                                                 <div className="flex-1">
                                                     <p className="font-bold text-sm">{s.nome}</p>
-                                                    <p className="text-[10px] text-muted-foreground">RM: {s.rm} • Atualizado em: {s.updatedAt ? new Date(s.updatedAt).toLocaleDateString() : 'N/A'}</p>
+                                                    <p className="text-[10px] text-muted-foreground">RM: {s.rm} • Atualizado: {s.updatedAt ? new Date(s.updatedAt).toLocaleDateString() : 'N/A'}</p>
                                                 </div>
                                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onMouseDown={(e) => { e.stopPropagation(); setDeletingTranscript(s); }}>
                                                     <Trash2 className="h-4 w-4" />
@@ -190,10 +195,10 @@ export default function TranscriptGenerator() {
                 </Card>
 
                 <Card className="bg-primary/5 border-primary/20">
-                    <CardHeader><CardTitle className="text-base">Ações de Importação</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-base">Importação</CardTitle></CardHeader>
                     <CardContent className="space-y-2">
-                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsNewTranscriptDialogOpen(true)}><UserPlus className="mr-2 h-4 w-4" /> Novo Histórico Manual</Button>
-                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsPdfImportDialogOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar de PDFs Oficiais</Button>
+                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsNewTranscriptDialogOpen(true)}><UserPlus className="mr-2 h-4 w-4" /> Novo Manual</Button>
+                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsPdfImportDialogOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar de PDF</Button>
                     </CardContent>
                 </Card>
             </div>
@@ -204,15 +209,19 @@ export default function TranscriptGenerator() {
                         <div className="flex justify-between items-center flex-wrap gap-4">
                             <div className="flex items-center gap-3">
                                 <Badge className="h-6">HISTÓRICO</Badge>
-                                <div><CardTitle className="text-lg">{selectedStudent.nome || 'Histórico Sem Nome'}</CardTitle></div>
+                                <CardTitle className="text-lg">{selectedStudent.nome}</CardTitle>
                             </div>
                             <div className="flex items-center gap-2">
                                 {isEditing ? (
-                                    <Button size="sm" onClick={handleSaveTranscript} disabled={isSaving}>{isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Guardar</Button>
+                                    <Button size="sm" onClick={handleSaveTranscript} disabled={isSaving}>
+                                        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Guardar
+                                    </Button>
                                 ) : (
                                      <>
                                         <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)}><Edit className="mr-2 h-4 w-4" /> Editar</Button>
-                                        <Button size="sm" onClick={handleGeneratePDF} disabled={isGenerating}>{isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4"/>} PDF</Button>
+                                        <Button size="sm" onClick={handleGeneratePDF} disabled={isGenerating}>
+                                            {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4"/>} PDF
+                                        </Button>
                                      </>
                                 )}
                                 <Button variant="ghost" size="icon" onClick={() => setSelectedStudent(null)}><X className="h-4 w-4" /></Button>
@@ -257,7 +266,7 @@ export default function TranscriptGenerator() {
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>Eliminar Histórico?</AlertDialogTitle>
-                        <AlertDialogDescription>Esta ação apagará permanentemente o histórico guardado de <strong>{deletingTranscript?.nome}</strong>.</AlertDialogDescription>
+                        <AlertDialogDescription>Esta ação apagará permanentemente o histórico de <strong>{deletingTranscript?.nome}</strong>.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>

@@ -27,7 +27,7 @@ export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
 ): UseDocResult<T> {
   const [data, setData] = useState<WithId<T> | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(!!memoizedDocRef);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   
   const lastDataHashRef = useRef<string>("");
@@ -43,7 +43,6 @@ export function useDoc<T = any>(
     }
 
     if (docPath !== lastDocPathRef.current) {
-        setIsLoading(true);
         lastDocPathRef.current = docPath;
     }
 
@@ -65,7 +64,7 @@ export function useDoc<T = any>(
         setError(null);
         setIsLoading(false);
       },
-      (error: FirestoreError) => {
+      (err: FirestoreError) => {
         const contextualError = new FirestorePermissionError({
           operation: 'get',
           path: docPath,

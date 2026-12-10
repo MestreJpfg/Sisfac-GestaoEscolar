@@ -72,6 +72,7 @@ export default function GradesManager() {
         return !!(filters.ensino && filters.serie && filters.classe && filters.turno && selectedDiscipline && selectedYear);
     }, [filters, selectedDiscipline, selectedYear]);
 
+    // Filtragem síncrona via useMemo para evitar loops de renderização
     const studentsInClass = useMemo(() => {
         if (!isReadyToLoad) return EMPTY_ARRAY;
         return allStudents.filter(s => 
@@ -90,6 +91,7 @@ export default function GradesManager() {
           .replace(/\//g, '-').replace(/\s+/g, '_');
     }, [selectedDiscipline]);
 
+    // Sincronização de notas local
     useEffect(() => {
         if (studentsInClass.length > 0 && disciplineId && selectedYear) {
             const newGrades: Grades = {};
@@ -102,7 +104,7 @@ export default function GradesManager() {
                     etapa4: discNotas?.etapa4 ?? null,
                 };
             });
-            // Comparação rasa para evitar ciclos infinitos
+            
             setGrades(prev => {
                 const isSame = JSON.stringify(prev) === JSON.stringify(newGrades);
                 return isSame ? prev : newGrades;
