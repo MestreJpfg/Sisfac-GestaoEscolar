@@ -20,42 +20,45 @@ export interface UseDocResult<T> {
 }
 
 /**
- * Hook blindado para subscrição de um único documento do Firestore.
+ * Hook robusto para subscrição de um documento do Firestore.
+ * Evita loops de renderização através de tracking de caminho estável.
  */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
 ): UseDocResult<T> {
   const [data, setData] = useState<WithId<T> | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(!!memoizedDocRef);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<Error | null>(null);
   
   const lastDataHashRef = useRef<string>("");
-  const activeDocPathRef = useRef<string | null>(null);
+  const activePathRef = useRef<string | null>(null);
   const docPath = memoizedDocRef?.path || null;
 
   useEffect(() => {
     if (!docPath) {
       if (data !== null) setData(null);
       if (isLoading !== false) setIsLoading(false);
-      activeDocPathRef.current = null;
+      activePathRef.current = null;
+      lastDataHashRef.current = "";
       return;
     }
 
-    if (docPath === activeDocPathRef.current) {
+    if (docPath === activePathRef.current) {
         return;
     }
 
-    activeDocPathRef.current = docPath;
+    activePathRef.current = docPath;
+    setIsLoading(true);
 
     const unsubscribe = onSnapshot(
       memoizedDocRef!,
       (snapshot: DocumentSnapshot<DocumentData>) => {
         if (snapshot.exists()) {
           const docData = { ...(snapshot.data() as T), id: snapshot.id };
-          const currentDataHash = JSON.stringify(docData);
+          const currentHash = JSON.stringify(docData);
           
-          if (currentDataHash !== lastDataHashRef.current) {
-              lastDataHashRef.current = currentDataHash;
+          if (currentHash !== lastDataHashRef.current) {
+              lastDataHashRef.current = currentHash;
               setData(docData);
           }
         } else {
@@ -83,7 +86,7 @@ export function useDoc<T = any>(
     return () => {
         unsubscribe();
     };
-  }, [docPath, memoizedDocRef]); 
+  }, [docPath]); 
 
   return { data, isLoading, error };
 }

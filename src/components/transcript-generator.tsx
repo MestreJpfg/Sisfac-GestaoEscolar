@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, doc, deleteDoc, getDocs } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -24,6 +24,7 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
+    // Consultas memoizadas para estabilidade total
     const transcriptsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -43,10 +44,12 @@ export default function TranscriptGenerator() {
     const [studentSearchTerm, setStudentSearchTerm] = useState('');
     const [allStudents, setAllStudents] = useState<any[]>(EMPTY_ARRAY);
     const [isSearchingStudents, setIsSearchingStudents] = useState(false);
-
+    
+    const fetchAttemptedRef = useRef(false);
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
+    // Filtragem síncrona via useMemo para evitar loops de estado
     const searchResults = useMemo(() => {
         const term = debouncedSearchTerm.trim().toLowerCase();
         if (!allTranscripts || term.length < 3) return EMPTY_ARRAY;
@@ -63,22 +66,25 @@ export default function TranscriptGenerator() {
     }, [debouncedStudentSearch, allStudents]);
 
     useEffect(() => {
-        if (!isNewTranscriptDialogOpen || !firestore || allStudents.length > 0) return;
+        if (!isNewTranscriptDialogOpen || !firestore || fetchAttemptedRef.current || (allStudents && allStudents.length > 0)) return;
         
         const fetchStudents = async () => {
+            fetchAttemptedRef.current = true;
             setIsSearchingStudents(true);
             try {
                 const q = query(collection(firestore, 'alunos'));
                 const snapshot = await getDocs(q);
-                setAllStudents(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+                const students = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                setAllStudents(students);
             } catch (err) {
                 console.error("Error loading students:", err);
+                fetchAttemptedRef.current = false;
             } finally {
                 setIsSearchingStudents(false);
             }
         };
         fetchStudents();
-    }, [isNewTranscriptDialogOpen, firestore, allStudents.length]);
+    }, [isNewTranscriptDialogOpen, firestore]);
 
     const handleSelectSavedTranscript = useCallback((transcript: any) => {
         setSelectedStudent(transcript);

@@ -19,31 +19,32 @@ export interface UseCollectionResult<T> {
   error: Error | null;
 }
 
-const EMPTY_ARRAY: any[] = [];
-
 /**
- * Hook blindado para subscrição de coleções do Firestore.
- * Utiliza referências persistentes para evitar loops de renderização.
+ * Hook robusto para subscrição de coleções do Firestore.
+ * Minimiza re-renderizações e evita loops infinitos utilizando chaves estáveis.
  */
 export function useCollection<T = any>(
   targetRefOrQuery: Query<DocumentData> | null | undefined,
 ): UseCollectionResult<T> {
   const [data, setData] = useState<WithId<T>[] | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(!!targetRefOrQuery);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<Error | null>(null);
   
   const lastDataHashRef = useRef<string>("");
   const activeQueryKeyRef = useRef<string | null>(null);
 
+  // Gera uma chave estável para a consulta baseada no caminho e estrutura interna
   const queryKey = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
-        // Tenta extrair o caminho de forma segura
-        const path = q.path || (q._query?.path?.segments?.join('/')) || "dynamic_query";
-        return path;
+        const path = q.path || (q._query?.path?.segments?.join('/')) || "dynamic";
+        // Serialização básica de filtros e ordenação para estabilidade
+        const filtersStr = q._query?.filters ? JSON.stringify(q._query.filters) : "";
+        const ordersStr = q._query?.explicitOrderBy ? JSON.stringify(q._query.explicitOrderBy) : "";
+        return `${path}|${filtersStr}|${ordersStr}`;
     } catch (e) {
-        return "dynamic_query";
+        return "stable_query_key";
     }
   }, [targetRefOrQuery]);
 
@@ -52,16 +53,17 @@ export function useCollection<T = any>(
         if (data !== null) setData(null);
         if (isLoading !== false) setIsLoading(false);
         activeQueryKeyRef.current = null;
+        lastDataHashRef.current = "";
         return;
     }
 
-    // Se a chave da consulta não mudou, não reinicia o listener
+    // Se a chave da consulta não mudou, não reinicia o listener nem o estado de loading
     if (queryKey === activeQueryKeyRef.current) {
         return;
     }
 
     activeQueryKeyRef.current = queryKey;
-    // Não chamamos setIsLoading(true) aqui para evitar o loop imediato se o componente re-renderizar
+    setIsLoading(true);
     
     const unsubscribe = onSnapshot(
       targetRefOrQuery!,
@@ -71,9 +73,9 @@ export function useCollection<T = any>(
           id: doc.id
         }));
         
-        const currentDataHash = JSON.stringify(results);
-        if (currentDataHash !== lastDataHashRef.current) {
-            lastDataHashRef.current = currentDataHash;
+        const currentHash = JSON.stringify(results);
+        if (currentHash !== lastDataHashRef.current) {
+            lastDataHashRef.current = currentHash;
             setData(results);
         }
         
@@ -96,7 +98,7 @@ export function useCollection<T = any>(
     return () => {
         unsubscribe();
     };
-  }, [queryKey, targetRefOrQuery]); 
+  }, [queryKey]); 
 
   return { data, isLoading, error };
 }
