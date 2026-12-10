@@ -316,7 +316,11 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     if (calculatedYear <= currentYear) {
                         row.anoCivil = String(calculatedYear);
                     } else {
+                        // Clear all fields for future years
                         row.anoCivil = '';
+                        row.estabelecimento = '';
+                        row.municipioUF = '';
+                        row.resultado = '';
                     }
                 });
             }

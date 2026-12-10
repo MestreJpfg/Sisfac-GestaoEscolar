@@ -139,9 +139,10 @@ export default function TranscriptGenerator() {
             return {
                 anoSerie: serie,
                 anoCivil: yearValue,
-                estabelecimento: 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES',
-                municipioUF: 'Fortaleza/CE',
-                resultado: 'Aprovado'
+                // Only fill school info if yearValue is within current year limit
+                estabelecimento: yearValue ? 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES' : '',
+                municipioUF: yearValue ? 'Fortaleza/CE' : '',
+                resultado: yearValue ? 'Aprovado' : ''
             };
         });
 
@@ -152,7 +153,10 @@ export default function TranscriptGenerator() {
                     const serieUpper = yearData.info.serie.toUpperCase();
                     const rowIndex = anosSeriesTemplate.findIndex(s => serieUpper.includes(s));
                     if (rowIndex !== -1) {
-                         trajectoryData[rowIndex].anoCivil = String(yearStr);
+                         const yearInt = parseInt(yearStr);
+                         if (yearInt <= currentYear) {
+                            trajectoryData[rowIndex].anoCivil = String(yearStr);
+                         }
                     }
                 }
             });
