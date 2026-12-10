@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, query, doc, deleteDoc, getDocs } from 'firebase/firestore';
+import { collection, query, doc, deleteDoc, getDoc } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useToast } from '@/hooks/use-toast';
@@ -31,6 +31,7 @@ export default function TranscriptGenerator() {
     const { data: allTranscripts, isLoading: isLoadingTranscripts } = useCollection(transcriptsQuery);
 
     const [searchTerm, setSearchTerm] = useState('');
+    const [searchResults, setSearchResults] = useState<any[]>([]);
     const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
@@ -47,25 +48,48 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Pesquisa Síncrona via useMemo (evita loops de re-render)
-    const searchResults = useMemo(() => {
-        if (!allTranscripts || debouncedSearchTerm.length < 3) return [];
-        const lower = debouncedSearchTerm.toLowerCase();
-        return allTranscripts.filter(t => t.nome?.toLowerCase().includes(lower)).slice(0, 5);
-    }, [debouncedSearchTerm, allTranscripts]);
+    // Função para buscar as notas mais recentes do boletim oficial do aluno
+    const refreshGradesFromBulletin = async (studentData: any) => {
+        if (!studentData?.rm || !firestore || studentData.id?.startsWith('AVULSO_')) return studentData;
+        
+        try {
+            const studentRef = doc(firestore, 'alunos', studentData.rm);
+            const studentSnap = await getDoc(studentRef);
+            
+            if (studentSnap.exists()) {
+                const latestStudent = studentSnap.data();
+                return {
+                    ...studentData,
+                    boletim: {
+                        ...(studentData.boletim || {}),
+                        ...(latestStudent.boletim || {})
+                    }
+                };
+            }
+        } catch (error) {
+            console.error("Erro ao sincronizar notas:", error);
+        }
+        return studentData;
+    };
 
-    const studentResults = useMemo(() => {
-        if (debouncedStudentSearch.length < 3) return [];
-        const lower = debouncedStudentSearch.toLowerCase();
-        return allStudents.filter(s => s.nome?.toLowerCase().includes(lower)).slice(0, 5);
-    }, [debouncedStudentSearch, allStudents]);
+    // Pesquisa de Históricos Salvos
+    useEffect(() => {
+        if (!allTranscripts || debouncedSearchTerm.length < 3) {
+            setSearchResults([]);
+            return;
+        }
+        const lower = debouncedSearchTerm.toLowerCase();
+        setSearchResults(allTranscripts.filter(t => t.nome?.toLowerCase().includes(lower)).slice(0, 5));
+    }, [debouncedSearchTerm, allTranscripts]);
 
     // Carregar Alunos para o Diálogo de Importação
     useEffect(() => {
         if (!isNewTranscriptDialogOpen || !firestore) return;
+        
         const fetchStudents = async () => {
             setIsSearchingStudents(true);
             try {
+                const { getDocs } = await import('firebase/firestore');
                 const q = query(collection(firestore, 'alunos'));
                 const snapshot = await getDocs(q);
                 setAllStudents(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
@@ -78,53 +102,112 @@ export default function TranscriptGenerator() {
         fetchStudents();
     }, [isNewTranscriptDialogOpen, firestore]);
 
-    const handleImportStudent = (student: any) => {
-        // Criar dados de trajetória baseados no histórico (boletim) do aluno
-        const years = student.boletim ? Object.keys(student.boletim).sort((a, b) => parseInt(a) - parseInt(b)) : [];
-        const trajectoryData = years.map(year => {
-            const yearData = student.boletim[year];
+    const studentResults = useMemo(() => {
+        if (debouncedStudentSearch.length < 3) return [];
+        const lower = debouncedStudentSearch.toLowerCase();
+        return allStudents.filter(s => s.nome?.toLowerCase().includes(lower)).slice(0, 5);
+    }, [debouncedStudentSearch, allStudents]);
+
+    const handleSelectSavedTranscript = async (transcript: any) => {
+        const refreshedTranscript = await refreshGradesFromBulletin(transcript);
+        setSelectedStudent(refreshedTranscript);
+        setSearchTerm(refreshedTranscript.nome || '');
+        setSearchResults([]);
+        setIsEditing(false);
+    };
+
+    const initializeTranscriptData = (student: any) => {
+        const anosSeriesTemplate = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
+        const currentYear = new Date().getFullYear();
+        
+        let currentSerieIndex = -1;
+        if (student.serie) {
+            const normalizedSerie = student.serie.toUpperCase().trim();
+            currentSerieIndex = anosSeriesTemplate.findIndex(s => normalizedSerie.includes(s) || s.includes(normalizedSerie));
+        }
+
+        let trajectoryData = anosSeriesTemplate.map((serie, index) => {
+            let yearValue = '';
+            if (currentSerieIndex !== -1) {
+                const diff = index - currentSerieIndex;
+                const calculatedYear = currentYear + diff;
+                if (calculatedYear <= currentYear) {
+                    yearValue = String(calculatedYear);
+                }
+            }
+
             return {
-                anoSerie: yearData.info?.serie || '',
-                anoCivil: year,
-                estabelecimento: yearData.info?.estabelecimento || 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES',
-                municipioUF: yearData.info?.municipioUF || 'Fortaleza/CE',
-                resultado: yearData.info?.resultado || 'Aprovado'
+                anoSerie: serie,
+                anoCivil: yearValue,
+                // Only fill school info if yearValue is within current year limit
+                estabelecimento: yearValue ? 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES' : '',
+                municipioUF: yearValue ? 'Fortaleza/CE' : '',
+                resultado: yearValue ? 'Aprovado' : ''
             };
         });
 
-        // Se o aluno não tiver trajetória, criar uma entrada para o ano atual
-        if (trajectoryData.length === 0) {
-            trajectoryData.push({
-                anoSerie: student.serie || '',
-                anoCivil: new Date().getFullYear().toString(),
-                estabelecimento: 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES',
-                municipioUF: 'Fortaleza/CE',
-                resultado: 'Aprovado'
+        if (student.boletim) {
+            Object.keys(student.boletim).forEach(yearStr => {
+                const yearData = student.boletim[yearStr];
+                if (yearData?.info?.serie) {
+                    const serieUpper = yearData.info.serie.toUpperCase();
+                    const rowIndex = anosSeriesTemplate.findIndex(s => serieUpper.includes(s));
+                    if (rowIndex !== -1) {
+                         const yearInt = parseInt(yearStr);
+                         if (yearInt <= currentYear) {
+                            trajectoryData[rowIndex].anoCivil = String(yearStr);
+                         }
+                    }
+                }
             });
         }
-
-        const newTranscript = {
-            id: String(student.rm || student.id),
-            rm: String(student.rm || student.id),
-            nome: student.nome || '',
-            data_nascimento: student.data_nascimento || '',
-            cpf_aluno: student.cpf_aluno || '',
-            filiacao_1: student.filiacao_1 || '',
-            filiacao_2: student.filiacao_2 || '',
+        
+        return {
+            ...student,
+            id: String(student.rm || `ID_${Date.now()}`),
+            rm: String(student.rm || ''),
             trajectoryData,
-            boletim: student.boletim || {}
+            updatedAt: new Date().toISOString()
         };
-
-        setSelectedStudent(newTranscript);
-        setSearchTerm(student.nome);
-        setIsNewTranscriptDialogOpen(false);
-        setIsEditing(true); // Permitir ajustes imediatos
     };
 
-    const handleSelectSavedTranscript = async (transcript: any) => {
-        setSelectedStudent(transcript);
-        setSearchTerm(transcript.nome || '');
-        setIsEditing(false);
+    const handleCreateBlankTranscript = () => {
+        const blankStudent = {
+            id: `AVULSO_${Date.now()}`,
+            nome: '',
+            rm: '',
+            data_nascimento: '',
+            filiacao_1: '',
+            filiacao_2: '',
+            cpf_aluno: '',
+            trajectoryData: [
+                "1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"
+            ].map(serie => ({
+                anoSerie: serie,
+                anoCivil: '',
+                estabelecimento: '',
+                municipioUF: '',
+                resultado: ''
+            })),
+            boletim: {},
+            updatedAt: new Date().toISOString()
+        };
+        setSelectedStudent(blankStudent);
+        setIsEditing(true);
+    };
+
+    const handleImportStudent = (student: any) => {
+        const existing = allTranscripts?.find(t => t.rm === student.rm);
+        if (existing) {
+            toast({ title: "Histórico já existe", description: "A carregar registo existente." });
+            handleSelectSavedTranscript(existing);
+        } else {
+            const transcript = initializeTranscriptData(student);
+            setSelectedStudent(transcript);
+            setIsEditing(true);
+        }
+        setIsNewTranscriptDialogOpen(false);
+        setStudentSearchTerm('');
     };
 
     const handleSaveTranscript = async () => {
@@ -138,6 +221,7 @@ export default function TranscriptGenerator() {
                 id,
                 updatedAt: new Date().toISOString()
             };
+            
             setDocumentNonBlocking(docRef, saveData, { merge: true });
             toast({ title: "Histórico Guardado" });
             setIsEditing(false);
@@ -162,6 +246,14 @@ export default function TranscriptGenerator() {
         } finally {
             setDeletingTranscript(null);
         }
+    };
+
+    const handleEnterEditMode = async () => {
+        if (selectedStudent) {
+            const refreshed = await refreshGradesFromBulletin(selectedStudent);
+            setSelectedStudent(refreshed);
+        }
+        setIsEditing(true);
     };
 
     const handleGeneratePDF = async () => {
@@ -248,7 +340,7 @@ export default function TranscriptGenerator() {
                 <Card className="bg-primary/5 border-primary/20">
                     <CardHeader><CardTitle className="text-base">Ações Rápidas</CardTitle></CardHeader>
                     <CardContent className="space-y-2">
-                        <Button className="w-full justify-start" variant="outline" onClick={() => setSelectedStudent({ id: `AVULSO_${Date.now()}`, nome: '', trajectoryData: [], boletim: {} })}><FilePlus className="mr-2 h-4 w-4" /> Criar em Branco</Button>
+                        <Button className="w-full justify-start" variant="outline" onClick={handleCreateBlankTranscript}><FilePlus className="mr-2 h-4 w-4" /> Criar em Branco</Button>
                         <Button className="w-full justify-start" variant="outline" onClick={() => setIsNewTranscriptDialogOpen(true)}><UserPlus className="mr-2 h-4 w-4" /> Importar Aluno</Button>
                         <Button className="w-full justify-start" variant="outline" onClick={() => setIsPdfImportDialogOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar PDFs</Button>
                     </CardContent>
@@ -271,7 +363,7 @@ export default function TranscriptGenerator() {
                                     </>
                                 ) : (
                                      <>
-                                        <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)}><Edit className="mr-2 h-4 w-4" /> Editar</Button>
+                                        <Button variant="secondary" size="sm" onClick={handleEnterEditMode}><Edit className="mr-2 h-4 w-4" /> Editar</Button>
                                         <Button size="sm" onClick={handleGeneratePDF} disabled={isGenerating}>{isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4"/>} PDF</Button>
                                      </>
                                 )}
@@ -314,10 +406,7 @@ export default function TranscriptGenerator() {
             <AlertDialog open={!!deletingTranscript} onOpenChange={() => setDeletingTranscript(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader><AlertDialogTitle>Eliminar Histórico?</AlertDialogTitle><AlertDialogDescription>Esta ação removerá o histórico de <strong>{deletingTranscript?.nome}</strong> do banco de dados.</AlertDialogDescription></AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDeleteTranscript} className="bg-destructive hover:bg-destructive/90">Eliminar</AlertDialogAction>
-                    </AlertDialogFooter>
+                    <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction onClick={handleDeleteTranscript} className="bg-destructive hover:bg-destructive/90">Eliminar</AlertDialogAction></AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
         </div>

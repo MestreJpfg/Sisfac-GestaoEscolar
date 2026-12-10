@@ -42,7 +42,7 @@ import {
 } from '@dnd-kit/sortable';
 import { SortableStatCard } from '@/components/sortable-stat-card';
 
-type CardId = 'students' | 'servidores' | 'attendance' | 'grades' | 'occurrences' | 'classes' | 'transcript' | 'migration' | 'database' | 'games';
+type CardId = 'students' | 'servidores' | 'attendance' | 'grades' | 'occurrences' | 'classes' | 'transcript' | 'migration' | 'database' | 'games' | 'ranking';
 
 export default function DashboardPage() {
   const { user, isUserLoading } = useUser();
@@ -100,12 +100,13 @@ export default function DashboardPage() {
     transcript: hasPermission('manage:transcript'),
     migration: hasPermission('manage:migration'),
     database: hasPermission('manage:database'),
+    ranking: true,
     games: true 
   }), [isAdmin, userProfile, profileDetails]);
 
   useEffect(() => {
     if (!isPermissionsLoading && userProfile) {
-        const defaultOrder: CardId[] = ['students', 'servidores', 'attendance', 'grades', 'occurrences', 'classes', 'transcript', 'migration', 'database', 'games'];
+        const defaultOrder: CardId[] = ['students', 'attendance', 'occurrences', 'classes', 'transcript', 'ranking', 'database', 'servidores', 'grades', 'migration', 'games'];
         const savedOrder = userProfile.dashboardOrder as CardId[];
         
         if (savedOrder && Array.isArray(savedOrder)) {
@@ -225,7 +226,7 @@ export default function DashboardPage() {
         description: "Cadastro de funcionários",
         href: '/dashboard/servidores',
         actionLabel: 'Aceder',
-        show: permissions.servidores
+        show: false 
     },
     attendance: {
         id: 'attendance',
@@ -245,7 +246,7 @@ export default function DashboardPage() {
         description: "Boletins e desempenho",
         href: '/dashboard/grades',
         actionLabel: 'Lançar',
-        show: permissions.grades
+        show: false 
     },
     occurrences: {
         id: 'occurrences',
@@ -277,6 +278,16 @@ export default function DashboardPage() {
         actionLabel: 'Gerar',
         show: permissions.transcript
     },
+    ranking: {
+        id: 'ranking',
+        title: "Ranking",
+        value: "Top",
+        icon: Award,
+        description: "Desempenho escolar",
+        href: '/dashboard/ranking',
+        actionLabel: 'Ver Ranking',
+        show: permissions.ranking
+    },
     migration: {
         id: 'migration',
         title: "Anos Letivos",
@@ -285,7 +296,7 @@ export default function DashboardPage() {
         description: "Transição de ano e formatura",
         href: '/dashboard/migration',
         actionLabel: 'Configurar',
-        show: permissions.migration
+        show: false 
     },
     database: {
         id: 'database',
@@ -305,7 +316,7 @@ export default function DashboardPage() {
         description: "Pausa para descanso",
         href: '/dashboard/games',
         actionLabel: 'Jogar',
-        show: true
+        show: false 
     }
   };
 
@@ -445,8 +456,26 @@ export default function DashboardPage() {
                                     <UserCog className="mr-2 h-4 w-4" /> Meu Perfil
                                 </Button>
                                 
-                                <Button variant="secondary" className="justify-start" onClick={() => router.push('/dashboard/ranking')}>
-                                    <Award className="mr-2 h-4 w-4" /> Ranking Escolar
+                                {permissions.servidores && (
+                                    <Button variant="secondary" className="justify-start" onClick={() => router.push('/dashboard/servidores')}>
+                                        <Briefcase className="mr-2 h-4 w-4" /> Servidores
+                                    </Button>
+                                )}
+
+                                {permissions.grades && (
+                                    <Button variant="secondary" className="justify-start" onClick={() => router.push('/dashboard/grades')}>
+                                        <NotebookText className="mr-2 h-4 w-4" /> Lançar Notas
+                                    </Button>
+                                )}
+
+                                {permissions.migration && (
+                                    <Button variant="secondary" className="justify-start" onClick={() => router.push('/dashboard/migration')}>
+                                        <GitBranch className="mr-2 h-4 w-4" /> Anos Letivos
+                                    </Button>
+                                )}
+
+                                <Button variant="secondary" className="justify-start" onClick={() => router.push('/dashboard/games')}>
+                                    <Gamepad2 className="mr-2 h-4 w-4" /> Central de Jogos
                                 </Button>
 
                                 {hasPermission('manage:announcements') && (
