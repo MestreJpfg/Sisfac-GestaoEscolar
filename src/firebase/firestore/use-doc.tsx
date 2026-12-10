@@ -1,4 +1,3 @@
-
 'use client';
     
 import { useState, useEffect, useRef } from 'react';
@@ -21,13 +20,13 @@ export interface UseDocResult<T> {
 }
 
 /**
- * Hook estável para subscrição de documento único.
+ * Hook blindado para subscrição de documento único.
  */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
 ): UseDocResult<T> {
   const [data, setData] = useState<WithId<T> | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(!!memoizedDocRef);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   
   const lastDataHashRef = useRef<string>("");
@@ -36,8 +35,8 @@ export function useDoc<T = any>(
 
   useEffect(() => {
     if (!memoizedDocRef || !docPath) {
-      setData(null);
-      setIsLoading(false);
+      if (data !== null) setData(null);
+      if (isLoading !== false) setIsLoading(false);
       lastDocPathRef.current = null;
       return;
     }
@@ -62,7 +61,7 @@ export function useDoc<T = any>(
           lastDataHashRef.current = "";
         }
         setError(null);
-        setIsLoading(false);
+        if (isLoading !== false) setIsLoading(false);
       },
       (err: FirestoreError) => {
         const contextualError = new FirestorePermissionError({
@@ -72,7 +71,9 @@ export function useDoc<T = any>(
         setError(contextualError);
         setData(null);
         setIsLoading(false);
-        errorEmitter.emit('permission-error', contextualError);
+        if (err.code === 'permission-denied') {
+            errorEmitter.emit('permission-error', contextualError);
+        }
       }
     );
 

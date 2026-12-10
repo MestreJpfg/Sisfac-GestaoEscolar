@@ -1,18 +1,10 @@
-
 {
   "escolas": [
     { "nome": "E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES" },
     { "nome": "E.M. PROFESSOR JOSÉ ARTHUR DE CARVALHO" },
     { "nome": "E.M. PROFESSOR FRANCISCO DE ALMEIDA E SOUZA" },
     { "nome": "E.M. MARIA DE JESUS ALENCAR BEZERRA" },
-    { "nome": "E.M. VEREADOR MANUEL DE JESUS" },
-    { "nome": "E.M. PROFESSORA LIREDA FACÓ" },
-    { "nome": "E.M. ANTONIETA CALS" },
-    { "nome": "E.M. RACHEL DE QUEIROZ" },
-    { "nome": "E.M. MOZART PINTO" },
     { "nome": "EEFM PROFESSOR JÚLIO HOLANDA" },
-    { "nome": "EEEP PAULO VI" },
-    { "nome": "COLÉGIO BATISTA" },
-    { "nome": "COLÉGIO SALESIANO DOM BOSCO" }
+    { "nome": "EEEP PAULO VI" }
   ]
 }
