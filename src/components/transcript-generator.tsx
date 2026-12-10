@@ -1,4 +1,3 @@
-'use server';
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -10,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
-import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, FileUp, RefreshCcw } from 'lucide-react';
+import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, FileUp } from 'lucide-react';
 import TranscriptPDFTemplate from './transcript-pdf-template';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -59,31 +58,19 @@ export default function TranscriptGenerator() {
             
             if (studentSnap.exists()) {
                 const latestStudent = studentSnap.data();
-                if (latestDataHasNewGrades(studentData.boletim, latestStudent.boletim)) {
-                    toast({
-                        title: "Sincronização de Notas",
-                        description: "O histórico foi atualizado com as médias mais recentes do boletim ativo."
-                    });
-                    return {
-                        ...studentData,
-                        boletim: {
-                            ...(studentData.boletim || {}),
-                            ...(latestStudent.boletim || {})
-                        }
-                    };
-                }
+                // Mescla as notas do boletim oficial com o histórico (o oficial tem prioridade para novos anos)
+                return {
+                    ...studentData,
+                    boletim: {
+                        ...(studentData.boletim || {}),
+                        ...(latestStudent.boletim || {})
+                    }
+                };
             }
         } catch (error) {
             console.error("Erro ao sincronizar notas:", error);
         }
         return studentData;
-    };
-
-    const latestDataHasNewGrades = (currentBoletim: any, latestBoletim: any) => {
-        if (!latestBoletim) return false;
-        if (!currentBoletim) return true;
-        // Simples verificação de chaves de ano para decidir se houve mudança
-        return JSON.stringify(Object.keys(currentBoletim)) !== JSON.stringify(Object.keys(latestBoletim));
     };
 
     // Pesquisa de Históricos Salvos
@@ -123,7 +110,6 @@ export default function TranscriptGenerator() {
     }, [debouncedStudentSearch, allStudents]);
 
     const handleSelectSavedTranscript = async (transcript: any) => {
-        // Antes de selecionar, tenta buscar notas atualizadas
         const refreshedTranscript = await refreshGradesFromBulletin(transcript);
         setSelectedStudent(refreshedTranscript);
         setSearchTerm(refreshedTranscript.nome || '');
@@ -167,9 +153,6 @@ export default function TranscriptGenerator() {
                     const rowIndex = anosSeriesTemplate.findIndex(s => serieUpper.includes(s));
                     if (rowIndex !== -1) {
                          trajectoryData[rowIndex].anoCivil = String(yearStr);
-                         if (yearData.info.estabelecimento) trajectoryData[rowIndex].estabelecimento = yearData.info.estabelecimento;
-                         if (yearData.info.municipioUF) trajectoryData[rowIndex].municipioUF = yearData.info.municipioUF;
-                         if (yearData.info.resultado) trajectoryData[rowIndex].resultado = yearData.info.resultado;
                     }
                 }
             });
@@ -187,7 +170,7 @@ export default function TranscriptGenerator() {
     const handleImportStudent = (student: any) => {
         const existing = allTranscripts?.find(t => t.rm === student.rm);
         if (existing) {
-            toast({ title: "Histórico já existe", description: "Este aluno já possui um histórico salvo. A abrir o registo existente." });
+            toast({ title: "Histórico já existe", description: "A carregar registo existente." });
             handleSelectSavedTranscript(existing);
         } else {
             const transcript = initializeTranscriptData(student);
@@ -211,11 +194,10 @@ export default function TranscriptGenerator() {
             };
             
             setDocumentNonBlocking(docRef, saveData, { merge: true });
-            
-            toast({ title: "Histórico Guardado", description: "O documento foi salvo no banco de dados." });
+            toast({ title: "Histórico Guardado" });
             setIsEditing(false);
         } catch (error) {
-            toast({ variant: 'destructive', title: "Erro ao salvar histórico" });
+            toast({ variant: 'destructive', title: "Erro ao salvar" });
         } finally {
             setIsSaving(false);
         }
@@ -239,7 +221,6 @@ export default function TranscriptGenerator() {
 
     const handleEnterEditMode = async () => {
         if (selectedStudent) {
-            // Nova checagem de notas ao entrar no modo de edição
             const refreshed = await refreshGradesFromBulletin(selectedStudent);
             setSelectedStudent(refreshed);
         }
@@ -247,14 +228,9 @@ export default function TranscriptGenerator() {
     };
 
     const handleGeneratePDF = async () => {
-        if (!selectedStudent) return;
-        if (isEditing) {
-            toast({ title: "Modo de Edição Ativo", description: "Guarde as alterações antes de gerar o PDF." });
-            return;
-        }
+        if (!selectedStudent || isEditing) return;
         setIsGenerating(true);
         const transcriptElement = document.getElementById('transcript-page');
-        const certificateElement = document.getElementById('certificate-page-wrapper');
         if (!transcriptElement) {
             setIsGenerating(false);
             return;
@@ -268,6 +244,7 @@ export default function TranscriptGenerator() {
             const transcriptImgHeight = (transcriptImgProps.height * pdfWidth) / transcriptImgProps.width;
             pdf.addImage(transcriptImgData, 'JPEG', 0, 0, pdfWidth, transcriptImgHeight);
             
+            const certificateElement = document.getElementById('certificate-page-wrapper');
             if (certificateElement) {
                 const certificateCanvas = await html2canvas(certificateElement, { scale: 2, useCORS: true });
                 const certificateImgData = certificateCanvas.toDataURL('image/jpeg', 0.98);
@@ -293,19 +270,16 @@ export default function TranscriptGenerator() {
                             <History className="h-5 w-5 text-primary" />
                             Pesquisar Históricos Salvos
                         </CardTitle>
-                        <CardDescription>
-                            Consulte, edite ou emita a 2ª via de históricos preparados anteriormente.
-                        </CardDescription>
+                        <CardDescription>Consulte ou edite históricos já preparados.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                             <Input
-                                placeholder="Nome do aluno (mínimo 3 letras)..."
+                                placeholder="Nome do aluno..."
                                 className="pl-10"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                disabled={isLoadingTranscripts}
                             />
                             {isLoadingTranscripts && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 animate-spin" />}
                             {searchResults.length > 0 && (
@@ -335,36 +309,10 @@ export default function TranscriptGenerator() {
                 </Card>
 
                 <Card className="bg-primary/5 border-primary/20">
-                    <CardHeader>
-                        <CardTitle className="text-base">Ações Rápidas</CardTitle>
-                    </CardHeader>
+                    <CardHeader><CardTitle className="text-base">Ações Rápidas</CardTitle></CardHeader>
                     <CardContent className="space-y-2">
-                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsNewTranscriptDialogOpen(true)}>
-                            <UserPlus className="mr-2 h-4 w-4" /> Importar Aluno Matriculado
-                        </Button>
-                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsPdfImportDialogOpen(true)}>
-                            <FileUp className="mr-2 h-4 w-4" /> Importar Históricos (PDF)
-                        </Button>
-                        <Button className="w-full justify-start" variant="outline" onClick={() => {
-                            const rm = `AVULSO_${Date.now()}`;
-                            setSelectedStudent({
-                                id: rm,
-                                rm: '', 
-                                nome: '', 
-                                data_nascimento: '', 
-                                trajectoryData: Array.from({ length: 9 }, (_, i) => ({ 
-                                    anoSerie: `${i + 1}º ANO`, 
-                                    anoCivil: '', 
-                                    estabelecimento: 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', 
-                                    municipioUF: 'Fortaleza/CE', 
-                                    resultado: 'Aprovado' 
-                                })), 
-                                boletim: {}
-                            });
-                            setIsEditing(true);
-                        }}>
-                            <FileText className="mr-2 h-4 w-4" /> Criar Histórico Avulso
-                        </Button>
+                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsNewTranscriptDialogOpen(true)}><UserPlus className="mr-2 h-4 w-4" /> Importar Aluno</Button>
+                        <Button className="w-full justify-start" variant="outline" onClick={() => setIsPdfImportDialogOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar PDFs</Button>
                     </CardContent>
                 </Card>
             </div>
@@ -374,32 +322,19 @@ export default function TranscriptGenerator() {
                     <CardHeader className="border-b bg-muted/30">
                         <div className="flex justify-between items-center flex-wrap gap-4">
                             <div className="flex items-center gap-3">
-                                <Badge className="h-6">{(selectedStudent.id || '').startsWith('AVULSO') ? 'AVULSO' : 'SALVO'}</Badge>
-                                <div>
-                                    <CardTitle className="text-lg">{selectedStudent.nome || "Novo Documento"}</CardTitle>
-                                    <p className="text-xs text-muted-foreground">RM: {selectedStudent.rm || 'N/A'}</p>
-                                </div>
+                                <Badge className="h-6">SALVO</Badge>
+                                <div><CardTitle className="text-lg">{selectedStudent.nome}</CardTitle><p className="text-xs text-muted-foreground">RM: {selectedStudent.rm || 'N/A'}</p></div>
                             </div>
                             <div className="flex items-center gap-2">
                                 {isEditing ? (
                                     <>
-                                        <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}>
-                                            <X className="mr-2 h-4 w-4" /> Parar Edição
-                                        </Button>
-                                        <Button size="sm" onClick={handleSaveTranscript} disabled={isSaving}>
-                                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                                            Guardar Histórico
-                                        </Button>
+                                        <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}><X className="mr-2 h-4 w-4" /> Cancelar</Button>
+                                        <Button size="sm" onClick={handleSaveTranscript} disabled={isSaving}>{isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Guardar</Button>
                                     </>
                                 ) : (
                                      <>
-                                        <Button variant="secondary" size="sm" onClick={handleEnterEditMode}>
-                                            <Edit className="mr-2 h-4 w-4" /> Editar Dados
-                                        </Button>
-                                        <Button size="sm" onClick={handleGeneratePDF} disabled={isGenerating}>
-                                            {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4"/>}
-                                            Gerar PDF
-                                        </Button>
+                                        <Button variant="secondary" size="sm" onClick={handleEnterEditMode}><Edit className="mr-2 h-4 w-4" /> Editar</Button>
+                                        <Button size="sm" onClick={handleGeneratePDF} disabled={isGenerating}>{isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4"/>} PDF</Button>
                                      </>
                                 )}
                             </div>
@@ -408,11 +343,7 @@ export default function TranscriptGenerator() {
                     <CardContent className="p-0">
                         <div className="p-6 bg-gray-200 overflow-auto flex justify-center">
                             <div className="shadow-2xl">
-                                <TranscriptPDFTemplate 
-                                    student={selectedStudent} 
-                                    isEditing={isEditing}
-                                    onStudentChange={setSelectedStudent}
-                                />
+                                <TranscriptPDFTemplate student={selectedStudent} isEditing={isEditing} onStudentChange={setSelectedStudent} />
                             </div>
                         </div>
                     </CardContent>
@@ -421,31 +352,13 @@ export default function TranscriptGenerator() {
 
             <Dialog open={isNewTranscriptDialogOpen} onOpenChange={setIsNewTranscriptDialogOpen}>
                 <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Novo Histórico de Aluno</DialogTitle>
-                        <DialogDescription>Selecione um aluno matriculado para importar os seus dados básicos e notas.</DialogDescription>
-                    </DialogHeader>
+                    <DialogHeader><DialogTitle>Importar Aluno</DialogTitle></DialogHeader>
                     <div className="space-y-4 py-4">
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input 
-                                placeholder="Pesquisar na base de alunos..." 
-                                className="pl-9"
-                                value={studentSearchTerm}
-                                onChange={(e) => setStudentSearchTerm(e.target.value)}
-                            />
-                        </div>
-                        <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
+                        <Input placeholder="Pesquisar aluno..." className="pl-9" value={studentSearchTerm} onChange={(e) => setStudentSearchTerm(e.target.value)} />
+                        <div className="space-y-2 max-h-60 overflow-y-auto">
                             {studentResults.map(s => (
-                                <div 
-                                    key={s.id} 
-                                    className="flex justify-between items-center p-3 border rounded-md hover:bg-accent cursor-pointer transition-colors"
-                                    onClick={() => handleImportStudent(s)}
-                                >
-                                    <div>
-                                        <p className="font-bold text-sm">{s.nome}</p>
-                                        <p className="text-[10px] text-muted-foreground">{s.serie} {s.classe} • RM: {s.rm}</p>
-                                    </div>
+                                <div key={s.id} className="flex justify-between items-center p-3 border rounded-md hover:bg-accent cursor-pointer" onClick={() => handleImportStudent(s)}>
+                                    <div><p className="font-bold text-sm">{s.nome}</p><p className="text-[10px] text-muted-foreground">{s.serie} {s.classe}</p></div>
                                     <UserPlus className="h-4 w-4 text-primary" />
                                 </div>
                             ))}
@@ -455,29 +368,15 @@ export default function TranscriptGenerator() {
             </Dialog>
 
             <Dialog open={isPdfImportDialogOpen} onOpenChange={setIsPdfImportDialogOpen}>
-                <DialogContent className="sm:max-w-lg">
-                    <DialogHeader>
-                        <DialogTitle>Importar Históricos de PDF</DialogTitle>
-                        <DialogDescription>Selecione um ou mais ficheiros PDF gerados anteriormente para recompor o banco de dados.</DialogDescription>
-                    </DialogHeader>
-                    <div className="py-4">
-                        <TranscriptPdfImporter onComplete={() => {}} />
-                    </div>
+                <DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle>Importar PDFs</DialogTitle></DialogHeader>
+                    <div className="py-4"><TranscriptPdfImporter onComplete={() => {}} /></div>
                 </DialogContent>
             </Dialog>
 
             <AlertDialog open={!!deletingTranscript} onOpenChange={() => setDeletingTranscript(null)}>
                 <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Eliminar Histórico Salvo?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Esta ação irá remover o histórico de <strong>{deletingTranscript?.nome}</strong> do banco de dados. 
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDeleteTranscript} className="bg-destructive hover:bg-destructive/90">Eliminar</AlertDialogAction>
-                    </AlertDialogFooter>
+                    <AlertDialogHeader><AlertDialogTitle>Eliminar Histórico?</AlertDialogTitle><AlertDialogDescription>Esta ação removerá o histórico de <strong>{deletingTranscript?.nome}</strong> do banco de dados.</AlertDialogDescription></AlertDialogHeader>
+                    <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction onClick={handleDeleteTranscript} className="bg-destructive hover:bg-destructive/90">Eliminar</AlertDialogAction></AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
         </div>

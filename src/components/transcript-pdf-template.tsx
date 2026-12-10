@@ -7,7 +7,7 @@ import React, { useState, useCallback, useMemo } from "react";
 import { municipios } from "@/lib/municipios";
 import escolasData from "@/lib/escolas.json";
 import { Card, CardContent } from "./ui/card";
-import { calculateSubjectAverage } from "@/lib/academic-utils";
+import { calculateSubjectAverage, normalizeAcademicString } from "@/lib/academic-utils";
 
 interface TranscriptPDFTemplateProps {
     student: any | null;
@@ -268,9 +268,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             if (!newBoletim[targetYear].notas) newBoletim[targetYear].notas = {};
             if (!newBoletim[targetYear].info) newBoletim[targetYear].info = { serie };
             
-            const normalizedDiscKey = disciplina.toLowerCase()
-              .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-              .replace(/[^a-z0-9]/g, '_');
+            const normalizedDiscKey = normalizeAcademicString(disciplina);
 
             if (!newBoletim[targetYear].notas[normalizedDiscKey]) newBoletim[targetYear].notas[normalizedDiscKey] = {};
             
