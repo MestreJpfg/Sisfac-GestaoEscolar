@@ -72,20 +72,17 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     return () => unsubscribe(); 
   }, [auth]); 
 
-  // Memoize services separately to ensure they are stable references
-  const services = useMemo(() => ({
+  // Combined stable context value
+  const contextValue: FirebaseContextState = useMemo(() => ({
+    areServicesAvailable: true,
     firebaseApp,
     firestore,
     auth,
     storage,
-  }), [firebaseApp, firestore, auth, storage]);
-
-  // Combine services and auth state into a single stable context value
-  const contextValue: FirebaseContextState = useMemo(() => ({
-    areServicesAvailable: true,
-    ...services,
-    ...userAuthState,
-  }), [services, userAuthState.user, userAuthState.isUserLoading, userAuthState.userError]);
+    user: userAuthState.user,
+    isUserLoading: userAuthState.isUserLoading,
+    userError: userAuthState.userError,
+  }), [firebaseApp, firestore, auth, storage, userAuthState.user, userAuthState.isUserLoading, userAuthState.userError]);
 
   return (
     <FirebaseContext.Provider value={contextValue}>

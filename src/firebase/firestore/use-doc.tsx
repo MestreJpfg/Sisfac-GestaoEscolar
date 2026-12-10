@@ -21,8 +21,7 @@ export interface UseDocResult<T> {
 }
 
 /**
- * Hook to subscribe to a single Firestore document.
- * Prevents loops by using stable path references.
+ * Hook to subscribe to a single Firestore document with stability checks.
  */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
@@ -33,7 +32,6 @@ export function useDoc<T = any>(
     error: null
   });
   
-  const lastDataHashRef = useRef<string>("");
   const activePathRef = useRef<string | null>(null);
   const docPath = memoizedDocRef?.path || null;
 
@@ -43,33 +41,22 @@ export function useDoc<T = any>(
         setState({ data: null, isLoading: false, error: null });
       }
       activePathRef.current = null;
-      lastDataHashRef.current = "";
       return;
     }
 
     if (docPath === activePathRef.current) return;
     activePathRef.current = docPath;
 
-    if (!state.data) {
-        setState(prev => prev.isLoading ? prev : { ...prev, isLoading: true, error: null });
-    }
+    setState(prev => prev.isLoading ? prev : { ...prev, isLoading: true, error: null });
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
       (snapshot: DocumentSnapshot<DocumentData>) => {
         if (snapshot.exists()) {
           const docData = { ...(snapshot.data() as T), id: snapshot.id };
-          const currentHash = JSON.stringify(docData);
-          
-          if (currentHash !== lastDataHashRef.current) {
-              lastDataHashRef.current = currentHash;
-              setState({ data: docData, isLoading: false, error: null });
-          } else {
-              setState(prev => prev.isLoading ? { ...prev, isLoading: false } : prev);
-          }
+          setState({ data: docData, isLoading: false, error: null });
         } else {
           setState({ data: null, isLoading: false, error: null });
-          lastDataHashRef.current = "";
         }
       },
       (err: FirestoreError) => {

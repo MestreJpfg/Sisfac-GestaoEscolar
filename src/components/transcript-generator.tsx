@@ -25,6 +25,7 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
+    // Stable query for transcripts
     const transcriptsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -49,6 +50,7 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
+    // Derived search results (Sync)
     const searchResults = useMemo(() => {
         const term = debouncedSearchTerm.trim().toLowerCase();
         if (term.length < 3 || !allTranscripts) return EMPTY_ARRAY;
@@ -57,12 +59,14 @@ export default function TranscriptGenerator() {
         ).slice(0, 5);
     }, [debouncedSearchTerm, allTranscripts]);
 
+    // Derived student results (Sync)
     const studentResults = useMemo(() => {
         const term = debouncedStudentSearch.trim().toLowerCase();
         if (term.length < 3 || !allStudents.length) return EMPTY_ARRAY;
         return allStudents.filter(s => s.nome?.toLowerCase().includes(term)).slice(0, 5);
     }, [debouncedStudentSearch, allStudents]);
 
+    // Only fetch students once when dialog is opened
     useEffect(() => {
         if (!isNewTranscriptDialogOpen || !firestore || fetchAttemptedRef.current) return;
         
@@ -73,6 +77,7 @@ export default function TranscriptGenerator() {
                 const snapshot = await getDocs(collection(firestore, 'alunos'));
                 setAllStudents(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
             } catch (err) {
+                console.error("Error fetching students:", err);
                 fetchAttemptedRef.current = false;
             } finally {
                 setIsSearchingStudents(false);

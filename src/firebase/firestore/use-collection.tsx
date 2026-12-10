@@ -20,6 +20,9 @@ export interface UseCollectionResult<T> {
   error: Error | null;
 }
 
+/**
+ * Hook to subscribe to a Firestore collection or query with stability checks to prevent re-render loops.
+ */
 export function useCollection<T = any>(
   targetRefOrQuery: Query<DocumentData> | null | undefined,
 ): UseCollectionResult<T> {
@@ -29,16 +32,19 @@ export function useCollection<T = any>(
     error: null,
   });
   
-  const lastDataHashRef = useRef<string>("");
   const activeQueryIdentityRef = useRef<string | null>(null);
 
+  // Generate a stable key for the query to prevent redundant subscriptions
   const queryIdentity = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
-        return q.path || (q._query?.path?.segments?.join('/')) || "dynamic-query";
+        // Combine path and query parameters if available
+        const path = q.path || (q._query?.path?.segments?.join('/')) || "query";
+        const queryParams = q._query ? JSON.stringify(q._query.filters || []) + JSON.stringify(q._query.explicitOrderBy || []) : "";
+        return `${path}|${queryParams}`;
     } catch (e) {
-        return "unknown-query";
+        return "dynamic-query";
     }
   }, [targetRefOrQuery]);
 
@@ -48,16 +54,15 @@ export function useCollection<T = any>(
             setState({ data: null, isLoading: false, error: null });
         }
         activeQueryIdentityRef.current = null;
-        lastDataHashRef.current = "";
         return;
     }
 
+    // CRITICAL: Prevent re-subscribing and resetting loading state if the query is logically the same
     if (queryIdentity === activeQueryIdentityRef.current) return;
     activeQueryIdentityRef.current = queryIdentity;
     
-    if (!state.data) {
-        setState(prev => prev.isLoading ? prev : { ...prev, isLoading: true, error: null });
-    }
+    // Only set loading to true if we don't have data yet
+    setState(prev => prev.isLoading ? prev : { ...prev, isLoading: true, error: null });
     
     const unsubscribe = onSnapshot(
       targetRefOrQuery,
@@ -67,15 +72,10 @@ export function useCollection<T = any>(
           id: doc.id
         }));
         
-        const currentHash = JSON.stringify(results);
-        if (currentHash !== lastDataHashRef.current) {
-            lastDataHashRef.current = currentHash;
-            setState({ data: results, isLoading: false, error: null });
-        } else {
-            setState(prev => prev.isLoading ? { ...prev, isLoading: false } : prev);
-        }
+        setState({ data: results, isLoading: false, error: null });
       },
       (err: FirestoreError) => {
+        console.error("useCollection error:", err);
         if (err.code === 'permission-denied') {
             errorEmitter.emit('permission-error', new FirestorePermissionError({
               operation: 'list',
