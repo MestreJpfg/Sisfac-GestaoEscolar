@@ -22,8 +22,8 @@ export interface UseCollectionResult<T> {
 }
 
 /**
- * Hook otimizado para subscrição de coleções do Firestore.
- * Utiliza uma chave de identidade para evitar subscrições duplicadas e loops de renderização.
+ * Hook blindado para subscrição de coleções do Firestore.
+ * Utiliza comparação profunda dos dados para evitar ciclos de renderização.
  */
 export function useCollection<T = any>(
     targetRefOrQuery: CollectionReference<DocumentData> | Query<DocumentData> | null | undefined,
@@ -34,11 +34,10 @@ export function useCollection<T = any>(
   
   const lastDataHashRef = useRef<string>("");
 
-  // Cria uma identidade estável para a consulta baseada no caminho e estrutura interna
   const queryKey = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
-        // Tenta extrair o caminho e filtros para criar uma string de identidade
+        // Gera uma chave estável baseada na estrutura da query
         const internalQuery = (targetRefOrQuery as any)._query;
         return internalQuery?.path?.toString() || JSON.stringify(internalQuery || "static");
     } catch (e) {
@@ -53,10 +52,8 @@ export function useCollection<T = any>(
       return;
     }
 
-    // Apenas define como carregando se os dados atuais forem nulos (nova consulta)
-    if (data === null) {
-        setIsLoading(true);
-    }
+    // Só reinicia o carregamento se a query mudou de fato
+    setIsLoading(true);
 
     const unsubscribe = onSnapshot(
       targetRefOrQuery,
@@ -66,6 +63,7 @@ export function useCollection<T = any>(
           id: doc.id
         }));
         
+        // Comparação profunda para quebrar loops de renderização
         const currentDataHash = JSON.stringify(results);
         if (currentDataHash !== lastDataHashRef.current) {
             lastDataHashRef.current = currentDataHash;
@@ -89,7 +87,7 @@ export function useCollection<T = any>(
     );
 
     return () => unsubscribe();
-  }, [queryKey]); // Depende da chave de identidade, não da referência do objeto query
+  }, [queryKey]); 
 
   return { data, isLoading, error };
 }

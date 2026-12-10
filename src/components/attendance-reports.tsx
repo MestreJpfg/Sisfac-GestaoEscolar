@@ -49,25 +49,19 @@ export default function AttendanceReports() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    // Subscrição em tempo real para os alunos
     const studentsQuery = useMemo(() => {
         if (!firestore) return null;
         return query(collection(firestore, "alunos"));
     }, [firestore]);
 
     const { data: allStudentsData, isLoading: isLoadingStudentsOptions } = useCollection(studentsQuery);
+    const allStudents = useMemo(() => allStudentsData || EMPTY_ARRAY, [allStudentsData]);
     
-    const allStudents = useMemo(() => {
-        return allStudentsData || EMPTY_ARRAY;
-    }, [allStudentsData]);
-    
-    // Daily Report State
     const [dailyFilters, setDailyFilters] = useState<ReportFilters>({ ensino: '', serie: '', classe: '', turno: '' });
     const [dailyDate, setDailyDate] = useState<Date | undefined>(new Date());
     const [dailyReportData, setDailyReportData] = useState<AttendanceRecord[]>(EMPTY_ARRAY);
     const [isLoadingDaily, setIsLoadingDaily] = useState(false);
 
-    // Individual Report State
     const [individualSearch, setIndividualSearch] = useState('');
     const debouncedSearch = useDebounce(individualSearch, 500);
     const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
@@ -75,302 +69,95 @@ export default function AttendanceReports() {
     const [individualReportData, setIndividualReportData] = useState<AttendanceRecord[]>(EMPTY_ARRAY);
     const [isLoadingIndividual, setIsLoadingIndividual] = useState(false);
 
-    // Optimized search results using useMemo to avoid re-render loops
+    // Pesquisa de alunos via useMemo (Impede loops de re-render)
     const searchedStudents = useMemo(() => {
         if (debouncedSearch.length < 3 || !allStudents.length) return EMPTY_ARRAY;
-        const searchLower = debouncedSearch.toLowerCase();
-        return allStudents.filter(s => s.nome.toLowerCase().includes(searchLower)).slice(0, 5);
+        const lower = debouncedSearch.toLowerCase();
+        return allStudents.filter(s => s.nome.toLowerCase().includes(lower)).slice(0, 5);
     }, [debouncedSearch, allStudents]);
 
-
-    const studentMap = useMemo(() => {
-        if (!allStudents.length) return new Map();
-        return new Map(allStudents.map(s => [s.id, s.nome]));
-    }, [allStudents]);
-
-    // Common filter logic
     const uniqueFilterOptions = useMemo(() => {
         if (!allStudents.length) return { ensinos: EMPTY_ARRAY, series: EMPTY_ARRAY, classes: EMPTY_ARRAY, turnos: EMPTY_ARRAY };
-        
         const getUniqueValues = (key: string, data: any[]) =>
           [...new Set(data.map(s => s[key]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
   
-        let filteredForOptions = allStudents;
-        const ensinos = getUniqueValues('ensino', filteredForOptions);
-  
-        if (dailyFilters.ensino) {
-          filteredForOptions = filteredForOptions.filter(s => s.ensino === dailyFilters.ensino);
-        }
-        const series = getUniqueValues('serie', filteredForOptions);
-  
-        if (dailyFilters.serie) {
-          filteredForOptions = filteredForOptions.filter(s => s.serie === dailyFilters.serie);
-        }
-        const classes = getUniqueValues('classe', filteredForOptions);
-  
-        // Turnos dependem apenas de ensino (se selecionado) para permitir seleção independente
-        let filteredForTurnos = allStudents;
-        if (dailyFilters.ensino) {
-            filteredForTurnos = filteredForTurnos.filter(s => s.ensino === dailyFilters.ensino);
-        }
-        const turnos = getUniqueValues('turno', filteredForTurnos);
-  
+        let filtered = allStudents;
+        const ensinos = getUniqueValues('ensino', filtered);
+        if (dailyFilters.ensino) filtered = filtered.filter(s => s.ensino === dailyFilters.ensino);
+        const series = getUniqueValues('serie', filtered);
+        if (dailyFilters.serie) filtered = filtered.filter(s => s.serie === dailyFilters.serie);
+        const classes = getUniqueValues('classe', filtered);
+        const turnos = getUniqueValues('turno', allStudents);
         return { ensinos, series, classes, turnos };
     }, [allStudents, dailyFilters]);
 
     const handleDailyFilterChange = (name: keyof ReportFilters, value: string) => {
         const newValue = value === 'all' ? '' : value;
         setDailyFilters(prev => {
-            const newFilters = { ...prev, [name]: newValue };
-            if (name === 'ensino') { 
-                newFilters.serie = ''; 
-                newFilters.classe = ''; 
-                newFilters.turno = ''; 
-            } else if (name === 'serie') { 
-                newFilters.classe = ''; 
-            }
-            return newFilters;
+            const next = { ...prev, [name]: newValue };
+            if (name === 'ensino') { next.serie = ''; next.classe = ''; next.turno = ''; }
+            else if (name === 'serie') { next.classe = ''; }
+            return next;
         });
     };
 
     const generateDailyReport = async () => {
-        if (!firestore || !dailyDate || !allStudents.length) {
-            toast({ variant: 'destructive', title: 'Dados não carregados', description: 'Aguarde o carregamento dos dados dos alunos.' });
-            return;
-        }
-        if (!dailyFilters.ensino && !dailyFilters.serie && !dailyFilters.classe && !dailyFilters.turno) {
-            toast({ variant: 'destructive', title: 'Filtros incompletos', description: 'Por favor, selecione pelo menos um filtro.' });
-            return;
-        }
-
+        if (!firestore || !dailyDate || !allStudents.length) return;
         setIsLoadingDaily(true);
-        setDailyReportData(EMPTY_ARRAY);
-
-        let studentsToQuery = allStudents.filter(s => {
-            return (!dailyFilters.ensino || s.ensino === dailyFilters.ensino) &&
-                   (!dailyFilters.serie || s.serie === dailyFilters.serie) &&
-                   (!dailyFilters.classe || s.classe === dailyFilters.classe) &&
-                   (!dailyFilters.turno || s.turno === dailyFilters.turno);
-        });
-
-        if (studentsToQuery.length === 0) {
-            toast({ title: 'Nenhum aluno encontrado', description: 'Não há alunos que correspondam aos filtros selecionados.' });
-            setIsLoadingDaily(false);
-            return;
-        }
-
-        const studentIds = studentsToQuery.map(s => s.id);
-        const formattedDate = format(dailyDate, 'yyyy-MM-dd');
-        const records: AttendanceRecord[] = [];
-
-        const chunkSize = 30;
-        for (let i = 0; i < studentIds.length; i += chunkSize) {
-            const chunk = studentIds.slice(i, i + chunkSize);
-            const q = query(
-                collection(firestore, 'attendance'),
-                where('studentId', 'in', chunk),
-                where('date', '==', formattedDate)
+        try {
+            const studentsToQuery = allStudents.filter(s => 
+                (!dailyFilters.ensino || s.ensino === dailyFilters.ensino) &&
+                (!dailyFilters.serie || s.serie === dailyFilters.serie) &&
+                (!dailyFilters.classe || s.classe === dailyFilters.classe) &&
+                (!dailyFilters.turno || s.turno === dailyFilters.turno)
             );
-            const snapshot = await getDocs(q);
-            snapshot.forEach(doc => {
-                const data = doc.data() as AttendanceRecord;
-                const student = allStudents.find(s => s.id === data.studentId);
-                records.push({ 
-                    ...data, 
-                    studentName: student?.nome || 'Aluno não encontrado',
-                    serie: student?.serie || '-',
-                    classe: student?.classe || '-',
-                    turno: student?.turno || '-'
-                });
-            });
-        }
-        
-        records.sort((a, b) => a.studentName!.localeCompare(b.studentName!));
 
-        setDailyReportData(records);
-        setIsLoadingDaily(false);
-        if (records.length === 0) {
-            toast({ title: 'Nenhum registo encontrado', description: 'Não há faltas ou justificativas para esta seleção nesta data.' });
+            if (studentsToQuery.length === 0) {
+                setDailyReportData(EMPTY_ARRAY);
+                setIsLoadingDaily(false);
+                return;
+            }
+
+            const studentIds = studentsToQuery.map(s => s.id);
+            const formattedDate = format(dailyDate, 'yyyy-MM-dd');
+            const records: AttendanceRecord[] = [];
+
+            const chunkSize = 30;
+            for (let i = 0; i < studentIds.length; i += chunkSize) {
+                const q = query(collection(firestore, 'attendance'), where('studentId', 'in', studentIds.slice(i, i + chunkSize)), where('date', '==', formattedDate));
+                const snap = await getDocs(q);
+                snap.forEach(doc => {
+                    const data = doc.data() as AttendanceRecord;
+                    const student = allStudents.find(s => s.id === data.studentId);
+                    records.push({ ...data, studentName: student?.nome || 'N/A', serie: student?.serie || '-', classe: student?.classe || '-', turno: student?.turno || '-' });
+                });
+            }
+            setDailyReportData(records.sort((a, b) => a.studentName!.localeCompare(b.studentName!)));
+        } finally {
+            setIsLoadingDaily(false);
         }
     };
 
     const generateIndividualReport = async () => {
-        if (!firestore || !selectedStudent || !individualDateRange?.from || !individualDateRange?.to) {
-            toast({ variant: 'destructive', title: 'Filtros incompletos', description: 'Por favor, selecione um aluno e um intervalo de datas.' });
-            return;
-        }
+        if (!firestore || !selectedStudent || !individualDateRange?.from || !individualDateRange?.to) return;
         setIsLoadingIndividual(true);
-        setIndividualReportData(EMPTY_ARRAY);
-
-        const startDate = format(individualDateRange.from, 'yyyy-MM-dd');
-        const endDate = format(individualDateRange.to, 'yyyy-MM-dd');
-
-        const q = query(
-            collection(firestore, 'attendance'),
-            where('studentId', '==', selectedStudent.id),
-            where('date', '>=', startDate),
-            where('date', '<=', endDate),
-            orderBy('date', 'asc')
-        );
-
-        const snapshot = await getDocs(q);
-        const records = snapshot.docs.map(doc => doc.data() as AttendanceRecord);
-        
-        setIndividualReportData(records);
-        setIsLoadingIndividual(false);
-        if (records.length === 0) {
-            toast({ title: 'Nenhum registo encontrado', description: 'Nenhuma falta registada para este aluno no período selecionado.' });
+        try {
+            const q = query(collection(firestore, 'attendance'), where('studentId', '==', selectedStudent.id), where('date', '>=', format(individualDateRange.from, 'yyyy-MM-dd')), where('date', '<=', format(individualDateRange.to, 'yyyy-MM-dd')), orderBy('date', 'asc'));
+            const snap = await getDocs(q);
+            setIndividualReportData(snap.docs.map(doc => doc.data() as AttendanceRecord));
+        } finally {
+            setIsLoadingIndividual(false);
         }
     };
 
-    const exportToPDF = (data: any[], title: string, head: string[][], body: any[][], subtitle?: string) => {
+    const exportToPDF = (title: string, head: string[][], body: any[][], subtitle?: string) => {
         const doc = new jsPDF();
         doc.setFontSize(16);
         doc.text(title, 14, 15);
-        if (subtitle) {
-            doc.setFontSize(10);
-            doc.text(subtitle, 14, 21);
-        }
-        
-        autoTable(doc, {
-            head: head,
-            body: body,
-            startY: subtitle ? 25 : 20,
-            theme: 'striped',
-            headStyles: { fillColor: [30, 136, 229] },
-            styles: { fontSize: 8 }
-        });
-
-        doc.save(`${title.replace(/\s+/g, '_')}_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
+        if (subtitle) { doc.setFontSize(10); doc.text(subtitle, 14, 21); }
+        autoTable(doc, { head, body, startY: subtitle ? 25 : 20, theme: 'striped', headStyles: { fillColor: [30, 136, 229] }, styles: { fontSize: 8 } });
+        doc.save(`${title.replace(/\s+/g, '_')}.pdf`);
     };
-
-    const renderDailyReport = () => (
-        <Card>
-            <CardHeader>
-                <CardTitle>Relatório Diário de Faltas</CardTitle>
-                <CardDescription>Selecione os filtros e uma data para ver os alunos ausentes ou com falta justificada.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                    <Select value={dailyFilters.ensino} onValueChange={(v) => handleDailyFilterChange('ensino', v)} disabled={isLoadingStudentsOptions}><SelectTrigger><SelectValue placeholder={isLoadingStudentsOptions ? "A carregar..." : "Ensino..."} /></SelectTrigger><SelectContent>{uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>
-                    <Select value={dailyFilters.serie} onValueChange={(v) => handleDailyFilterChange('serie', v)} disabled={isLoadingStudentsOptions || !dailyFilters.ensino}><SelectTrigger><SelectValue placeholder={isLoadingStudentsOptions ? "A carregar..." : "Série..."} /></SelectTrigger><SelectContent>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>
-                    <Select value={dailyFilters.classe} onValueChange={(v) => handleDailyFilterChange('classe', v)} disabled={isLoadingStudentsOptions || !dailyFilters.serie}><SelectTrigger><SelectValue placeholder={isLoadingStudentsOptions ? "A carregar..." : "Classe..."} /></SelectTrigger><SelectContent>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>
-                    <Select value={dailyFilters.turno} onValueChange={(v) => handleDailyFilterChange('turno', v)} disabled={isLoadingStudentsOptions}><SelectTrigger><SelectValue placeholder={isLoadingStudentsOptions ? "A carregar..." : "Turno..."} /></SelectTrigger><SelectContent>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>
-                    <Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("justify-start text-left font-normal", !dailyDate && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{dailyDate ? format(dailyDate, "PPP", { locale: ptBR }) : <span>Escolha uma data</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={dailyDate} onSelect={setDailyDate} initialFocus disabled={(date) => date > new Date()} /></PopoverContent></Popover>
-                </div>
-                <Button onClick={generateDailyReport} disabled={isLoadingDaily}>
-                    {isLoadingDaily ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2 h-4 w-4"/>}
-                    Gerar Relatório
-                </Button>
-                {dailyReportData.length > 0 && (
-                    <div className="pt-4 space-y-2">
-                        <Button onClick={() => exportToPDF(
-                            dailyReportData, 
-                            `Relatório de Faltas - ${format(dailyDate!, 'dd/MM/yyyy')}`, 
-                            [['Aluno', 'Série', 'Turma', 'Turno', 'Status']], 
-                            dailyReportData.map(r => [r.studentName, r.serie, r.classe, r.turno, r.status])
-                        )} variant="outline"><Download className="mr-2 h-4 w-4"/>Exportar PDF</Button>
-                        <div className="overflow-x-auto border rounded-md">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Aluno</TableHead>
-                                        <TableHead>Série</TableHead>
-                                        <TableHead>Turma</TableHead>
-                                        <TableHead>Turno</TableHead>
-                                        <TableHead>Status</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {dailyReportData.map(r => (
-                                        <TableRow key={r.id}>
-                                            <TableCell className="font-medium">{r.studentName}</TableCell>
-                                            <TableCell>{r.serie}</TableCell>
-                                            <TableCell>{r.classe}</TableCell>
-                                            <TableCell>{r.turno}</TableCell>
-                                            <TableCell>{r.status}</TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    </div>
-                )}
-            </CardContent>
-        </Card>
-    );
-
-    const renderMonthlyReport = () => (
-         <Card>
-            <CardHeader>
-                <CardTitle>Relatório Mensal de Faltas</CardTitle>
-                <CardDescription>Selecione uma turma, mês e ano para gerar um relatório consolidado de faltas.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <MonthlyAttendanceReport />
-            </CardContent>
-        </Card>
-    );
-
-    const renderIndividualReport = () => (
-        <Card>
-            <CardHeader>
-                <CardTitle>Relatório Individual de Faltas</CardTitle>
-                <CardDescription>Pesquise por um aluno e selecione um período para ver o seu histórico de faltas.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                <div className="relative">
-                    <Input placeholder="Pesquisar aluno por nome..." value={individualSearch} onChange={e => {setIndividualSearch(e.target.value); setSelectedStudent(null);}} />
-                    {individualSearch && searchedStudents.length > 0 && !selectedStudent && (
-                        <Card className="absolute z-10 w-full mt-1">
-                            <CardContent className="p-2">
-                                {searchedStudents.map(s => (
-                                    <div key={s.id} onClick={() => { setSelectedStudent(s); setIndividualSearch(s.nome); }} className="p-2 hover:bg-muted rounded-md cursor-pointer">{s.nome}</div>
-                                ))}
-                            </CardContent>
-                        </Card>
-                    )}
-                </div>
-                 <Popover>
-                    <PopoverTrigger asChild>
-                        <Button id="date" variant={"outline"} className={cn("w-full sm:w-[300px] justify-start text-left font-normal", !individualDateRange && "text-muted-foreground")} >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {individualDateRange?.from ? (individualDateRange.to ? (<>{format(individualDateRange.from, "PPP", { locale: ptBR })} - {format(individualDateRange.to, "PPP", { locale: ptBR })}</>) : (format(individualDateRange.from, "PPP", { locale: ptBR }))) : (<span>Escolha um período</span>)}
-                        </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start"><Calendar initialFocus mode="range" defaultMonth={individualDateRange?.from} selected={individualDateRange} onSelect={setIndividualDateRange} numberOfMonths={2}/></PopoverContent>
-                </Popover>
-                <Button onClick={generateIndividualReport} disabled={isLoadingIndividual || !selectedStudent}>
-                     {isLoadingIndividual ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2 h-4 w-4"/>}
-                    Gerar Relatório Individual
-                </Button>
-                {individualReportData.length > 0 && (
-                     <div className="pt-4 space-y-2">
-                        <div className="p-4 bg-muted/50 rounded-lg mb-4">
-                            <h3 className="font-bold text-lg">{selectedStudent.nome}</h3>
-                            <p className="text-sm text-muted-foreground">{selectedStudent.serie} {selectedStudent.classe} - Turno: {selectedStudent.turno}</p>
-                            <p className="text-sm font-semibold mt-2">Total de Faltas no Período: {individualReportData.length}</p>
-                        </div>
-                        <Button onClick={() => exportToPDF(
-                            individualReportData, 
-                            `Relatório de Faltas - ${selectedStudent.nome}`, 
-                            [['Data', 'Status']], 
-                            individualReportData.map(r => [format(new Date(r.date + 'T00:00:00-03:00'), 'dd/MM/yyyy', { locale: ptBR }), r.status]),
-                            `Turma: ${selectedStudent.serie} ${selectedStudent.classe} | Turno: ${selectedStudent.turno}`
-                        )} variant="outline"><Download className="mr-2 h-4 w-4"/>Exportar PDF</Button>
-                        <Table>
-                            <TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-                            <TableBody>{individualReportData.map(r => <TableRow key={r.id}><TableCell>{format(new Date(r.date + 'T00:00:00-03:00'), 'dd/MM/yyyy', { locale: ptBR })}</TableCell><TableCell>{r.status}</TableCell></TableRow>)}</TableBody>
-                        </Table>
-                    </div>
-                )}
-            </CardContent>
-        </Card>
-    );
-
-    if (isLoadingStudentsOptions) {
-        return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
-    }
 
     return (
         <Tabs defaultValue="diario" className="w-full">
@@ -380,13 +167,43 @@ export default function AttendanceReports() {
                 <TabsTrigger value="individual">Individual</TabsTrigger>
             </TabsList>
             <TabsContent value="diario" className="mt-6">
-                {renderDailyReport()}
+                <Card>
+                    <CardHeader><CardTitle>Relatório Diário</CardTitle></CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                            <Select value={dailyFilters.ensino} onValueChange={(v) => handleDailyFilterChange('ensino', v)}><SelectTrigger><SelectValue placeholder="Ensino..." /></SelectTrigger><SelectContent>{uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>
+                            <Select value={dailyFilters.serie} onValueChange={(v) => handleDailyFilterChange('serie', v)} disabled={!dailyFilters.ensino}><SelectTrigger><SelectValue placeholder="Série..." /></SelectTrigger><SelectContent>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>
+                            <Select value={dailyFilters.classe} onValueChange={(v) => handleDailyFilterChange('classe', v)} disabled={!dailyFilters.serie}><SelectTrigger><SelectValue placeholder="Classe..." /></SelectTrigger><SelectContent>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>
+                            <Select value={dailyFilters.turno} onValueChange={(v) => handleDailyFilterChange('turno', v)}><SelectTrigger><SelectValue placeholder="Turno..." /></SelectTrigger><SelectContent>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>
+                            <Popover><PopoverTrigger asChild><Button variant="outline" className="justify-start"><CalendarIcon className="mr-2 h-4 w-4" />{dailyDate ? format(dailyDate, "PPP", { locale: ptBR }) : "Data"}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={dailyDate} onSelect={setDailyDate} disabled={(date) => date > new Date()} /></PopoverContent></Popover>
+                        </div>
+                        <Button onClick={generateDailyReport} disabled={isLoadingDaily}>{isLoadingDaily ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2 h-4 w-4"/>} Gerar</Button>
+                        {dailyReportData.length > 0 && (
+                            <div className="pt-4 space-y-4">
+                                <Button onClick={() => exportToPDF(`Relatorio_Faltas_${format(dailyDate!, 'dd-MM-yyyy')}`, [['Aluno', 'Turma', 'Status']], dailyReportData.map(r => [r.studentName, `${r.serie} ${r.classe}`, r.status]))} variant="outline"><Download className="mr-2 h-4 w-4"/>PDF</Button>
+                                <div className="border rounded-md"><Table><TableHeader><TableRow><TableHead>Aluno</TableHead><TableHead>Turma</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>{dailyReportData.map(r => (<TableRow key={r.id}><TableCell>{r.studentName}</TableCell><TableCell>{r.serie} {r.classe}</TableCell><TableCell>{r.status}</TableCell></TableRow>))}</TableBody></Table></div>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
             </TabsContent>
-            <TabsContent value="mensal" className="mt-6">
-                {renderMonthlyReport()}
-            </TabsContent>
-             <TabsContent value="individual" className="mt-6">
-                {renderIndividualReport()}
+            <TabsContent value="mensal" className="mt-6"><MonthlyAttendanceReport /></TabsContent>
+            <TabsContent value="individual" className="mt-6">
+                <Card>
+                    <CardHeader><CardTitle>Relatório Individual</CardTitle></CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="relative">
+                            <Input placeholder="Pesquisar aluno..." value={individualSearch} onChange={e => {setIndividualSearch(e.target.value); setSelectedStudent(null);}} />
+                            {individualSearch && searchedStudents.length > 0 && !selectedStudent && (
+                                <Card className="absolute z-10 w-full mt-1 shadow-lg"><CardContent className="p-2">{searchedStudents.map(s => (<div key={s.id} onClick={() => { setSelectedStudent(s); setIndividualSearch(s.nome); }} className="p-2 hover:bg-muted rounded-md cursor-pointer">{s.nome}</div>))}</CardContent></Card>
+                            )}
+                        </div>
+                        <Button onClick={generateIndividualReport} disabled={isLoadingIndividual || !selectedStudent}>Gerar</Button>
+                        {individualReportData.length > 0 && (
+                            <Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>{individualReportData.map(r => <TableRow key={r.id}><TableCell>{r.date}</TableCell><TableCell>{r.status}</TableCell></TableRow>)}</TableBody></Table>
+                        )}
+                    </CardContent>
+                </Card>
             </TabsContent>
         </Tabs>
     );

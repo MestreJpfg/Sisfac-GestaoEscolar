@@ -25,7 +25,6 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    // Consulta estável para os históricos
     const transcriptsQuery = useMemo(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -40,7 +39,6 @@ export default function TranscriptGenerator() {
     const [isSaving, setIsSaving] = useState(false);
     const [deletingTranscript, setDeletingTranscript] = useState<any | null>(null);
 
-    // Diálogos
     const [isNewTranscriptDialogOpen, setIsNewTranscriptDialogOpen] = useState(false);
     const [isPdfImportDialogOpen, setIsPdfImportDialogOpen] = useState(false);
     const [studentSearchTerm, setStudentSearchTerm] = useState('');
@@ -50,7 +48,7 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Pesquisa de Históricos Salvos (Derivada via useMemo para evitar loops de renderização)
+    // Pesquisa de Históricos Salvos (Derivada via useMemo para evitar loops)
     const searchResults = useMemo(() => {
         if (!allTranscripts || debouncedSearchTerm.trim().length < 3) return EMPTY_ARRAY;
         const lower = debouncedSearchTerm.toLowerCase();
@@ -60,7 +58,6 @@ export default function TranscriptGenerator() {
         ).slice(0, 5);
     }, [debouncedSearchTerm, allTranscripts]);
 
-    // Busca de alunos para importação manual
     useEffect(() => {
         if (!isNewTranscriptDialogOpen || !firestore) return;
         
@@ -80,7 +77,6 @@ export default function TranscriptGenerator() {
         fetchStudents();
     }, [isNewTranscriptDialogOpen, firestore]);
 
-    // Resultados da busca de alunos para novo histórico
     const studentResults = useMemo(() => {
         if (debouncedStudentSearch.length < 3) return EMPTY_ARRAY;
         const lower = debouncedStudentSearch.toLowerCase();

@@ -9,7 +9,7 @@ import { collection, query, doc, getDocs, limit, orderBy } from 'firebase/firest
 import { 
   Loader2, Users, UserCog, Megaphone, CalendarCheck, 
   NotebookText, Gamepad2, History, ShieldAlert, 
-  Briefcase, LayoutGrid, FileText, GitBranch, Database, GripVertical,
+  Briefcase, LayoutGrid, FileText, GitBranch, Database, 
   Award, ScrollText
 } from 'lucide-react';
 import { UserNav } from '@/components/user-nav';
@@ -20,11 +20,8 @@ import AppFooter from '@/components/app-footer';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { NotificationCenter } from '@/components/notification-center';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
-// DND Kit Imports
 import {
   DndContext,
   closestCenter,
@@ -53,7 +50,6 @@ export default function DashboardPage() {
   const [occurrenceCount, setOccurrenceCount] = useState<number | string | React.ReactNode>(<Loader2 className="h-4 w-4 animate-spin" />);
   const [cardOrder, setCardOrder] = useState<CardId[]>([]);
 
-  // 1. Permissões e Perfil
   const userDocRef = useMemo(() => {
     if (!user || !firestore) return null;
     return doc(firestore, 'users', user.uid);
@@ -182,7 +178,6 @@ export default function DashboardPage() {
   };
 
   const visibleCardIds = useMemo(() => cardOrder.filter(id => allCards[id]?.show), [cardOrder, permissions]);
-  const welcomeName = user?.displayName?.split(' ')[0] || 'Utilizador';
 
   if (isUserLoading || isProfileLoading) return <div className="flex h-screen w-full items-center justify-center"><Loader2 className="h-12 w-12 animate-spin text-primary" /></div>;
 
@@ -206,11 +201,9 @@ export default function DashboardPage() {
             </header>
             <main className="flex-1">
               <div className="container py-8">
-                <div className="mb-8 flex justify-between items-end">
-                  <div>
-                    <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Bem-vindo(a), {welcomeName}!</h2>
+                <div className="mb-8">
+                    <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Bem-vindo(a)!</h2>
                     <p className="text-muted-foreground">Personalize a sua dashboard arrastando os cartões.</p>
-                  </div>
                 </div>
                 <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                   <SortableContext items={visibleCardIds} strategy={rectSortingStrategy}>
@@ -222,37 +215,6 @@ export default function DashboardPage() {
                     </div>
                   </SortableContext>
                 </DndContext>
-                <div className="mt-8 grid gap-4 md:grid-cols-2">
-                    <Card>
-                        <CardHeader>
-                            <div className="flex items-center gap-2"><History className="h-5 w-5 text-primary" /><CardTitle>Ocorrências Recentes</CardTitle></div>
-                        </CardHeader>
-                        <CardContent>
-                            {isLoadingRecentOccurrences ? <div className="flex py-10 justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div> : latestEvents.length > 0 ? (
-                                <div className="space-y-4">
-                                    {latestEvents.map((ev, i) => (
-                                        <div key={i} className="flex flex-col gap-1 pb-3 border-b last:border-0">
-                                            <div className="flex justify-between items-start"><span className="text-sm font-bold truncate max-w-[200px]">{ev.studentName}</span><Badge variant="outline" className="text-[10px] h-5">{ev.type}</Badge></div>
-                                            <p className="text-xs text-muted-foreground line-clamp-1 italic">"{ev.description}"</p>
-                                        </div>
-                                    ))}
-                                    <Button variant="ghost" className="w-full text-xs" onClick={() => router.push('/dashboard/occurrences')}>Ver todas as ocorrências</Button>
-                                </div>
-                            ) : <div className="text-center py-10 text-muted-foreground"><p className="text-xs">Nenhum registro recente.</p></div>}
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader><div className="flex items-center gap-2"><UserCog className="h-5 w-5 text-primary" /><CardTitle>Atalhos Rápidos</CardTitle></div></CardHeader>
-                        <CardContent className="space-y-4">
-                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <Button variant="secondary" className="justify-start" onClick={() => router.push('/profile')}><UserCog className="mr-2 h-4 w-4" /> Meu Perfil</Button>
-                                <Button variant="secondary" className="justify-start" onClick={() => router.push('/dashboard/ranking')}><Award className="mr-2 h-4 w-4" /> Ranking Escolar</Button>
-                                {hasPermission('manage:announcements') && <Button variant="secondary" className="justify-start" onClick={() => router.push('/dashboard/announcements')}><Megaphone className="mr-2 h-4 w-4" /> Comunicados</Button>}
-                                {hasPermission('manage:transcript') && <Button variant="secondary" className="justify-start" onClick={() => router.push('/dashboard/transcript')}><ScrollText className="mr-2 h-4 w-4" /> Históricos</Button>}
-                             </div>
-                        </CardContent>
-                    </Card>
-                </div>
               </div>
             </main>
             <AppFooter />
