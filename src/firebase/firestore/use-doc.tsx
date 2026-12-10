@@ -20,8 +20,8 @@ export interface UseDocResult<T> {
 }
 
 /**
- * Hook robusto para subscrição de um documento do Firestore.
- * Evita loops de renderização através de tracking de caminho estável.
+ * Hook estável para subscrição de um documento do Firestore.
+ * Previne loops monitorizando o caminho (path) em vez da referência do objeto.
  */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,

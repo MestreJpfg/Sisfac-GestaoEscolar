@@ -24,7 +24,7 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    // Consultas memoizadas para estabilidade total
+    // Consulta memoizada estável
     const transcriptsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -49,7 +49,7 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Filtragem síncrona via useMemo para evitar loops de estado
+    // Resultados de pesquisa derivados (useMemo impede loops de renderização)
     const searchResults = useMemo(() => {
         const term = debouncedSearchTerm.trim().toLowerCase();
         if (!allTranscripts || term.length < 3) return EMPTY_ARRAY;
@@ -66,7 +66,7 @@ export default function TranscriptGenerator() {
     }, [debouncedStudentSearch, allStudents]);
 
     useEffect(() => {
-        if (!isNewTranscriptDialogOpen || !firestore || fetchAttemptedRef.current || (allStudents && allStudents.length > 0)) return;
+        if (!isNewTranscriptDialogOpen || !firestore || fetchAttemptedRef.current || allStudents.length > 0) return;
         
         const fetchStudents = async () => {
             fetchAttemptedRef.current = true;
@@ -84,7 +84,7 @@ export default function TranscriptGenerator() {
             }
         };
         fetchStudents();
-    }, [isNewTranscriptDialogOpen, firestore]);
+    }, [isNewTranscriptDialogOpen, firestore, allStudents.length]);
 
     const handleSelectSavedTranscript = useCallback((transcript: any) => {
         setSelectedStudent(transcript);

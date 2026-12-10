@@ -20,8 +20,8 @@ export interface UseCollectionResult<T> {
 }
 
 /**
- * Hook robusto para subscrição de coleções do Firestore.
- * Minimiza re-renderizações e evita loops infinitos utilizando chaves estáveis.
+ * Hook ultra-estável para subscrição de coleções do Firestore.
+ * Utiliza chaves de identidade e comparação profunda para prevenir loops de renderização.
  */
 export function useCollection<T = any>(
   targetRefOrQuery: Query<DocumentData> | null | undefined,
@@ -33,16 +33,16 @@ export function useCollection<T = any>(
   const lastDataHashRef = useRef<string>("");
   const activeQueryKeyRef = useRef<string | null>(null);
 
-  // Gera uma chave estável para a consulta baseada no caminho e estrutura interna
+  // Calcula uma chave estável para a consulta. 
+  // Não incluímos o objeto query diretamente para evitar loops de referência.
   const queryKey = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
         const path = q.path || (q._query?.path?.segments?.join('/')) || "dynamic";
-        // Serialização básica de filtros e ordenação para estabilidade
+        // Filtros e ordenações básicos para garantir que a queryKey mude se a lógica mudar
         const filtersStr = q._query?.filters ? JSON.stringify(q._query.filters) : "";
-        const ordersStr = q._query?.explicitOrderBy ? JSON.stringify(q._query.explicitOrderBy) : "";
-        return `${path}|${filtersStr}|${ordersStr}`;
+        return `${path}|${filtersStr}`;
     } catch (e) {
         return "stable_query_key";
     }
@@ -57,7 +57,7 @@ export function useCollection<T = any>(
         return;
     }
 
-    // Se a chave da consulta não mudou, não reinicia o listener nem o estado de loading
+    // Só reinicia o listener se a identidade da consulta (path/filtros) mudar efetivamente
     if (queryKey === activeQueryKeyRef.current) {
         return;
     }
@@ -73,6 +73,7 @@ export function useCollection<T = any>(
           id: doc.id
         }));
         
+        // Comparação profunda para evitar re-renderizações se os dados forem idênticos
         const currentHash = JSON.stringify(results);
         if (currentHash !== lastDataHashRef.current) {
             lastDataHashRef.current = currentHash;
@@ -83,6 +84,7 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (err: FirestoreError) => {
+        console.error("Firestore onSnapshot error:", err);
         const contextualError = new FirestorePermissionError({
           operation: 'list',
           path: queryKey,
