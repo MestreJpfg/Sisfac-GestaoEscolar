@@ -315,6 +315,10 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     const calculatedYear = baseYear + diff;
                     if (calculatedYear <= currentYear) {
                         row.anoCivil = String(calculatedYear);
+                        // Auto-fill defaults for the calculated years if they are empty
+                        if (!row.estabelecimento) row.estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
+                        if (!row.municipioUF) row.municipioUF = 'Fortaleza/CE';
+                        if (!row.resultado) row.resultado = 'Aprovado';
                     } else {
                         // Clear all fields for future years
                         row.anoCivil = '';
