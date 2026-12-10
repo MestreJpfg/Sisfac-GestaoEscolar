@@ -16,7 +16,7 @@ type WithId<T> = T & { id: string };
 export interface UseDocResult<T> {
   data: WithId<T> | null;
   isLoading: boolean;
-  error: FirestoreError | Error | null;
+  error: Error | null;
 }
 
 /**
@@ -27,14 +27,14 @@ export function useDoc<T = any>(
 ): UseDocResult<T> {
   const [data, setData] = useState<WithId<T> | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<FirestoreError | Error | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   
   const lastDataHashRef = useRef<string>("");
   const activeDocPathRef = useRef<string | null>(null);
   const docPath = memoizedDocRef?.path || null;
 
   useEffect(() => {
-    if (!memoizedDocRef || !docPath) {
+    if (!docPath) {
       if (data !== null) setData(null);
       if (isLoading !== false) setIsLoading(false);
       activeDocPathRef.current = null;
@@ -49,7 +49,7 @@ export function useDoc<T = any>(
     setIsLoading(true);
 
     const unsubscribe = onSnapshot(
-      memoizedDocRef,
+      memoizedDocRef!,
       (snapshot: DocumentSnapshot<DocumentData>) => {
         if (snapshot.exists()) {
           const docData = { ...(snapshot.data() as T), id: snapshot.id };
@@ -83,7 +83,6 @@ export function useDoc<T = any>(
 
     return () => {
         unsubscribe();
-        activeDocPathRef.current = null;
     };
   }, [docPath]); 
 

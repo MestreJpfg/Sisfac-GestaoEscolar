@@ -1,8 +1,7 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { useFirestore, useCollection } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where, doc, writeBatch, getDocs } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -44,23 +43,18 @@ export default function AttendanceManager() {
     const [attendance, setAttendance] = useState<Map<string, AttendanceStatus>>(EMPTY_MAP);
     const [isSaving, setIsSaving] = useState(false);
     
-    const studentsQuery = useMemo(() => {
+    const studentsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, "alunos"));
     }, [firestore]);
 
-    const { data: allStudentsData, isLoading: isLoadingOptions } = useCollection(studentsQuery);
+    const { data: allStudentsData, isLoading: isLoadingAll } = useCollection(studentsQuery);
     
-    // Filtro rigoroso para alunos ativos
     const allStudents = useMemo(() => {
         if (!allStudentsData) return EMPTY_ARRAY;
         return allStudentsData.filter(s => !s.status || s.status === 'ATIVO');
     }, [allStudentsData]);
-    
-    const [studentsInClass, setStudentsInClass] = useState<any[]>(EMPTY_ARRAY);
-    const [isLoadingStudents, setIsLoadingStudents] = useState(false);
 
-    // Normalização agressiva incluindo remoção de acentos para matching perfeito
     const normalize = (val: any) => 
         String(val || '')
             .trim()
@@ -93,31 +87,21 @@ export default function AttendanceManager() {
         return !!(filters.ensino && filters.serie && filters.classe && filters.turno);
     }, [filters]);
 
+    // Cálculo síncrono da lista de alunos para evitar loops de estado
+    const studentsInClass = useMemo(() => {
+        if (!isClassSelected || allStudents.length === 0) return EMPTY_ARRAY;
+        return allStudents.filter(s => 
+            normalize(s.ensino) === normalize(filters.ensino) &&
+            normalize(s.serie) === normalize(filters.serie) &&
+            normalize(s.classe) === normalize(filters.classe) &&
+            normalize(s.turno) === normalize(filters.turno)
+        ).sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    }, [isClassSelected, filters, allStudents]);
+
     const classId = useMemo(() => {
         if (!isClassSelected) return null;
         return `${normalize(filters.ensino)}-${normalize(filters.serie)}-${normalize(filters.classe)}-${normalize(filters.turno)}`.replace(/\s+/g, '_');
     }, [isClassSelected, filters]);
-
-     useEffect(() => {
-        if (isClassSelected && allStudents.length > 0) {
-            setIsLoadingStudents(true);
-            const filtered = allStudents.filter(s => 
-                normalize(s.ensino) === normalize(filters.ensino) &&
-                normalize(s.serie) === normalize(filters.serie) &&
-                normalize(s.classe) === normalize(filters.classe) &&
-                normalize(s.turno) === normalize(filters.turno)
-            ).sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-            
-            // Só atualiza se o conteúdo mudou (comparação rasa de tamanho e IDs é suficiente aqui)
-            setStudentsInClass(prev => {
-                if (prev.length === filtered.length && prev.every((s, i) => s.id === filtered[i].id)) return prev;
-                return filtered;
-            });
-            setIsLoadingStudents(false);
-        } else {
-            setStudentsInClass(prev => prev.length === 0 ? prev : EMPTY_ARRAY);
-        }
-    }, [isClassSelected, filters, allStudents]);
 
     const handleStatusChange = (studentId: string, status: AttendanceStatus) => {
         setAttendance(prev => {
@@ -127,10 +111,11 @@ export default function AttendanceManager() {
         });
     };
 
+    // Sincronização de dados de presença existentes
     useEffect(() => {
         const fetchAttendance = async () => {
             if (!firestore || !classId || !selectedDate || studentsInClass.length === 0) {
-                 if (attendance.size > 0) setAttendance(EMPTY_MAP);
+                 setAttendance(EMPTY_MAP);
                 return;
             };
 
@@ -141,12 +126,12 @@ export default function AttendanceManager() {
             const chunkSize = 30;
             for (let i = 0; i < studentIds.length; i += chunkSize) {
                 const chunk = studentIds.slice(i, i + chunkSize);
-                const attendanceQuery = query(
+                const q = query(
                     collection(firestore, 'attendance'),
                     where('studentId', 'in', chunk),
                     where('date', '==', formattedDate)
                 );
-                const snapshot = await getDocs(attendanceQuery);
+                const snapshot = await getDocs(q);
                 snapshot.forEach(doc => {
                     const data = doc.data() as AttendanceRecord;
                     existingAttendance.set(data.studentId, data.status);
@@ -197,7 +182,7 @@ export default function AttendanceManager() {
         });
         try {
             await batch.commit();
-            toast({ title: "Frequência Salva!", description: `A lista de chamada para ${format(selectedDate, 'dd/MM/yyyy')} foi salva com sucesso.` });
+            toast({ title: "Frequência Salva!", description: `A chamada para ${format(selectedDate, 'dd/MM/yyyy')} foi salva.` });
         } catch (error) {
             toast({ variant: "destructive", title: "Erro ao Salvar" });
         } finally {
@@ -216,24 +201,24 @@ export default function AttendanceManager() {
             <Card>
                 <CardHeader>
                     <CardTitle>Selecionar Turma e Data</CardTitle>
-                    <CardDescription>Escolha uma turma e uma data para registar ou visualizar a frequência.</CardDescription>
+                    <CardDescription>Escolha uma turma para registar a frequência.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                        <Select value={filters.ensino} onValueChange={(v) => handleFilterChange('ensino', v)} disabled={isLoadingOptions}>
-                            <SelectTrigger><SelectValue placeholder={isLoadingOptions ? "A carregar..." : "Ensino..."} /></SelectTrigger>
+                        <Select value={filters.ensino} onValueChange={(v) => handleFilterChange('ensino', v)}>
+                            <SelectTrigger><SelectValue placeholder="Ensino..." /></SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Select value={filters.serie} onValueChange={(v) => handleFilterChange('serie', v)} disabled={isLoadingOptions || !filters.ensino}>
-                            <SelectTrigger><SelectValue placeholder={isLoadingOptions ? "A carregar..." : "Série..."} /></SelectTrigger>
+                        <Select value={filters.serie} onValueChange={(v) => handleFilterChange('serie', v)} disabled={!filters.ensino}>
+                            <SelectTrigger><SelectValue placeholder="Série..." /></SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Select value={filters.classe} onValueChange={(v) => handleFilterChange('classe', v)} disabled={isLoadingOptions || !filters.serie}>
-                            <SelectTrigger><SelectValue placeholder={isLoadingOptions ? "A carregar..." : "Classe..."} /></SelectTrigger>
+                        <Select value={filters.classe} onValueChange={(v) => handleFilterChange('classe', v)} disabled={!filters.serie}>
+                            <SelectTrigger><SelectValue placeholder="Classe..." /></SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Select value={filters.turno} onValueChange={(v) => handleFilterChange('turno', v)} disabled={isLoadingOptions || !filters.classe}>
-                            <SelectTrigger><SelectValue placeholder={isLoadingOptions ? "A carregar..." : "Turno..."} /></SelectTrigger>
+                        <Select value={filters.turno} onValueChange={(v) => handleFilterChange('turno', v)} disabled={!filters.classe}>
+                            <SelectTrigger><SelectValue placeholder="Turno..." /></SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
                         <Popover>
@@ -252,7 +237,7 @@ export default function AttendanceManager() {
             </Card>
 
             {isClassSelected ? (
-                isLoadingStudents ? (
+                isLoadingAll ? (
                     <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>
                 ) : studentsInClass.length > 0 ? (
                     <Card>
@@ -260,7 +245,7 @@ export default function AttendanceManager() {
                             <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
                                 <div>
                                     <CardTitle>Lista de Chamada</CardTitle>
-                                    <CardDescription>Turma: {filters.serie} {filters.classe} ({filters.turno})</CardDescription>
+                                    <CardDescription>{filters.serie} {filters.classe} ({filters.turno})</CardDescription>
                                 </div>
                                 <div className="flex items-center gap-4 text-sm font-medium">
                                     <span className="flex items-center gap-1 text-green-600"><UserCheck size={16}/> {counts.Presente}</span>
@@ -293,7 +278,7 @@ export default function AttendanceManager() {
                 ) : (
                      <div className="p-6 text-center h-64 flex flex-col items-center justify-center border-2 border-dashed rounded-lg bg-card/50">
                         <Users className="mx-auto h-12 w-12 text-muted-foreground opacity-20" />
-                        <h3 className="mt-4 text-lg font-medium">Nenhum Aluno Encontrado</h3>
+                        <h3 className="mt-4 text-lg font-medium">Nenhum Aluno Ativo</h3>
                     </div>
                 )
             ) : (

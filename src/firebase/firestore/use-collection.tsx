@@ -16,29 +16,29 @@ export type WithId<T> = T & { id: string };
 export interface UseCollectionResult<T> {
   data: WithId<T>[] | null;
   isLoading: boolean;
-  error: FirestoreError | Error | null;
+  error: Error | null;
 }
 
 /**
  * Hook blindado para subscrição de coleções do Firestore.
- * Utiliza chaves de identidade estáveis para evitar loops de renderização.
+ * Evita loops de re-renderização garantindo estabilidade de estado.
  */
 export function useCollection<T = any>(
-    targetRefOrQuery: Query<DocumentData> | null | undefined,
+  targetRefOrQuery: Query<DocumentData> | null | undefined,
 ): UseCollectionResult<T> {
   const [data, setData] = useState<WithId<T>[] | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<FirestoreError | Error | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   
   const lastDataHashRef = useRef<string>("");
   const activeQueryKeyRef = useRef<string | null>(null);
 
-  // Gera uma chave estável para a consulta baseada no caminho e filtros
+  // Calcula uma chave única estável para a consulta
   const queryKey = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
-        const path = q.path?.toString() || q._query?.path?.toString() || "static";
+        const path = q.path?.toString() || q._query?.path?.toString() || "static_path";
         const filters = q._query?.filters ? JSON.stringify(q._query.filters) : "";
         const orders = q._query?.explicitOrderBy ? JSON.stringify(q._query.explicitOrderBy) : "";
         return `${path}|${filters}|${orders}`;
@@ -48,29 +48,31 @@ export function useCollection<T = any>(
   }, [targetRefOrQuery]);
 
   useEffect(() => {
-    if (!targetRefOrQuery || !queryKey) {
-      if (data !== null) setData(null);
-      if (isLoading !== false) setIsLoading(false);
-      activeQueryKeyRef.current = null;
-      return;
+    // Se a consulta for a mesma, não faz nada
+    if (!queryKey) {
+        if (data !== null) setData(null);
+        if (isLoading !== false) setIsLoading(false);
+        activeQueryKeyRef.current = null;
+        return;
     }
 
-    // Impede a reinicialização se a consulta for logicamente a mesma
     if (queryKey === activeQueryKeyRef.current) {
         return;
     }
-    
+
+    // Só ativa o loading se a consulta mudou de fato
     activeQueryKeyRef.current = queryKey;
     setIsLoading(true);
 
     const unsubscribe = onSnapshot(
-      targetRefOrQuery,
+      targetRefOrQuery!,
       (snapshot: QuerySnapshot<DocumentData>) => {
         const results = snapshot.docs.map(doc => ({
           ...(doc.data() as T),
           id: doc.id
         }));
         
+        // Proteção de igualdade profunda para evitar re-renderizações inúteis
         const currentDataHash = JSON.stringify(results);
         if (currentDataHash !== lastDataHashRef.current) {
             lastDataHashRef.current = currentDataHash;
@@ -81,6 +83,7 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (err: FirestoreError) => {
+        console.error("Firestore error in useCollection:", err);
         const contextualError = new FirestorePermissionError({
           operation: 'list',
           path: queryKey,
@@ -95,7 +98,6 @@ export function useCollection<T = any>(
 
     return () => {
         unsubscribe();
-        activeQueryKeyRef.current = null;
     };
   }, [queryKey]); 
 
