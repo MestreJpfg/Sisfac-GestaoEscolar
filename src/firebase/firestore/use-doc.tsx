@@ -1,3 +1,4 @@
+
 'use client';
     
 import { useState, useEffect, useRef } from 'react';
@@ -20,7 +21,8 @@ export interface UseDocResult<T> {
 }
 
 /**
- * Hook blindado para subscrição de documento único.
+ * A robust hook for subscribing to a single Firestore document.
+ * Uses path stability and deep data comparison to prevent infinite render loops.
  */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
@@ -41,9 +43,11 @@ export function useDoc<T = any>(
       return;
     }
 
-    if (docPath !== lastDocPathRef.current) {
-        lastDocPathRef.current = docPath;
+    // Critical: Only proceed if the document path has actually changed
+    if (docPath === lastDocPathRef.current) {
+        return;
     }
+    lastDocPathRef.current = docPath;
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
@@ -57,11 +61,13 @@ export function useDoc<T = any>(
               setData(docData);
           }
         } else {
-          setData(null);
-          lastDataHashRef.current = "";
+          if (data !== null) {
+              setData(null);
+              lastDataHashRef.current = "";
+          }
         }
         setError(null);
-        if (isLoading !== false) setIsLoading(false);
+        setIsLoading(false);
       },
       (err: FirestoreError) => {
         const contextualError = new FirestorePermissionError({
@@ -78,7 +84,7 @@ export function useDoc<T = any>(
     );
 
     return () => unsubscribe();
-  }, [docPath]); 
+  }, [docPath, memoizedDocRef]); 
 
   return { data, isLoading, error };
 }

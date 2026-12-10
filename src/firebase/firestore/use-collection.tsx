@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -21,8 +22,8 @@ export interface UseCollectionResult<T> {
 }
 
 /**
- * Hook blindado para subscrição de coleções do Firestore.
- * Utiliza chaves de identidade estáveis para evitar loops de renderização.
+ * A robust hook for subscribing to Firestore collections.
+ * Uses stable identity keys and deep data comparison to prevent infinite render loops.
  */
 export function useCollection<T = any>(
     targetRefOrQuery: CollectionReference<DocumentData> | Query<DocumentData> | null | undefined,
@@ -34,21 +35,23 @@ export function useCollection<T = any>(
   const lastDataHashRef = useRef<string>("");
   const lastQueryKeyRef = useRef<string | null>(null);
 
-  // Calcula uma chave única e estável para a consulta
+  // Generate a stable, deterministic key for the query to prevent effect re-runs
   const queryKey = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
-        // Tenta extrair o caminho ou a estrutura da query de forma determinística
         const path = q.path?.toString() || q._query?.path?.toString() || "static_ref";
+        // Stringify filters to detect actual changes in query structure
         const filters = q._query?.filters ? JSON.stringify(q._query.filters) : "";
         return `${path}|${filters}`;
     } catch (e) {
-        return "dynamic_query_" + Math.random();
+        // Fallback for unexpected query structures
+        return "dynamic_query_" + (targetRefOrQuery as any).path?.toString();
     }
   }, [targetRefOrQuery]);
 
   useEffect(() => {
+    // If no query is provided, reset states and early return
     if (!targetRefOrQuery || !queryKey) {
       if (data !== null) setData(null);
       if (isLoading !== false) setIsLoading(false);
@@ -56,12 +59,13 @@ export function useCollection<T = any>(
       return;
     }
 
-    // Se a query mudou, apenas atualizamos a referência. 
-    // O onSnapshot tratará do estado de forma assíncrona.
-    if (queryKey !== lastQueryKeyRef.current) {
-        lastQueryKeyRef.current = queryKey;
+    // Critical: Only proceed if the query target has actually changed
+    if (queryKey === lastQueryKeyRef.current) {
+        return;
     }
+    lastQueryKeyRef.current = queryKey;
 
+    // Start listening
     const unsubscribe = onSnapshot(
       targetRefOrQuery,
       (snapshot: QuerySnapshot<DocumentData>) => {
@@ -70,6 +74,7 @@ export function useCollection<T = any>(
           id: doc.id
         }));
         
+        // Deep equality check using JSON hash to prevent state updates on identical data
         const currentDataHash = JSON.stringify(results);
         if (currentDataHash !== lastDataHashRef.current) {
             lastDataHashRef.current = currentDataHash;
@@ -77,7 +82,7 @@ export function useCollection<T = any>(
         }
         
         setError(null);
-        if (isLoading !== false) setIsLoading(false);
+        setIsLoading(false);
       },
       (err: FirestoreError) => {
         console.error("Firestore useCollection error:", err);
@@ -88,7 +93,7 @@ export function useCollection<T = any>(
         setError(contextualError);
         setData(null);
         setIsLoading(false);
-        // Apenas emitir se for erro de permissão genuíno para evitar loops de UI
+        
         if (err.code === 'permission-denied') {
             errorEmitter.emit('permission-error', contextualError);
         }
@@ -96,7 +101,7 @@ export function useCollection<T = any>(
     );
 
     return () => unsubscribe();
-  }, [queryKey]); 
+  }, [queryKey, targetRefOrQuery]); 
 
   return { data, isLoading, error };
 }

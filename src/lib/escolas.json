@@ -1,10 +1,9 @@
+
 {
   "escolas": [
     { "nome": "E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES" },
     { "nome": "E.M. PROFESSOR JOSÉ ARTHUR DE CARVALHO" },
     { "nome": "E.M. PROFESSOR FRANCISCO DE ALMEIDA E SOUZA" },
-    { "nome": "E.M. MARIA DE JESUS ALENCAR BEZERRA" },
-    { "nome": "EEFM PROFESSOR JÚLIO HOLANDA" },
-    { "nome": "EEEP PAULO VI" }
+    { "nome": "E.M. MARIA DE JESUS ALENCAR BEZERRA" }
   ]
 }
