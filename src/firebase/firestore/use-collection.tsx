@@ -29,13 +29,11 @@ export function useCollection<T = any>(
   const lastDataHashRef = useRef<string>("");
   const activeQueryKeyRef = useRef<string | null>(null);
 
-  // Gera uma chave de identidade estável para a consulta baseada no caminho e filtros
   const queryKey = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
         const path = q.path || (q._query?.path?.segments?.join('/')) || "dynamic";
-        // Inclui filtros na chave para diferenciar consultas no mesmo caminho
         const filtersStr = q._query?.filters ? JSON.stringify(q._query.filters) : "";
         return `${path}|${filtersStr}`;
     } catch (e) {
@@ -44,7 +42,7 @@ export function useCollection<T = any>(
   }, [targetRefOrQuery]);
 
   useEffect(() => {
-    if (!queryKey) {
+    if (!queryKey || !targetRefOrQuery) {
         if (data !== null) setData(null);
         if (isLoading !== false) setIsLoading(false);
         activeQueryKeyRef.current = null;
@@ -52,23 +50,19 @@ export function useCollection<T = any>(
         return;
     }
 
-    // Se a chave da consulta for a mesma, não reiniciamos o loading para evitar o loop
-    if (queryKey === activeQueryKeyRef.current) {
-        return;
-    }
+    if (queryKey === activeQueryKeyRef.current) return;
 
     activeQueryKeyRef.current = queryKey;
     setIsLoading(true);
     
     const unsubscribe = onSnapshot(
-      targetRefOrQuery!,
+      targetRefOrQuery,
       (snapshot: QuerySnapshot<DocumentData>) => {
         const results = snapshot.docs.map(doc => ({
           ...(doc.data() as T),
           id: doc.id
         }));
         
-        // Só atualiza o estado se os dados forem realmente diferentes (deep comparison)
         const currentHash = JSON.stringify(results);
         if (currentHash !== lastDataHashRef.current) {
             lastDataHashRef.current = currentHash;
@@ -79,21 +73,18 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (err: FirestoreError) => {
-        const contextualError = new FirestorePermissionError({
-          operation: 'list',
-          path: queryKey,
-        });
-        setError(contextualError);
         if (err.code === 'permission-denied') {
-            errorEmitter.emit('permission-error', contextualError);
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+              operation: 'list',
+              path: queryKey,
+            }));
         }
+        setError(err);
         setIsLoading(false);
       }
     );
 
-    return () => {
-        unsubscribe();
-    };
+    return () => unsubscribe();
   }, [queryKey, targetRefOrQuery]); 
 
   return { data, isLoading, error };

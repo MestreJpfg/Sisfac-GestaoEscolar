@@ -24,7 +24,6 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    // Consulta memoizada estável para históricos salvos
     const transcriptsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -49,12 +48,10 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Resultados de pesquisa síncronos via useMemo para evitar loops de estado
     const searchResults = useMemo(() => {
         const term = debouncedSearchTerm.trim().toLowerCase();
-        const transcripts = allTranscripts || EMPTY_ARRAY;
-        if (term.length < 3) return EMPTY_ARRAY;
-        return transcripts.filter(t => 
+        if (term.length < 3 || !allTranscripts) return EMPTY_ARRAY;
+        return allTranscripts.filter(t => 
             t.nome?.toLowerCase().includes(term) || 
             t.rm?.toLowerCase().includes(term)
         ).slice(0, 5);
@@ -73,12 +70,9 @@ export default function TranscriptGenerator() {
             fetchAttemptedRef.current = true;
             setIsSearchingStudents(true);
             try {
-                const q = query(collection(firestore, 'alunos'));
-                const snapshot = await getDocs(q);
-                const students = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                setAllStudents(students);
+                const snapshot = await getDocs(collection(firestore, 'alunos'));
+                setAllStudents(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
             } catch (err) {
-                console.error("Error loading students:", err);
                 fetchAttemptedRef.current = false;
             } finally {
                 setIsSearchingStudents(false);
@@ -99,11 +93,7 @@ export default function TranscriptGenerator() {
         try {
             const id = String(selectedStudent.rm || selectedStudent.id);
             const docRef = doc(firestore, 'transcripts', id);
-            const saveData = {
-                ...selectedStudent,
-                id,
-                updatedAt: new Date().toISOString()
-            };
+            const saveData = { ...selectedStudent, id, updatedAt: new Date().toISOString() };
             setDocumentNonBlocking(docRef, saveData, { merge: true });
             toast({ title: "Histórico Guardado" });
             setIsEditing(false);

@@ -31,7 +31,7 @@ export function useDoc<T = any>(
   const docPath = memoizedDocRef?.path || null;
 
   useEffect(() => {
-    if (!docPath) {
+    if (!docPath || !memoizedDocRef) {
       if (data !== null) setData(null);
       if (isLoading !== false) setIsLoading(false);
       activePathRef.current = null;
@@ -39,15 +39,13 @@ export function useDoc<T = any>(
       return;
     }
 
-    if (docPath === activePathRef.current) {
-        return;
-    }
+    if (docPath === activePathRef.current) return;
 
     activePathRef.current = docPath;
     setIsLoading(true);
 
     const unsubscribe = onSnapshot(
-      memoizedDocRef!,
+      memoizedDocRef,
       (snapshot: DocumentSnapshot<DocumentData>) => {
         if (snapshot.exists()) {
           const docData = { ...(snapshot.data() as T), id: snapshot.id };
@@ -67,21 +65,18 @@ export function useDoc<T = any>(
         setIsLoading(false);
       },
       (err: FirestoreError) => {
-        const contextualError = new FirestorePermissionError({
-          operation: 'get',
-          path: docPath,
-        });
-        setError(contextualError);
         if (err.code === 'permission-denied') {
-            errorEmitter.emit('permission-error', contextualError);
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                operation: 'get',
+                path: docPath,
+            }));
         }
+        setError(err);
         setIsLoading(false);
       }
     );
 
-    return () => {
-        unsubscribe();
-    };
+    return () => unsubscribe();
   }, [docPath, memoizedDocRef]); 
 
   return { data, isLoading, error };
