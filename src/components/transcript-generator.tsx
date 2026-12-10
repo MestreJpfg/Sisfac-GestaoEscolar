@@ -48,7 +48,6 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Pesquisa de Históricos Salvos (Derivada via useMemo para impedir loops)
     const searchResults = useMemo(() => {
         if (!allTranscripts || debouncedSearchTerm.trim().length < 3) return EMPTY_ARRAY;
         const lower = debouncedSearchTerm.toLowerCase();

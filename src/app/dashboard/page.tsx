@@ -41,6 +41,8 @@ import { SortableStatCard } from '@/components/sortable-stat-card';
 
 type CardId = 'students' | 'servidores' | 'attendance' | 'grades' | 'occurrences' | 'classes' | 'transcript' | 'migration' | 'database' | 'games';
 
+const EMPTY_ARRAY: any[] = [];
+
 export default function DashboardPage() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
@@ -107,20 +109,7 @@ export default function DashboardPage() {
     if (!firestore || !permissions.occurrences) return null;
     return query(collection(firestore, 'ocorrencias'), orderBy('lastUpdated', 'desc'), limit(5));
   }, [firestore, permissions.occurrences]);
-  const { data: recentRecords, isLoading: isLoadingRecentOccurrences } = useCollection(occurrencesQuery);
-
-  const latestEvents = useMemo(() => {
-    if (!recentRecords) return [];
-    const events: any[] = [];
-    recentRecords.forEach(record => {
-        if (record.eventos && Array.isArray(record.eventos)) {
-            record.eventos.forEach((ev: any) => {
-                events.push({ ...ev, studentName: record.studentName, studentClass: record.studentClass });
-            });
-        }
-    });
-    return events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
-  }, [recentRecords]);
+  const { data: recentRecords } = useCollection(occurrencesQuery);
 
   useEffect(() => {
     if (isPermissionsLoading || !firestore) return;

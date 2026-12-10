@@ -21,8 +21,7 @@ export interface UseDocResult<T> {
 }
 
 /**
- * Hook otimizado para subscrição de documento único.
- * Utiliza o caminho do documento e hash de dados para evitar loops de renderização.
+ * Hook estável para subscrição de documento único.
  */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,

@@ -22,8 +22,8 @@ export interface UseCollectionResult<T> {
 }
 
 /**
- * Hook otimizado para subscrição de coleções do Firestore.
- * Garante estabilidade de referências para evitar loops de re-renderização.
+ * Hook altamente estável para subscrição de coleções do Firestore.
+ * Utiliza comparação profunda e chaves de identidade para evitar loops de re-renderização.
  */
 export function useCollection<T = any>(
     targetRefOrQuery: CollectionReference<DocumentData> | Query<DocumentData> | null | undefined,
@@ -35,12 +35,12 @@ export function useCollection<T = any>(
   const lastDataHashRef = useRef<string>("");
   const lastQueryKeyRef = useRef<string | null>(null);
 
-  // Calcula uma chave única baseada no caminho da consulta para evitar instabilidade de objetos
+  // Calcula uma chave única baseada na estrutura da consulta para evitar instabilidade de objetos
   const queryKey = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
-        // Tenta extrair o caminho ou a estrutura da query de forma estável
         const q = (targetRefOrQuery as any);
+        // Tenta capturar o caminho e os filtros de forma serializada
         return q.path?.toString() || q._query?.path?.toString() || JSON.stringify(q._query || "static");
     } catch (e) {
         return "dynamic_query";
@@ -55,7 +55,7 @@ export function useCollection<T = any>(
       return;
     }
 
-    // Só sinaliza carregamento se a consulta mudou de fato o seu destino/filtros
+    // Só altera isLoading se a consulta for genuinamente diferente da anterior
     if (queryKey !== lastQueryKeyRef.current) {
         setIsLoading(true);
         lastQueryKeyRef.current = queryKey;
@@ -69,7 +69,7 @@ export function useCollection<T = any>(
           id: doc.id
         }));
         
-        // Comparação profunda para evitar re-render se os dados forem idênticos
+        // Comparação profunda para evitar re-render se o conteúdo dos dados for idêntico
         const currentDataHash = JSON.stringify(results);
         if (currentDataHash !== lastDataHashRef.current) {
             lastDataHashRef.current = currentDataHash;

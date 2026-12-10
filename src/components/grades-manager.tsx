@@ -56,14 +56,14 @@ export default function GradesManager() {
         const getUniqueValues = (key: string, data: any[]) =>
             [...new Set(data.map(s => normalize(s[key])).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
 
-        let filtered = allStudents;
-        const ensinos = getUniqueValues('ensino', filtered);
-        if(filters.ensino) filtered = filtered.filter(s => normalize(s.ensino) === normalize(filters.ensino));
-        const series = getUniqueValues('serie', filtered);
-        if(filters.serie) filtered = filtered.filter(s => normalize(s.serie) === normalize(filters.serie));
-        const classes = getUniqueValues('classe', filtered);
-        if(filters.classe) filtered = filtered.filter(s => normalize(s.classe) === normalize(filters.classe));
-        const turnos = getUniqueValues('turno', filtered);
+        let filteredForOptions = allStudents;
+        const ensinos = getUniqueValues('ensino', filteredForOptions);
+        if(filters.ensino) filteredForOptions = filteredForOptions.filter(s => normalize(s.ensino) === normalize(filters.ensino));
+        const series = getUniqueValues('serie', filteredForOptions);
+        if(filters.serie) filteredForOptions = filteredForOptions.filter(s => normalize(s.serie) === normalize(filters.serie));
+        const classes = getUniqueValues('classe', filteredForOptions);
+        if(filters.classe) filteredForOptions = filteredForOptions.filter(s => normalize(s.classe) === normalize(filters.classe));
+        const turnos = getUniqueValues('turno', filteredForOptions);
         
         return { ensinos, series, classes, turnos };
     }, [allStudents, filters]);
@@ -72,7 +72,6 @@ export default function GradesManager() {
         return !!(filters.ensino && filters.serie && filters.classe && filters.turno && selectedDiscipline && selectedYear);
     }, [filters, selectedDiscipline, selectedYear]);
 
-    // Alunos da turma agora calculados via useMemo para estabilidade total e prevenção de loops
     const studentsInClass = useMemo(() => {
         if (!isReadyToLoad) return EMPTY_ARRAY;
         return allStudents.filter(s => 
@@ -91,7 +90,6 @@ export default function GradesManager() {
           .replace(/\//g, '-').replace(/\s+/g, '_');
     }, [selectedDiscipline]);
 
-    // Sincroniza notas quando o set de alunos ou a disciplina muda
     useEffect(() => {
         if (studentsInClass.length > 0 && disciplineId && selectedYear) {
             const newGrades: Grades = {};
@@ -104,23 +102,15 @@ export default function GradesManager() {
                     etapa4: discNotas?.etapa4 ?? null,
                 };
             });
-            setGrades(newGrades);
+            // Comparação rasa para evitar ciclos infinitos
+            setGrades(prev => {
+                const isSame = JSON.stringify(prev) === JSON.stringify(newGrades);
+                return isSame ? prev : newGrades;
+            });
         } else {
-            setGrades(EMPTY_GRADES);
+            setGrades(prev => Object.keys(prev).length === 0 ? prev : EMPTY_GRADES);
         }
     }, [studentsInClass, disciplineId, selectedYear]);
-
-    const handleFilterChange = (name: string, value: string) => {
-        const newValue = value === 'all' ? '' : value;
-        setFilters(prev => {
-            const next = { ...prev, [name]: newValue };
-            if (name === 'ensino') { next.serie = ''; next.classe = ''; next.turno = ''; }
-            else if (name === 'serie') { next.classe = ''; next.turno = ''; }
-            else if (name === 'classe') { next.turno = ''; }
-            return next;
-        });
-        if (['ensino', 'serie'].includes(name)) setSelectedDiscipline('');
-    };
 
     const handleGradeChange = (studentId: string, etapa: keyof EtapaGrade, value: string) => {
         const num = value === '' ? null : parseFloat(value.replace(',', '.'));
@@ -188,19 +178,19 @@ export default function GradesManager() {
                             <SelectTrigger><SelectValue placeholder="Ano Letivo..." /></SelectTrigger>
                             <SelectContent>{availableYears.map(y => <SelectItem key={y} value={y}>Ano de {y}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Select value={filters.ensino} onValueChange={(v) => handleFilterChange('ensino', v)}>
+                        <Select value={filters.ensino} onValueChange={(v) => setFilters(p => ({...p, ensino: v, serie: '', classe: '', turno: ''}))}>
                             <SelectTrigger><SelectValue placeholder="Ensino..." /></SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Select value={filters.serie} onValueChange={(v) => handleFilterChange('serie', v)} disabled={!filters.ensino}>
+                        <Select value={filters.serie} onValueChange={(v) => setFilters(p => ({...p, serie: v, classe: '', turno: ''}))} disabled={!filters.ensino}>
                             <SelectTrigger><SelectValue placeholder="Série..." /></SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Select value={filters.classe} onValueChange={(v) => handleFilterChange('classe', v)} disabled={!filters.serie}>
+                        <Select value={filters.classe} onValueChange={(v) => setFilters(p => ({...p, classe: v, turno: ''}))} disabled={!filters.serie}>
                             <SelectTrigger><SelectValue placeholder="Classe..." /></SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Select value={filters.turno} onValueChange={(v) => handleFilterChange('turno', v)} disabled={!filters.classe}>
+                        <Select value={filters.turno} onValueChange={(v) => setFilters(p => ({...p, turno: v}))} disabled={!filters.classe}>
                             <SelectTrigger><SelectValue placeholder="Turno..." /></SelectTrigger>
                             <SelectContent>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
