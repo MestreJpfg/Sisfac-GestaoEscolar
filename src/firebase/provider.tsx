@@ -100,7 +100,6 @@ export const useFirebase = (): FirebaseServicesAndUser => {
   if (!context || !context.areServicesAvailable) {
     throw new Error('useFirebase must be used within a FirebaseProvider.');
   }
-  // We can safely cast because areServicesAvailable is true
   return context as FirebaseServicesAndUser;
 };
 
@@ -109,10 +108,6 @@ export const useFirestore = (): Firestore => useFirebase().firestore;
 export const useStorage = (): FirebaseStorage => useFirebase().storage;
 export const useFirebaseApp = (): FirebaseApp => useFirebase().firebaseApp;
 
-/**
- * Custom memoization hook for Firebase references (CollectionReference, Query, DocumentReference).
- * Prevents unnecessary re-renders by only re-creating the reference when dependencies change.
- */
 export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(factory, deps);

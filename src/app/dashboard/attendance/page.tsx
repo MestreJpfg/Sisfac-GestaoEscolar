@@ -15,7 +15,6 @@ import AttendanceReports from '@/components/attendance-reports';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 
-
 export default function AttendancePage() {
     const router = useRouter();
     const { user } = useUser();
@@ -36,9 +35,8 @@ export default function AttendancePage() {
     const isLoadingPermissions = isProfileLoading || isProfileDetailsLoading;
 
     const canViewReports = useMemo(() => {
-        if (!userProfile || !firestore) return false;
+        if (!userProfile) return false;
         
-        // Verificação de Administrador Mestre por Email
         const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com', 'mestrejp@hotmail.com'];
         if (user?.email && adminEmails.includes(user.email.toLowerCase())) return true;
 
@@ -50,7 +48,7 @@ export default function AttendancePage() {
         const hasProfilePermission = profileDetails?.permissions?.['manage:attendance'] === true;
         
         return hasCustomPermission || hasProfilePermission;
-    }, [userProfile, profileDetails, firestore, user?.email]);
+    }, [userProfile, profileDetails, user?.email]);
     
     return (
         <AuthGuard>

@@ -45,7 +45,6 @@ export default function AttendanceManager() {
     const [attendance, setAttendance] = useState<Map<string, AttendanceStatus>>(EMPTY_MAP);
     const [isSaving, setIsSaving] = useState(false);
     
-    // Stabilize query to prevent re-render loop
     const studentsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, "alunos"));
@@ -64,7 +63,6 @@ export default function AttendanceManager() {
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "");
 
-    // Derive filter options synchronously
     const uniqueFilterOptions = useMemo(() => {
         if (allStudents.length === 0) return { ensinos: [], series: [], classes: [], turnos: [] };
         
@@ -107,7 +105,6 @@ export default function AttendanceManager() {
         return `${normalize(filters.ensino)}-${normalize(filters.serie)}-${normalize(filters.classe)}-${normalize(filters.turno)}`.replace(/\s+/g, '_');
     }, [isClassSelected, filters]);
 
-    // Fetch existing attendance records
     useEffect(() => {
         let isMounted = true;
         const fetchAttendance = async () => {
@@ -121,7 +118,6 @@ export default function AttendanceManager() {
             const existingAttendance = new Map<string, AttendanceStatus>();
 
             try {
-                // Chunk to avoid 'in' limit
                 const chunkSize = 30;
                 for (let i = 0; i < studentIds.length; i += chunkSize) {
                     const chunk = studentIds.slice(i, i + chunkSize);
