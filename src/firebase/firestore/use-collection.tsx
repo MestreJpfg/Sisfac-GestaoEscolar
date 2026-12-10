@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -20,8 +19,6 @@ export interface UseCollectionResult<T> {
   error: FirestoreError | Error | null;
 }
 
-const EMPTY_ARRAY: any[] = [];
-
 /**
  * Hook blindado para subscrição de coleções do Firestore.
  * Utiliza chaves de identidade estáveis para evitar loops de renderização.
@@ -34,7 +31,7 @@ export function useCollection<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   
   const lastDataHashRef = useRef<string>("");
-  const lastQueryKeyRef = useRef<string | null>(null);
+  const activeQueryKeyRef = useRef<string | null>(null);
 
   // Gera uma chave estável para a consulta baseada no caminho e filtros
   const queryKey = useMemo(() => {
@@ -54,15 +51,17 @@ export function useCollection<T = any>(
     if (!targetRefOrQuery || !queryKey) {
       if (data !== null) setData(null);
       if (isLoading !== false) setIsLoading(false);
-      lastQueryKeyRef.current = null;
+      activeQueryKeyRef.current = null;
       return;
     }
 
     // Impede a reinicialização se a consulta for logicamente a mesma
-    if (queryKey === lastQueryKeyRef.current) {
+    if (queryKey === activeQueryKeyRef.current) {
         return;
     }
-    lastQueryKeyRef.current = queryKey;
+    
+    activeQueryKeyRef.current = queryKey;
+    setIsLoading(true);
 
     const unsubscribe = onSnapshot(
       targetRefOrQuery,
@@ -94,8 +93,11 @@ export function useCollection<T = any>(
       }
     );
 
-    return () => unsubscribe();
-  }, [queryKey]); // Depende apenas da chave estável
+    return () => {
+        unsubscribe();
+        activeQueryKeyRef.current = null;
+    };
+  }, [queryKey]); 
 
   return { data, isLoading, error };
 }

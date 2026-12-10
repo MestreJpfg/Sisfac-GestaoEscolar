@@ -1,8 +1,7 @@
-
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { useFirestore, useCollection } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, doc, deleteDoc, getDocs } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useDebounce } from '@/hooks/use-debounce';
@@ -25,8 +24,8 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    // Consulta memoizada para evitar instabilidade no useCollection
-    const transcriptsQuery = useMemo(() => {
+    // Consulta memoizada usando o utilitário do Firebase para estabilidade total
+    const transcriptsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
     }, [firestore]);
@@ -49,24 +48,24 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Filtragem síncrona via useMemo (Impede loops de re-renderizações)
+    // Filtragem síncrona via useMemo - Evita loops de re-renderizações por efeito
     const searchResults = useMemo(() => {
-        if (!allTranscripts || debouncedSearchTerm.trim().length < 3) return EMPTY_ARRAY;
-        const lower = debouncedSearchTerm.toLowerCase();
+        const term = debouncedSearchTerm.trim().toLowerCase();
+        if (!allTranscripts || term.length < 3) return EMPTY_ARRAY;
         return allTranscripts.filter(t => 
-            t.nome?.toLowerCase().includes(lower) || 
-            t.rm?.toLowerCase().includes(lower)
+            t.nome?.toLowerCase().includes(term) || 
+            t.rm?.toLowerCase().includes(term)
         ).slice(0, 5);
     }, [debouncedSearchTerm, allTranscripts]);
 
     // Resultados de pesquisa de alunos para novo histórico
     const studentResults = useMemo(() => {
-        if (debouncedStudentSearch.length < 3) return EMPTY_ARRAY;
-        const lower = debouncedStudentSearch.toLowerCase();
-        return allStudents.filter(s => s.nome?.toLowerCase().includes(lower)).slice(0, 5);
+        const term = debouncedStudentSearch.trim().toLowerCase();
+        if (term.length < 3 || !allStudents.length) return EMPTY_ARRAY;
+        return allStudents.filter(s => s.nome?.toLowerCase().includes(term)).slice(0, 5);
     }, [debouncedStudentSearch, allStudents]);
 
-    // Carregar alunos apenas quando o diálogo abrir para poupar recursos e evitar loops
+    // Carregar alunos sob demanda quando o diálogo abrir
     useEffect(() => {
         if (!isNewTranscriptDialogOpen || !firestore || allStudents.length > 0) return;
         

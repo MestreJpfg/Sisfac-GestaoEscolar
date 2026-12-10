@@ -1,4 +1,3 @@
-
 'use client';
     
 import { useState, useEffect, useRef } from 'react';
@@ -31,21 +30,23 @@ export function useDoc<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   
   const lastDataHashRef = useRef<string>("");
-  const lastDocPathRef = useRef<string | null>(null);
+  const activeDocPathRef = useRef<string | null>(null);
   const docPath = memoizedDocRef?.path || null;
 
   useEffect(() => {
     if (!memoizedDocRef || !docPath) {
       if (data !== null) setData(null);
       if (isLoading !== false) setIsLoading(false);
-      lastDocPathRef.current = null;
+      activeDocPathRef.current = null;
       return;
     }
 
-    if (docPath === lastDocPathRef.current) {
+    if (docPath === activeDocPathRef.current) {
         return;
     }
-    lastDocPathRef.current = docPath;
+
+    activeDocPathRef.current = docPath;
+    setIsLoading(true);
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
@@ -80,8 +81,11 @@ export function useDoc<T = any>(
       }
     );
 
-    return () => unsubscribe();
-  }, [docPath]); // Depende apenas do caminho estável
+    return () => {
+        unsubscribe();
+        activeDocPathRef.current = null;
+    };
+  }, [docPath]); 
 
   return { data, isLoading, error };
 }
