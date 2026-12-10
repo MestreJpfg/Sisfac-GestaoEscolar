@@ -106,7 +106,7 @@ export const useFirebase = (): FirebaseServicesAndUser => {
   if (!context.areServicesAvailable || !context.firebaseApp || !context.firestore || !context.auth || !context.storage) {
     throw new Error('Firebase core services not available.');
   }
-  // Return the context directly to preserve reference stability
+  // Retorna o contexto diretamente para preservar estabilidade de referência
   return context as FirebaseServicesAndUser;
 };
 
@@ -121,7 +121,6 @@ export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T {
 
 export const useUser = (): UserHookResult => { 
   const context = useFirebase(); 
-  // Return a stable sub-set object or the context itself
   return useMemo(() => ({
     user: context.user,
     isUserLoading: context.isUserLoading,

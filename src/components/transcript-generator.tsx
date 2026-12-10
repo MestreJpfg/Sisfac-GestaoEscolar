@@ -24,7 +24,7 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    // Consulta memoizada estável
+    // Consulta memoizada estável para históricos salvos
     const transcriptsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -49,7 +49,7 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Resultados de pesquisa derivados de forma síncrona para evitar loops
+    // Resultados de pesquisa síncronos via useMemo para evitar loops de estado
     const searchResults = useMemo(() => {
         const term = debouncedSearchTerm.trim().toLowerCase();
         const transcripts = allTranscripts || EMPTY_ARRAY;

@@ -41,7 +41,7 @@ const normalizeForMatch = (str: string): string => {
     .replace(/[^a-z0-9]/g, '');
 };
 
-// Componentes extraídos para fora para manter referências de tipo estáveis e evitar re-renders infinitos
+// Componentes extraídos para fora da função principal para garantir referências estáveis
 const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill }: { 
     student: any, 
     isEditing?: boolean, 

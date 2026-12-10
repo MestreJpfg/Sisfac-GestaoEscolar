@@ -29,12 +29,13 @@ export function useCollection<T = any>(
   const lastDataHashRef = useRef<string>("");
   const activeQueryKeyRef = useRef<string | null>(null);
 
+  // Gera uma chave de identidade estável para a consulta baseada no caminho e filtros
   const queryKey = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
-        // Tenta extrair um caminho estável para a consulta
         const path = q.path || (q._query?.path?.segments?.join('/')) || "dynamic";
+        // Inclui filtros na chave para diferenciar consultas no mesmo caminho
         const filtersStr = q._query?.filters ? JSON.stringify(q._query.filters) : "";
         return `${path}|${filtersStr}`;
     } catch (e) {
@@ -51,7 +52,7 @@ export function useCollection<T = any>(
         return;
     }
 
-    // Impede o loop: se a chave da consulta for a mesma, não reinicia o estado de loading
+    // Se a chave da consulta for a mesma, não reiniciamos o loading para evitar o loop
     if (queryKey === activeQueryKeyRef.current) {
         return;
     }
@@ -67,6 +68,7 @@ export function useCollection<T = any>(
           id: doc.id
         }));
         
+        // Só atualiza o estado se os dados forem realmente diferentes (deep comparison)
         const currentHash = JSON.stringify(results);
         if (currentHash !== lastDataHashRef.current) {
             lastDataHashRef.current = currentHash;
