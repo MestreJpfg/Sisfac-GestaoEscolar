@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Query,
   onSnapshot,
@@ -12,22 +13,17 @@ import {
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
-/** Utility type to add an 'id' field to a given type T. */
 export type WithId<T> = T & { id: string };
 
-/**
- * Interface for the return value of the useCollection hook.
- * @template T Type of the document data.
- */
 export interface UseCollectionResult<T> {
-  data: WithId<T>[] | null; // Document data with ID, or null.
-  isLoading: boolean;       // True if loading.
-  error: FirestoreError | Error | null; // Error object, or null.
+  data: WithId<T>[] | null;
+  isLoading: boolean;
+  error: FirestoreError | Error | null;
 }
 
 /**
- * React hook to subscribe to a Firestore collection or query in real-time.
- * Handles nullable references/queries.
+ * Hook estabilizado para subscrição em tempo real.
+ * Utiliza referências internas para evitar loops de re-renderização causados por consultas instáveis.
  */
 export function useCollection<T = any>(
     targetRefOrQuery: CollectionReference<DocumentData> | Query<DocumentData> | null | undefined,
@@ -35,16 +31,26 @@ export function useCollection<T = any>(
   const [data, setData] = useState<WithId<T>[] | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
+  
+  // Ref para rastrear a consulta atual e evitar re-subscrições desnecessárias
+  const lastQueryRef = useRef<string>("");
 
   useEffect(() => {
-    // Se não houver consulta, não estamos a carregar nada.
     if (!targetRefOrQuery) {
-      setData(null);
-      setError(null);
+      if (data !== null) setData(null);
+      if (error !== null) setError(null);
       setIsLoading(false);
       return;
     }
+
+    // Criar uma representação única da consulta (simplificada para o caminho/filtros)
+    const queryKey = (targetRefOrQuery as any)._query?.path?.toString() || JSON.stringify(targetRefOrQuery);
     
+    if (queryKey === lastQueryRef.current) {
+        return; // Mesma consulta, não faz nada
+    }
+    
+    lastQueryRef.current = queryKey;
     setIsLoading(true);
     setError(null);
 
@@ -62,12 +68,10 @@ export function useCollection<T = any>(
       },
       (err: FirestoreError) => {
         console.error("Firestore useCollection error:", err);
-        
         const contextualError = new FirestorePermissionError({
           operation: 'list',
           path: (targetRefOrQuery as any)?.path || "query",
         });
-
         setError(contextualError);
         setData(null);
         setIsLoading(false);
@@ -75,8 +79,11 @@ export function useCollection<T = any>(
       }
     );
 
-    return () => unsubscribe();
-  }, [targetRefOrQuery]); // Confia na estabilidade da consulta via useMemo do chamador
+    return () => {
+        lastQueryRef.current = "";
+        unsubscribe();
+    };
+  }, [targetRefOrQuery]);
 
   return { data, isLoading, error };
 }
