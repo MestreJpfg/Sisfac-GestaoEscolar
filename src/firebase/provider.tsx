@@ -16,12 +16,14 @@ interface FirebaseProviderProps {
   storage: FirebaseStorage;
 }
 
+// Internal state for user authentication
 interface UserAuthState {
   user: User | null;
   isUserLoading: boolean;
   userError: Error | null;
 }
 
+// Combined state for the Firebase context
 export interface FirebaseContextState {
   areServicesAvailable: boolean;
   firebaseApp: FirebaseApp | null;
@@ -78,14 +80,19 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     return () => unsubscribe();
   }, [auth]);
 
-  const contextValue: FirebaseContextState = useMemo(() => ({
+  const stableServices = useMemo(() => ({
     areServicesAvailable: true,
     firebaseApp,
     firestore,
     auth,
     storage,
+  }), [firebaseApp, firestore, auth, storage]);
+
+  // CRITICAL: Memoize the final context value to prevent global re-render loops
+  const contextValue = useMemo(() => ({
+    ...stableServices,
     ...userAuthState,
-  }), [firebaseApp, firestore, auth, storage, userAuthState]);
+  }), [stableServices, userAuthState]);
 
   return (
     <FirebaseContext.Provider value={contextValue}>
@@ -103,15 +110,44 @@ export const useFirebase = (): FirebaseServicesAndUser => {
   if (!context.areServicesAvailable || !context.firebaseApp || !context.firestore || !context.auth || !context.storage) {
     throw new Error('Firebase core services not available.');
   }
-  return context as FirebaseServicesAndUser;
+  return {
+    firebaseApp: context.firebaseApp,
+    firestore: context.firestore,
+    auth: context.auth,
+    storage: context.storage,
+    user: context.user,
+    isUserLoading: context.isUserLoading,
+    userError: context.userError,
+  };
 };
 
-export const useAuth = (): Auth => useFirebase().auth;
-export const useFirestore = (): Firestore => useFirebase().firestore;
-export const useStorage = (): FirebaseStorage => useFirebase().storage;
+export const useAuth = (): Auth => {
+  const { auth } = useFirebase();
+  return auth;
+};
 
-export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T {
-  return useMemo(factory, deps);
+export const useFirestore = (): Firestore => {
+  const { firestore } = useFirebase();
+  return firestore;
+};
+
+export const useStorage = (): FirebaseStorage => {
+    const { storage } = useFirebase();
+    return storage;
+};
+
+export const useFirebaseApp = (): FirebaseApp => {
+  const { firebaseApp } = useFirebase();
+  return firebaseApp;
+};
+
+type MemoFirebase <T> = T & {__memo?: boolean};
+
+export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T | (MemoFirebase<T>) {
+  const memoized = useMemo(factory, deps);
+  if(typeof memoized !== 'object' || memoized === null) return memoized;
+  (memoized as MemoFirebase<T>).__memo = true;
+  return memoized;
 }
 
 export const useUser = (): UserHookResult => {
