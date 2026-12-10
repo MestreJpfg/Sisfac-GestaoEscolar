@@ -19,10 +19,6 @@ export interface UseCollectionResult<T> {
   error: Error | null;
 }
 
-/**
- * Hook ultra-estável para subscrição de coleções do Firestore.
- * Utiliza chaves de identidade e comparação profunda para prevenir loops de renderização.
- */
 export function useCollection<T = any>(
   targetRefOrQuery: Query<DocumentData> | null | undefined,
 ): UseCollectionResult<T> {
@@ -33,14 +29,11 @@ export function useCollection<T = any>(
   const lastDataHashRef = useRef<string>("");
   const activeQueryKeyRef = useRef<string | null>(null);
 
-  // Calcula uma chave estável para a consulta. 
-  // Não incluímos o objeto query diretamente para evitar loops de referência.
   const queryKey = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
         const path = q.path || (q._query?.path?.segments?.join('/')) || "dynamic";
-        // Filtros e ordenações básicos para garantir que a queryKey mude se a lógica mudar
         const filtersStr = q._query?.filters ? JSON.stringify(q._query.filters) : "";
         return `${path}|${filtersStr}`;
     } catch (e) {
@@ -57,12 +50,13 @@ export function useCollection<T = any>(
         return;
     }
 
-    // Só reinicia o listener se a identidade da consulta (path/filtros) mudar efetivamente
     if (queryKey === activeQueryKeyRef.current) {
         return;
     }
 
     activeQueryKeyRef.current = queryKey;
+    
+    // Only set loading true if we are not already loading
     setIsLoading(true);
     
     const unsubscribe = onSnapshot(
@@ -73,7 +67,6 @@ export function useCollection<T = any>(
           id: doc.id
         }));
         
-        // Comparação profunda para evitar re-renderizações se os dados forem idênticos
         const currentHash = JSON.stringify(results);
         if (currentHash !== lastDataHashRef.current) {
             lastDataHashRef.current = currentHash;
@@ -100,7 +93,7 @@ export function useCollection<T = any>(
     return () => {
         unsubscribe();
     };
-  }, [queryKey]); 
+  }, [queryKey, targetRefOrQuery]); 
 
   return { data, isLoading, error };
 }

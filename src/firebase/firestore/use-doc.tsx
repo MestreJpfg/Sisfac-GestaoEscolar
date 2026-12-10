@@ -19,10 +19,6 @@ export interface UseDocResult<T> {
   error: Error | null;
 }
 
-/**
- * Hook estável para subscrição de um documento do Firestore.
- * Previne loops monitorizando o caminho (path) em vez da referência do objeto.
- */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
 ): UseDocResult<T> {
@@ -86,7 +82,7 @@ export function useDoc<T = any>(
     return () => {
         unsubscribe();
     };
-  }, [docPath]); 
+  }, [docPath, memoizedDocRef]); 
 
   return { data, isLoading, error };
 }

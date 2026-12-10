@@ -52,8 +52,9 @@ export default function TranscriptGenerator() {
     // Resultados de pesquisa derivados (useMemo impede loops de renderização)
     const searchResults = useMemo(() => {
         const term = debouncedSearchTerm.trim().toLowerCase();
-        if (!allTranscripts || term.length < 3) return EMPTY_ARRAY;
-        return allTranscripts.filter(t => 
+        const transcripts = allTranscripts || EMPTY_ARRAY;
+        if (term.length < 3) return EMPTY_ARRAY;
+        return transcripts.filter(t => 
             t.nome?.toLowerCase().includes(term) || 
             t.rm?.toLowerCase().includes(term)
         ).slice(0, 5);
@@ -66,7 +67,8 @@ export default function TranscriptGenerator() {
     }, [debouncedStudentSearch, allStudents]);
 
     useEffect(() => {
-        if (!isNewTranscriptDialogOpen || !firestore || fetchAttemptedRef.current || allStudents.length > 0) return;
+        if (!isNewTranscriptDialogOpen || !firestore || fetchAttemptedRef.current) return;
+        if (allStudents.length > 0) return;
         
         const fetchStudents = async () => {
             fetchAttemptedRef.current = true;
@@ -75,7 +77,11 @@ export default function TranscriptGenerator() {
                 const q = query(collection(firestore, 'alunos'));
                 const snapshot = await getDocs(q);
                 const students = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                setAllStudents(students);
+                
+                // Só atualiza o estado se houver dados novos para evitar re-render loops
+                if (students.length > 0) {
+                    setAllStudents(students);
+                }
             } catch (err) {
                 console.error("Error loading students:", err);
                 fetchAttemptedRef.current = false;
