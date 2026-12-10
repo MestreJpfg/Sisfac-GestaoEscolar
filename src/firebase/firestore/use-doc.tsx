@@ -26,7 +26,7 @@ export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
 ): UseDocResult<T> {
   const [data, setData] = useState<WithId<T> | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(!!memoizedDocRef);
   const [error, setError] = useState<Error | null>(null);
   
   const lastDataHashRef = useRef<string>("");
@@ -46,7 +46,6 @@ export function useDoc<T = any>(
     }
 
     activeDocPathRef.current = docPath;
-    setIsLoading(true);
 
     const unsubscribe = onSnapshot(
       memoizedDocRef!,
@@ -84,7 +83,7 @@ export function useDoc<T = any>(
     return () => {
         unsubscribe();
     };
-  }, [docPath]); 
+  }, [docPath, memoizedDocRef]); 
 
   return { data, isLoading, error };
 }

@@ -19,36 +19,35 @@ export interface UseCollectionResult<T> {
   error: Error | null;
 }
 
+const EMPTY_ARRAY: any[] = [];
+
 /**
  * Hook blindado para subscrição de coleções do Firestore.
- * Evita loops de re-renderização garantindo estabilidade de estado.
+ * Utiliza referências persistentes para evitar loops de renderização.
  */
 export function useCollection<T = any>(
   targetRefOrQuery: Query<DocumentData> | null | undefined,
 ): UseCollectionResult<T> {
   const [data, setData] = useState<WithId<T>[] | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(!!targetRefOrQuery);
   const [error, setError] = useState<Error | null>(null);
   
   const lastDataHashRef = useRef<string>("");
   const activeQueryKeyRef = useRef<string | null>(null);
 
-  // Calcula uma chave única estável para a consulta
   const queryKey = useMemo(() => {
     if (!targetRefOrQuery) return null;
     try {
         const q = (targetRefOrQuery as any);
-        const path = q.path?.toString() || q._query?.path?.toString() || "static_path";
-        const filters = q._query?.filters ? JSON.stringify(q._query.filters) : "";
-        const orders = q._query?.explicitOrderBy ? JSON.stringify(q._query.explicitOrderBy) : "";
-        return `${path}|${filters}|${orders}`;
+        // Tenta extrair o caminho de forma segura
+        const path = q.path || (q._query?.path?.segments?.join('/')) || "dynamic_query";
+        return path;
     } catch (e) {
         return "dynamic_query";
     }
   }, [targetRefOrQuery]);
 
   useEffect(() => {
-    // Se a consulta for a mesma, não faz nada
     if (!queryKey) {
         if (data !== null) setData(null);
         if (isLoading !== false) setIsLoading(false);
@@ -56,14 +55,14 @@ export function useCollection<T = any>(
         return;
     }
 
+    // Se a chave da consulta não mudou, não reinicia o listener
     if (queryKey === activeQueryKeyRef.current) {
         return;
     }
 
-    // Só ativa o loading se a consulta mudou de fato
     activeQueryKeyRef.current = queryKey;
-    setIsLoading(true);
-
+    // Não chamamos setIsLoading(true) aqui para evitar o loop imediato se o componente re-renderizar
+    
     const unsubscribe = onSnapshot(
       targetRefOrQuery!,
       (snapshot: QuerySnapshot<DocumentData>) => {
@@ -72,7 +71,6 @@ export function useCollection<T = any>(
           id: doc.id
         }));
         
-        // Proteção de igualdade profunda para evitar re-renderizações inúteis
         const currentDataHash = JSON.stringify(results);
         if (currentDataHash !== lastDataHashRef.current) {
             lastDataHashRef.current = currentDataHash;
@@ -83,7 +81,6 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (err: FirestoreError) => {
-        console.error("Firestore error in useCollection:", err);
         const contextualError = new FirestorePermissionError({
           operation: 'list',
           path: queryKey,
@@ -99,7 +96,7 @@ export function useCollection<T = any>(
     return () => {
         unsubscribe();
     };
-  }, [queryKey]); 
+  }, [queryKey, targetRefOrQuery]); 
 
   return { data, isLoading, error };
 }

@@ -24,7 +24,6 @@ export default function TranscriptGenerator() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    // Consulta memoizada usando o utilitário do Firebase para estabilidade total
     const transcriptsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'transcripts'));
@@ -48,7 +47,6 @@ export default function TranscriptGenerator() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const debouncedStudentSearch = useDebounce(studentSearchTerm, 300);
 
-    // Filtragem síncrona via useMemo - Evita loops de re-renderizações por efeito
     const searchResults = useMemo(() => {
         const term = debouncedSearchTerm.trim().toLowerCase();
         if (!allTranscripts || term.length < 3) return EMPTY_ARRAY;
@@ -58,14 +56,12 @@ export default function TranscriptGenerator() {
         ).slice(0, 5);
     }, [debouncedSearchTerm, allTranscripts]);
 
-    // Resultados de pesquisa de alunos para novo histórico
     const studentResults = useMemo(() => {
         const term = debouncedStudentSearch.trim().toLowerCase();
         if (term.length < 3 || !allStudents.length) return EMPTY_ARRAY;
         return allStudents.filter(s => s.nome?.toLowerCase().includes(term)).slice(0, 5);
     }, [debouncedStudentSearch, allStudents]);
 
-    // Carregar alunos sob demanda quando o diálogo abrir
     useEffect(() => {
         if (!isNewTranscriptDialogOpen || !firestore || allStudents.length > 0) return;
         
