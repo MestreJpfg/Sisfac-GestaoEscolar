@@ -110,43 +110,43 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
             {isEditing && (
                 <div className="flex items-center gap-2 mb-2 p-2 bg-blue-50 border border-blue-200 rounded-md">
                     <span className="text-[10px] font-bold text-blue-700 uppercase flex items-center gap-1">
-                        <Wand2 className="h-3 w-3" /> Preenchimento Inteligente:
+                        <Wand2 className="h-3 w-3" /> Preenchimento Inteligente (±0,5):
                     </span>
                     <TooltipProvider>
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button size="sm" variant="outline" className="h-7 text-[9px] gap-1 bg-white" onClick={() => onSmartFill?.('weak')}>
-                                    <TrendingDown className="h-3 w-3 text-red-500" /> Fraco
+                                    <TrendingDown className="h-3 w-3 text-orange-500" /> Básico
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent><p>Notas entre 3,5 e 5,8</p></TooltipContent>
+                            <TooltipContent><p>Notas entre 6,0 e 7,5</p></TooltipContent>
                         </Tooltip>
 
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button size="sm" variant="outline" className="h-7 text-[9px] gap-1 bg-white" onClick={() => onSmartFill?.('average')}>
-                                    <TrendingUp className="h-3 w-3 text-green-600" /> Acima da Média
+                                    <TrendingUp className="h-3 w-3 text-green-600" /> Superior
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent><p>Notas entre 7,2 e 9,6</p></TooltipContent>
+                            <TooltipContent><p>Notas entre 8,0 e 10,0</p></TooltipContent>
                         </Tooltip>
 
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button size="sm" variant="outline" className="h-7 text-[9px] gap-1 bg-white" onClick={() => onSmartFill?.('random')}>
-                                    <Shuffle className="h-3 w-3 text-purple-600" /> Aleatório
+                                    <Shuffle className="h-3 w-3 text-purple-600" /> Variado
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent><p>Notas aleatórias 4,0 a 10,0</p></TooltipContent>
+                            <TooltipContent><p>Notas entre 6,0 e 10,0</p></TooltipContent>
                         </Tooltip>
 
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button size="sm" variant="outline" className="h-7 text-[9px] gap-1 bg-white" onClick={() => onSmartFill?.('smart')}>
-                                    <Zap className="h-3 w-3 text-amber-500" /> Baseado em Notas
+                                    <Zap className="h-3 w-3 text-amber-500" /> Sugestão
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent><p>Completa usando médias existentes como base</p></TooltipContent>
+                            <TooltipContent><p>Baseado em notas já existentes</p></TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
                 </div>
@@ -307,7 +307,6 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             const newTrajectory = [...(prev.trajectoryData || [])];
             newTrajectory[index] = { ...newTrajectory[index], [field]: value };
 
-            // Regra 1: Propagação Automática de Anos Civis
             if (field === 'anoCivil' && value.length === 4 && !isNaN(parseInt(value))) {
                 const baseYear = parseInt(value);
                 newTrajectory.forEach((row, idx) => {
@@ -349,9 +348,13 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             const anosSeries = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
             const disciplinasBase = ["Arte", "Ciências", "Educação Física", "Ensino Religioso", "Geografia", "História", "Inglês", "Língua Portuguesa", "Matemática"];
 
-            const getRandom = (min: number, max: number) => (Math.random() * (max - min) + min).toFixed(1).replace('.', ',');
+            const getRandomWithStep = (min: number, max: number, step: number = 0.5) => {
+                const steps = Math.round((max - min) / step);
+                const randomStep = Math.floor(Math.random() * (steps + 1));
+                const value = min + (randomStep * step);
+                return value.toFixed(1).replace('.', ',');
+            };
 
-            // Helper to get all existing grades for a subject to determine baseline
             const getSubjectBaseline = (disc: string) => {
                 const normKey = normalizeAcademicString(disc);
                 const existingGrades: number[] = [];
@@ -374,16 +377,17 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     const normKey = normalizeAcademicString(disc);
                     if (!newBoletim[year].notas[normKey]) newBoletim[year].notas[normKey] = {};
                     
-                    // Only fill if blank
                     if (newBoletim[year].notas[normKey].mediaFinal === undefined || newBoletim[year].notas[normKey].mediaFinal === null) {
                         let finalVal = "0,0";
                         switch(profile) {
-                            case 'weak': finalVal = getRandom(3.5, 5.8); break;
-                            case 'average': finalVal = getRandom(7.2, 9.6); break;
-                            case 'random': finalVal = getRandom(4.0, 10.0); break;
+                            case 'weak': finalVal = getRandomWithStep(6.0, 7.5); break;
+                            case 'average': finalVal = getRandomWithStep(8.0, 10.0); break;
+                            case 'random': finalVal = getRandomWithStep(6.0, 10.0); break;
                             case 'smart': 
                                 const base = getSubjectBaseline(disc);
-                                finalVal = getRandom(Math.max(0, base - 0.5), Math.min(10, base + 0.5));
+                                const minSmart = Math.max(0, Math.round((base - 1.0) * 2) / 2);
+                                const maxSmart = Math.min(10, Math.round((base + 1.0) * 2) / 2);
+                                finalVal = getRandomWithStep(minSmart, maxSmart);
                                 break;
                         }
                         newBoletim[year].notas[normKey].mediaFinal = parseFloat(finalVal.replace(',', '.'));
