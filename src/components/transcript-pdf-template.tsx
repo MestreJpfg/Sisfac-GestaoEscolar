@@ -1,3 +1,4 @@
+
 'use client';
 
 import Image from "next/image";
@@ -196,7 +197,7 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
     const handleInputChange = (index: number, field: string, value: string) => {
         onTrajectoryChange?.(index, field, value);
 
-        if (value.length > 2) {
+        if (value.length > 1) {
             let filteredSuggestions: string[] = [];
             const searchLower = value.toLowerCase();
             if (field === 'municipioUF') {
@@ -208,7 +209,7 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
                 filteredSuggestions = escolasData.escolas
                     .map(e => e.nome)
                     .filter(s => s.toLowerCase().includes(searchLower))
-                    .slice(0, 5);
+                    .slice(0, 8);
             }
             setSuggestions(filteredSuggestions);
             setActiveAutocomplete({ index, field });
@@ -246,18 +247,32 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
                                             value={row[field as keyof typeof row] || ''}
                                             onChange={(e) => handleInputChange(index, field, e.target.value)}
                                             onFocus={() => {
-                                                if(field === 'municipioUF' || field === 'estabelecimento') setActiveAutocomplete({index, field});
+                                                if(field === 'municipioUF' || field === 'estabelecimento') {
+                                                    const currentVal = row[field as keyof typeof row] || '';
+                                                    if(currentVal.length > 1) {
+                                                        handleInputChange(index, field, currentVal);
+                                                    } else {
+                                                        setActiveAutocomplete({index, field});
+                                                    }
+                                                }
+                                            }}
+                                            onBlur={() => {
+                                                // Pequeno delay para permitir o clique na sugestão
+                                                setTimeout(() => setActiveAutocomplete(null), 200);
                                             }}
                                             disabled={field === 'anoSerie'}
                                         />
                                         {activeAutocomplete?.index === index && activeAutocomplete?.field === field && suggestions.length > 0 && (
-                                            <Card className="absolute z-20 w-48 shadow-lg mt-1 left-0 right-0 mx-auto">
-                                                <CardContent className="p-1">
+                                            <Card className="absolute z-50 w-64 shadow-xl mt-1 left-0 border-blue-400">
+                                                <CardContent className="p-1 max-h-40 overflow-y-auto">
                                                     {suggestions.map(suggestion => (
                                                         <div
                                                             key={suggestion}
-                                                            className="p-1.5 text-xs hover:bg-gray-100 cursor-pointer text-left"
-                                                            onMouseDown={() => handleSelectSuggestion(index, field, suggestion)}
+                                                            className="p-2 text-[10px] font-semibold hover:bg-blue-50 cursor-pointer text-left border-b last:border-0 truncate"
+                                                            onMouseDown={(e) => {
+                                                                e.preventDefault();
+                                                                handleSelectSuggestion(index, field, suggestion);
+                                                            }}
                                                         >
                                                             {suggestion}
                                                         </div>
@@ -315,12 +330,10 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     const calculatedYear = baseYear + diff;
                     if (calculatedYear <= currentYear) {
                         row.anoCivil = String(calculatedYear);
-                        // Auto-fill defaults for the calculated years if they are empty
                         if (!row.estabelecimento) row.estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
                         if (!row.municipioUF) row.municipioUF = 'Fortaleza/CE';
                         if (!row.resultado) row.resultado = 'Aprovado';
                     } else {
-                        // Clear all fields for future years
                         row.anoCivil = '';
                         row.estabelecimento = '';
                         row.municipioUF = '';
@@ -389,13 +402,8 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
 
                 disciplinasBase.forEach(disc => {
                     const normKey = normalizeAcademicString(disc);
-                    
-                    // REGRA 2: Inglês deve iniciar apenas no 6º ANO (index 5 em diante)
                     if (normKey === 'ingles' && sIndex < 5) return;
-
                     if (!newBoletim[year].notas[normKey]) newBoletim[year].notas[normKey] = {};
-                    
-                    // REGRA 1: Nenhuma nota já preenchida deve ser substituída (apenas se for undefined ou null)
                     if (newBoletim[year].notas[normKey].mediaFinal === undefined || newBoletim[year].notas[normKey].mediaFinal === null) {
                         let finalVal = "0,0";
                         switch(profile) {
@@ -526,7 +534,7 @@ const ConclusionCertificate = ({ student, date }: { student: any, date: string }
                     </p>
                     <p className="text-base max-w-2xl mx-auto">
                         concluiu com aproveitamento o <strong className="font-semibold">Ensino Fundamental</strong>,
-                        em conformidade com a legislação vigente, nesta institution de ensino no ano letivo de {ninthGradeYear}.
+                        em conformidade com a legislação vigente, nesta instituição de ensino no ano letivo de {ninthGradeYear}.
                     </p>
                 </main>
                 <footer className="flex justify-around items-end text-center text-xs mt-8">
