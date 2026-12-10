@@ -21,8 +21,8 @@ export interface UseDocResult<T> {
 }
 
 /**
- * Hook blindado para subscrição de documento único.
- * Evita loops de re-renderização através de comparação profunda do conteúdo.
+ * Hook otimizado para subscrição de documento único.
+ * Utiliza o caminho do documento como dependência estável para evitar loops.
  */
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
@@ -31,21 +31,19 @@ export function useDoc<T = any>(
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   
-  const lastPathRef = useRef<string>("");
   const lastDataHashRef = useRef<string>("");
+  const docPath = memoizedDocRef?.path || null;
 
   useEffect(() => {
-    if (!memoizedDocRef) {
-      setData(prev => prev === null ? null : null);
+    if (!memoizedDocRef || !docPath) {
+      setData(null);
       setIsLoading(false);
       return;
     }
 
-    const currentPath = memoizedDocRef.path;
-    if (currentPath === lastPathRef.current) return;
-    
-    lastPathRef.current = currentPath;
-    setIsLoading(true);
+    if (data === null) {
+        setIsLoading(true);
+    }
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
@@ -68,7 +66,7 @@ export function useDoc<T = any>(
       (error: FirestoreError) => {
         const contextualError = new FirestorePermissionError({
           operation: 'get',
-          path: currentPath,
+          path: docPath,
         });
         setError(contextualError);
         setData(null);
@@ -78,7 +76,7 @@ export function useDoc<T = any>(
     );
 
     return () => unsubscribe();
-  }, [memoizedDocRef]);
+  }, [docPath]); // Depende do caminho estável, não da referência do objeto docRef
 
   return { data, isLoading, error };
 }

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -27,6 +28,9 @@ interface AttendanceRecord {
     status: AttendanceStatus;
 }
 
+const EMPTY_ARRAY: any[] = [];
+const EMPTY_MAP = new Map<string, AttendanceStatus>();
+
 export default function AttendanceManager() {
     const firestore = useFirestore();
     const { toast } = useToast();
@@ -37,7 +41,7 @@ export default function AttendanceManager() {
         turno: '',
     });
     const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
-    const [attendance, setAttendance] = useState<Map<string, AttendanceStatus>>(new Map());
+    const [attendance, setAttendance] = useState<Map<string, AttendanceStatus>>(EMPTY_MAP);
     const [isSaving, setIsSaving] = useState(false);
     
     const studentsQuery = useMemo(() => {
@@ -49,10 +53,11 @@ export default function AttendanceManager() {
     
     // Filtro rigoroso para alunos ativos
     const allStudents = useMemo(() => {
-        return (allStudentsData || []).filter(s => !s.status || s.status === 'ATIVO');
+        if (!allStudentsData) return EMPTY_ARRAY;
+        return allStudentsData.filter(s => !s.status || s.status === 'ATIVO');
     }, [allStudentsData]);
     
-    const [studentsInClass, setStudentsInClass] = useState<any[]>([]);
+    const [studentsInClass, setStudentsInClass] = useState<any[]>(EMPTY_ARRAY);
     const [isLoadingStudents, setIsLoadingStudents] = useState(false);
 
     // Normalização agressiva incluindo remoção de acentos para matching perfeito
@@ -64,6 +69,8 @@ export default function AttendanceManager() {
             .replace(/[\u0300-\u036f]/g, "");
 
     const uniqueFilterOptions = useMemo(() => {
+        if (!allStudents.length) return { ensinos: EMPTY_ARRAY, series: EMPTY_ARRAY, classes: EMPTY_ARRAY, turnos: EMPTY_ARRAY };
+        
         const getUniqueValues = (key: string, data: any[]) =>
             [...new Set(data.map(s => String(s[key] || '').trim().toUpperCase()).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
 
@@ -83,7 +90,7 @@ export default function AttendanceManager() {
     }, [allStudents, filters]);
     
     const isClassSelected = useMemo(() => {
-        return filters.ensino && filters.serie && filters.classe && filters.turno;
+        return !!(filters.ensino && filters.serie && filters.classe && filters.turno);
     }, [filters]);
 
     const classId = useMemo(() => {
@@ -100,21 +107,30 @@ export default function AttendanceManager() {
                 normalize(s.classe) === normalize(filters.classe) &&
                 normalize(s.turno) === normalize(filters.turno)
             ).sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-            setStudentsInClass(filtered);
+            
+            // Só atualiza se o conteúdo mudou (comparação rasa de tamanho e IDs é suficiente aqui)
+            setStudentsInClass(prev => {
+                if (prev.length === filtered.length && prev.every((s, i) => s.id === filtered[i].id)) return prev;
+                return filtered;
+            });
             setIsLoadingStudents(false);
         } else {
-            setStudentsInClass([]);
+            setStudentsInClass(prev => prev.length === 0 ? prev : EMPTY_ARRAY);
         }
     }, [isClassSelected, filters, allStudents]);
 
     const handleStatusChange = (studentId: string, status: AttendanceStatus) => {
-        setAttendance(prev => new Map(prev).set(studentId, status));
+        setAttendance(prev => {
+            const next = new Map(prev);
+            next.set(studentId, status);
+            return next;
+        });
     };
 
     useEffect(() => {
         const fetchAttendance = async () => {
             if (!firestore || !classId || !selectedDate || studentsInClass.length === 0) {
-                 setAttendance(new Map(studentsInClass.map(s => [s.id, 'Presente'])));
+                 if (attendance.size > 0) setAttendance(EMPTY_MAP);
                 return;
             };
 
@@ -228,7 +244,7 @@ export default function AttendanceManager() {
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                                <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus disabled={(date) => date > new Date()} />
+                                <Calendar mode="single" selected={selectedDate} onSelect={(date) => { if (date) setSelectedDate(date) }} initialFocus disabled={(date) => date > new Date()} />
                             </PopoverContent>
                         </Popover>
                     </div>

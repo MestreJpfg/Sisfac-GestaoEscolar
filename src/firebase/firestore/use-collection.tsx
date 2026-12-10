@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Query,
   onSnapshot,
@@ -22,8 +22,8 @@ export interface UseCollectionResult<T> {
 }
 
 /**
- * Hook blindado contra loops de renderização.
- * Utiliza comparação profunda para evitar atualizações de estado desnecessárias.
+ * Hook otimizado para subscrição de coleções do Firestore.
+ * Utiliza uma chave de identidade para evitar subscrições duplicadas e loops de renderização.
  */
 export function useCollection<T = any>(
     targetRefOrQuery: CollectionReference<DocumentData> | Query<DocumentData> | null | undefined,
@@ -32,25 +32,31 @@ export function useCollection<T = any>(
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   
-  const lastQueryKeyRef = useRef<string>("");
   const lastDataHashRef = useRef<string>("");
 
+  // Cria uma identidade estável para a consulta baseada no caminho e estrutura interna
+  const queryKey = useMemo(() => {
+    if (!targetRefOrQuery) return null;
+    try {
+        // Tenta extrair o caminho e filtros para criar uma string de identidade
+        const internalQuery = (targetRefOrQuery as any)._query;
+        return internalQuery?.path?.toString() || JSON.stringify(internalQuery || "static");
+    } catch (e) {
+        return "dynamic_query";
+    }
+  }, [targetRefOrQuery]);
+
   useEffect(() => {
-    if (!targetRefOrQuery) {
-      setData(prev => prev === null ? null : null);
+    if (!targetRefOrQuery || !queryKey) {
+      setData(null);
       setIsLoading(false);
       return;
     }
 
-    // Tenta obter uma chave única para a consulta
-    const queryKey = (targetRefOrQuery as any)._query?.path?.toString() || JSON.stringify((targetRefOrQuery as any)._query || "static");
-    
-    if (queryKey === lastQueryKeyRef.current) {
-        return; 
+    // Apenas define como carregando se os dados atuais forem nulos (nova consulta)
+    if (data === null) {
+        setIsLoading(true);
     }
-    
-    lastQueryKeyRef.current = queryKey;
-    setIsLoading(true);
 
     const unsubscribe = onSnapshot(
       targetRefOrQuery,
@@ -83,7 +89,7 @@ export function useCollection<T = any>(
     );
 
     return () => unsubscribe();
-  }, [targetRefOrQuery]);
+  }, [queryKey]); // Depende da chave de identidade, não da referência do objeto query
 
   return { data, isLoading, error };
 }
