@@ -67,10 +67,10 @@ export default function BolaMalucaPage() {
     const animationFrameId = useRef<number>();
     
     // Refs for game state that changes every frame but shouldn't trigger re-renders
-    const playerRef = useRef<Player>({ position: { x: -100, y: -100 }, velocity: { x: 0, y: 0 }, size: PLAYER_SIZE });
+    const playerRef = useRef<Player>({ position: { x: 0, y: 0 }, velocity: { x: 0, y: 0 }, size: PLAYER_SIZE });
     const playerDivRef = useRef<HTMLDivElement>(null);
 
-    const itemRef = useRef<Collectible>({ position: { x: -100, y: -100 }, size: ITEM_SIZE });
+    const itemRef = useRef<Collectible>({ position: { x: 0, y: 0 }, size: ITEM_SIZE });
     const itemDivRef = useRef<HTMLDivElement>(null);
     
     const gameTimeRef = useRef({ startTime: 0, lastTime: 0, lastEnemySpawnTime: 0, lastPowerUpSpawnTime: 0 });
@@ -134,22 +134,25 @@ export default function BolaMalucaPage() {
 
     const spawnPowerUp = useCallback(() => {
         const gameArea = gameAreaRef.current;
-        if (!gameArea || gameObjects.some(obj => obj.type === 'powerup')) return;
+        if (!gameArea) return;
         const { width, height } = gameArea.getBoundingClientRect();
 
-        const newPowerUp: GameObject = {
-            id: `powerup_${Date.now()}`,
-            type: 'powerup',
-            position: {
-                x: (width - POWERUP_SIZE) / 2,
-                y: (height - POWERUP_SIZE) / 2,
-            },
-            velocity: { x: 0, y: 0 },
-            size: POWERUP_SIZE,
-            color: 'hsl(270, 100%, 60%)',
-        };
-        setGameObjects(prev => [...prev, newPowerUp]);
-    }, [gameObjects]);
+        setGameObjects(prev => {
+            if (prev.some(obj => obj.type === 'powerup')) return prev;
+            const newPowerUp: GameObject = {
+                id: `powerup_${Date.now()}`,
+                type: 'powerup',
+                position: {
+                    x: Math.random() * (width - POWERUP_SIZE),
+                    y: Math.random() * (height - POWERUP_SIZE),
+                },
+                velocity: { x: 0, y: 0 },
+                size: POWERUP_SIZE,
+                color: 'hsl(270, 100%, 60%)',
+            };
+            return [...prev, newPowerUp];
+        });
+    }, []);
     
     const resetGame = useCallback((isStartingGame: boolean) => {
         const gameArea = gameAreaRef.current;
@@ -203,12 +206,14 @@ export default function BolaMalucaPage() {
                  requestAnimationFrame(checkLayoutReady);
                  return;
             }
-            resetGame(false);
-            setStatus('ready');
+            if (status === 'permissions') { // Guard
+                resetGame(false);
+                setStatus('ready');
+            }
         };
 
         checkLayoutReady();
-    }, [permissionState, resetGame]);
+    }, [permissionState, resetGame, status]);
 
     const requestPermissions = async () => {
         if (typeof (DeviceOrientationEvent as any).requestPermission === 'function') {
@@ -237,12 +242,23 @@ export default function BolaMalucaPage() {
         const distance = Math.sqrt(dx * dx + dy * dy);
         return distance < (obj1.size / 2 + obj2.size / 2);
     };
+
+    // Handle Game Over Side Effects
+    useEffect(() => {
+        if (status === 'gameOver') {
+            if (score > highScore) {
+                setIsNewHighScore(true);
+                setHighScore(score);
+                localStorage.setItem('bolaMalucaHighScore', String(score));
+            }
+        }
+    }, [status, score, highScore]);
     
     // --- Game Loop ---
     useEffect(() => {
+        if (status !== 'playing') return;
+
         const gameLoop = () => {
-            if (status !== 'playing') return;
-        
             const gameArea = gameAreaRef.current;
             if (!gameArea) return;
             const { width, height } = gameArea.getBoundingClientRect();
@@ -279,97 +295,79 @@ export default function BolaMalucaPage() {
             if (itemDivRef.current) itemDivRef.current.style.transform = `translate3d(${itemRef.current.position.x}px, ${itemRef.current.position.y}px, 0)`;
 
             // --- Update Game Object Positions ---
-            setGameObjects(prevObjects => prevObjects.map(obj => {
-                const newPos = { 
-                    x: obj.position.x + obj.velocity.x,
-                    y: obj.position.y + obj.velocity.y
-                };
-                const newVel = { ...obj.velocity };
-
-                if (obj.type === 'enemy') {
-                    if (newPos.x <= 0 || newPos.x >= width - obj.size) newVel.x *= -1;
-                    if (newPos.y <= 0 || newPos.y >= height - obj.size) newVel.y *= -1;
-                }
-                
-                let color = obj.color;
-                if (obj.type === 'enemy' && isPowerUpActive) {
-                    color = getRandomHSLColor();
-                }
-
-                return { ...obj, position: newPos, velocity: newVel, color };
-            }));
-
-            // --- Collision Checks ---
-
-            // 1. Player-Item Collision (Score)
-            if (checkCollision(player, itemRef.current)) {
-                vibrate(50);
-                const newScore = score + 1;
-                setScore(newScore);
-
-                setGameObjects(prevObjects => prevObjects.map(obj => {
-                    if (obj.type !== 'enemy') return obj;
-                    const currentSpeed = Math.sqrt(obj.velocity.x**2 + obj.velocity.y**2);
-                    const newSpeed = currentSpeed + ENEMY_SPEED_INCREMENT;
-                    const speedMultiplier = newSpeed / currentSpeed;
-                    if (isFinite(speedMultiplier)) {
-                        return {...obj, velocity: {x: obj.velocity.x * speedMultiplier, y: obj.velocity.y * speedMultiplier}};
-                    }
-                    return obj;
-                }));
-                
-                itemRef.current.position = {
-                    x: Math.random() * (width - itemRef.current.size),
-                    y: Math.random() * (height - itemRef.current.size),
-                };
-            }
-            
-            // 2. Player-Game Object Collision (Enemies and Power-ups)
+            let collisionOccurred = false;
             setGameObjects(prevObjects => {
-                for (const obj of prevObjects) {
+                if (status !== 'playing') return prevObjects;
+
+                const nextObjects = prevObjects.map(obj => {
+                    const newPos = { 
+                        x: obj.position.x + obj.velocity.x,
+                        y: obj.position.y + obj.velocity.y
+                    };
+                    const newVel = { ...obj.velocity };
+
+                    if (obj.type === 'enemy') {
+                        if (newPos.x <= 0 || (width > 0 && newPos.x >= width - obj.size)) newVel.x *= -1;
+                        if (newPos.y <= 0 || (height > 0 && newPos.y >= height - obj.size)) newVel.y *= -1;
+                    }
+                    
+                    return { ...obj, position: newPos, velocity: newVel };
+                });
+
+                // Collision Check 1: Player-Item (Score)
+                if (checkCollision(player, itemRef.current)) {
+                    vibrate(50);
+                    setScore(s => s + 1);
+                    itemRef.current.position = {
+                        x: Math.random() * (width - itemRef.current.size),
+                        y: Math.random() * (height - itemRef.current.size),
+                    };
+                    // Increase speed of enemies
+                    nextObjects.forEach(obj => {
+                        if (obj.type === 'enemy') {
+                             const currentSpeed = Math.sqrt(obj.velocity.x**2 + obj.velocity.y**2);
+                             const newSpeed = currentSpeed + ENEMY_SPEED_INCREMENT;
+                             const ratio = newSpeed / currentSpeed;
+                             obj.velocity.x *= ratio;
+                             obj.velocity.y *= ratio;
+                        }
+                    });
+                }
+
+                // Collision Check 2: Player-Game Objects
+                for (let i = 0; i < nextObjects.length; i++) {
+                    const obj = nextObjects[i];
                     if (checkCollision(player, obj)) {
                         if (obj.type === 'powerup') {
                             vibrate(100);
                             setIsPowerUpActive(true);
                             setTimeout(() => setIsPowerUpActive(false), POWERUP_EFFECT_DURATION);
-                            // Return a new array without the collected power-up
-                            return prevObjects.filter(o => o.id !== obj.id);
+                            return nextObjects.filter((_, idx) => idx !== i);
                         }
-                        
-                        if (obj.type === 'enemy') {
-                            vibrate([200, 50, 200]);
-                            setStatus('gameOver');
-                            return prevObjects; // Exit loop immediately on game over
+                        if (obj.type === 'enemy' && !isPowerUpActive) {
+                            collisionOccurred = true;
+                            return nextObjects;
                         }
                     }
                 }
-                return prevObjects; // Return original array if no collision
+
+                return nextObjects;
             });
 
+            if (collisionOccurred) {
+                vibrate([200, 50, 200]);
+                setStatus('gameOver');
+                return;
+            }
+
             animationFrameId.current = requestAnimationFrame(gameLoop);
         };
 
-        if (status === 'playing') {
-            animationFrameId.current = requestAnimationFrame(gameLoop);
-        } else {
-             if (animationFrameId.current) {
-                cancelAnimationFrame(animationFrameId.current);
-             }
-             if (status === 'gameOver') {
-                 if (score > highScore) {
-                    setIsNewHighScore(true);
-                    setHighScore(score);
-                    localStorage.setItem('bolaMalucaHighScore', String(score));
-                 }
-             }
-        }
-        
+        animationFrameId.current = requestAnimationFrame(gameLoop);
         return () => {
-            if (animationFrameId.current) {
-                cancelAnimationFrame(animationFrameId.current);
-            }
+            if (animationFrameId.current) cancelAnimationFrame(animationFrameId.current);
         };
-    }, [status, score, highScore, spawnEnemy, spawnPowerUp, vibrate, isPowerUpActive]);
+    }, [status, spawnEnemy, spawnPowerUp, vibrate, isPowerUpActive]);
     
     // --- Sensor Listener Effect ---
     useEffect(() => {
@@ -441,7 +439,7 @@ export default function BolaMalucaPage() {
                                 '--grid-size': '30px',
                             } as React.CSSProperties}
                         >
-                            {status !== 'permissions' && permissionState === 'granted' && (
+                            {status !== 'permissions' && (
                                 <>
                                     {/* Player */}
                                     <div 
@@ -450,13 +448,12 @@ export default function BolaMalucaPage() {
                                             position: 'absolute',
                                             left: 0,
                                             top: 0,
-                                            width: playerRef.current.size,
-                                            height: playerRef.current.size,
+                                            width: PLAYER_SIZE,
+                                            height: PLAYER_SIZE,
                                             backgroundColor: 'hsl(180, 100%, 50%)',
                                             borderRadius: '50%',
                                             boxShadow: '0 0 15px 5px hsl(180, 100%, 50%, 0.7)',
                                             willChange: 'transform',
-                                            transform: `translate3d(${playerRef.current.position.x}px, ${playerRef.current.position.y}px, 0)`,
                                             display: status === 'playing' ? 'block' : 'none'
                                         }}/>
                                     
@@ -467,13 +464,12 @@ export default function BolaMalucaPage() {
                                             position: 'absolute',
                                             left: 0,
                                             top: 0,
-                                            width: itemRef.current.size,
-                                            height: itemRef.current.size,
+                                            width: ITEM_SIZE,
+                                            height: ITEM_SIZE,
                                             backgroundColor: 'hsl(50, 100%, 50%)',
                                             borderRadius: '50%',
                                             boxShadow: '0 0 15px 5px hsl(50, 100%, 50%, 0.7)',
                                             willChange: 'transform',
-                                            transform: `translate3d(${itemRef.current.position.x}px, ${itemRef.current.position.y}px, 0)`,
                                             display: status === 'playing' ? 'block' : 'none'
                                         }}/>
 
@@ -487,11 +483,10 @@ export default function BolaMalucaPage() {
                                                 top: 0,
                                                 width: obj.size,
                                                 height: obj.size,
-                                                backgroundColor: obj.color,
+                                                backgroundColor: isPowerUpActive && obj.type === 'enemy' ? `hsl(${Math.floor(Math.random() * 360)}, 100%, 50%)` : obj.color,
                                                 borderRadius: '50%',
                                                 boxShadow: `0 0 20px 8px ${obj.color}60`,
                                                 willChange: 'transform',
-                                                transition: 'background-color 0.3s ease',
                                                 transform: `translate3d(${obj.position.x}px, ${obj.position.y}px, 0)`,
                                                 animation: obj.type === 'powerup' ? 'pulse-strong 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite' : 'none',
                                             }}/>
@@ -557,5 +552,3 @@ export default function BolaMalucaPage() {
         </AuthGuard>
     );
 }
-
-    
