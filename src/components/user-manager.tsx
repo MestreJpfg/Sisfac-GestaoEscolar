@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -12,10 +11,12 @@ import { Input } from './ui/input';
 import { Card, CardContent } from './ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Button } from './ui/button';
-import { X, Search, Loader2 } from 'lucide-react';
+import { X, Search, Loader2, Filter, UserCog, UserPlus } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-debounce';
 import type { SortConfig } from './user-table';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
+import { Badge } from './ui/badge';
+import { cn } from '@/lib/utils';
 
 export default function UserManager() {
   const firestore = useFirestore();
@@ -26,6 +27,7 @@ export default function UserManager() {
   const [filters, setFilters] = useState({
     search: '',
     profileId: '',
+    status: 'all'
   });
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: 'name', direction: 'ascending' });
   const debouncedSearch = useDebounce(filters.search, 400);
@@ -51,12 +53,8 @@ export default function UserManager() {
             setAllProfiles(profilesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
 
         } catch (error) {
-            console.error("Error fetching user/profile data:", error);
-            toast({
-                variant: "destructive",
-                title: "Erro ao Carregar Dados",
-                description: "Não foi possível carregar os dados dos utilizadores e perfis.",
-            });
+            console.error("Error fetching user data:", error);
+            toast({ variant: "destructive", title: "Erro de Conexão" });
         } finally {
             setIsLoading(false);
         }
@@ -74,6 +72,12 @@ export default function UserManager() {
     if (filters.profileId && filters.profileId !== 'all') {
       processedUsers = processedUsers.filter(user => user.profileId === filters.profileId);
     }
+
+    if (filters.status === 'pending') {
+        processedUsers = processedUsers.filter(user => user.profileCompleted === false);
+    } else if (filters.status === 'completed') {
+        processedUsers = processedUsers.filter(user => user.profileCompleted === true);
+    }
     
     if (searchLower.length > 0) {
       processedUsers = processedUsers.filter(user => 
@@ -85,17 +89,13 @@ export default function UserManager() {
         const aValue = a[sortConfig.key] || '';
         const bValue = b[sortConfig.key] || '';
 
-        if (aValue < bValue) {
-            return sortConfig.direction === 'ascending' ? -1 : 1;
-        }
-        if (aValue > bValue) {
-            return sortConfig.direction === 'ascending' ? 1 : -1;
-        }
+        if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
         return 0;
     });
 
     return processedUsers;
-  }, [allUsers, debouncedSearch, filters.profileId, sortConfig]);
+  }, [allUsers, debouncedSearch, filters, sortConfig]);
 
 
   const handleFilterChange = (name: string, value: string) => {
@@ -103,7 +103,7 @@ export default function UserManager() {
   };
 
   const clearFilters = () => {
-    setFilters({ search: '', profileId: '' });
+    setFilters({ search: '', profileId: '', status: 'all' });
   };
 
   const handleSort = (key: string) => {
@@ -125,93 +125,89 @@ export default function UserManager() {
     if (!firestore || !deletingUser) return;
     try {
         await deleteDoc(doc(firestore, 'users', deletingUser.uid));
-        toast({
-            title: "Utilizador Eliminado",
-            description: `O registo de ${deletingUser.name} foi removido com sucesso.`
-        });
+        toast({ title: "Utilizador Eliminado" });
         setAllUsers(prev => prev.filter(u => u.uid !== deletingUser.uid));
     } catch (error) {
-        toast({
-            variant: 'destructive',
-            title: 'Erro ao Eliminar',
-            description: 'Não foi possível eliminar o utilizador. Tente novamente.'
-        });
+        toast({ variant: 'destructive', title: 'Erro ao eliminar.' });
     } finally {
         setDeletingUser(null);
     }
   };
 
-  const handleCloseDialog = () => {
+  const handleSaveChanges = async (updatedData: any) => {
+    if (!firestore || !editingUser?.uid) return;
+    const docRef = doc(firestore, 'users', editingUser.uid);
+    setDocumentNonBlocking(docRef, updatedData, { merge: true });
+    toast({ title: "Utilizador Atualizado" });
+    setAllUsers(prevUsers => prevUsers.map(u => u.uid === editingUser.uid ? { ...u, ...updatedData } : u));
     setEditingUser(null);
   };
 
-  const handleSaveChanges = async (updatedData: any) => {
-    if (!firestore || !editingUser?.uid) return;
-
-    const docRef = doc(firestore, 'users', editingUser.uid);
-    setDocumentNonBlocking(docRef, updatedData, { merge: true });
-
-    toast({
-      title: "Utilizador Atualizado",
-      description: `O perfil de ${updatedData.name || editingUser.name} foi atualizado com sucesso.`,
-    });
-    
-    // Optimistic update on the client
-    setAllUsers(prevUsers => prevUsers.map(u => u.uid === editingUser.uid ? { ...u, ...updatedData } : u));
-
-    handleCloseDialog();
-  };
+  const pendingCount = allUsers.filter(u => u.profileCompleted === false).length;
 
   return (
-    <div className="space-y-6">
-       <Card>
-        <CardContent className="p-4 flex flex-col sm:flex-row gap-4">
-          <Input
-            placeholder="Buscar por nome ou email..."
-            value={filters.search}
-            onChange={(e) => handleFilterChange('search', e.target.value)}
-            className="flex-1"
-          />
-          <div className="flex gap-2">
-            <Select value={filters.profileId} onValueChange={(value) => handleFilterChange('profileId', value)} disabled={isLoading}>
-              <SelectTrigger className="w-full sm:w-[240px]">
-                <SelectValue placeholder={isLoading ? "A carregar perfis..." : "Filtrar por perfil..."} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos os Perfis</SelectItem>
-                {allProfiles?.map(profile => (
-                  <SelectItem key={profile.id} value={profile.id}>{profile.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {(filters.profileId || filters.search) && (
-              <Button variant="ghost" size="icon" onClick={clearFilters}>
-                <X className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
+    <div className="space-y-4">
+       <Card className="border-primary/10 shadow-none bg-muted/5">
+        <CardContent className="p-4 flex flex-col lg:flex-row gap-4 items-center">
+            <div className="relative flex-1 w-full group">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                <Input
+                    placeholder="Filtrar utilizador por nome ou email..."
+                    value={filters.search}
+                    onChange={(e) => handleFilterChange('search', e.target.value)}
+                    className="pl-9 h-10 bg-background"
+                />
+            </div>
+            
+            <div className="flex gap-2 w-full lg:w-auto">
+                <Select value={filters.profileId || 'all'} onValueChange={(v) => handleFilterChange('profileId', v)}>
+                    <SelectTrigger className="h-10 w-full lg:w-[180px] bg-background">
+                        <SelectValue placeholder="Perfil" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">Todos os Perfis</SelectItem>
+                        {allProfiles?.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+
+                <Select value={filters.status} onValueChange={(v) => handleFilterChange('status', v)}>
+                    <SelectTrigger className="h-10 w-full lg:w-[180px] bg-background">
+                        <SelectValue placeholder="Estado" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">Qualquer Estado</SelectItem>
+                        <SelectItem value="completed">Perfil Completo</SelectItem>
+                        <SelectItem value="pending">Perfil Pendente</SelectItem>
+                    </SelectContent>
+                </Select>
+
+                {(filters.profileId || filters.search || filters.status !== 'all') && (
+                    <Button variant="ghost" size="icon" onClick={clearFilters} className="h-10 w-10 text-destructive hover:bg-destructive/10">
+                        <X className="h-4 w-4" />
+                    </Button>
+                )}
+            </div>
         </CardContent>
       </Card>
       
-        <div className="text-sm text-muted-foreground h-5">
-           {!isLoading && filteredAndSortedUsers.length > 0 && `A exibir ${filteredAndSortedUsers.length} utilizador(es).`}
+        <div className="flex items-center justify-between px-1">
+           <div className="flex items-center gap-4">
+                <h3 className="text-sm font-black uppercase tracking-widest text-muted-foreground">Utilizadores Registados</h3>
+                {pendingCount > 0 && (
+                    <Badge variant="destructive" className="animate-pulse font-black text-[9px] uppercase px-2 h-5">
+                        {pendingCount} Aguardando Perfil
+                    </Badge>
+                )}
+           </div>
+           {!isLoading && (
+               <p className="text-[10px] font-bold text-muted-foreground uppercase">Total: {filteredAndSortedUsers.length}</p>
+           )}
         </div>
 
         {isLoading ? (
-            <div className="flex flex-col items-center justify-center h-64 rounded-lg border-2 border-dashed border-border bg-card/50">
-                <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                <p className="mt-4 text-muted-foreground">A carregar utilizadores...</p>
+            <div className="flex flex-col items-center justify-center h-48 border-2 border-dashed rounded-lg bg-card/50">
+                <Loader2 className="h-8 w-8 animate-spin text-primary opacity-20" />
             </div>
-        ) : filteredAndSortedUsers.length === 0 ? (
-             <Card>
-                <CardContent className="p-6 text-center h-64 flex flex-col items-center justify-center">
-                    <Search className="mx-auto h-12 w-12 text-muted-foreground" />
-                    <h3 className="mt-4 text-lg font-medium text-foreground">Nenhum Utilizador Encontrado</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        Não existem utilizadores para o filtro selecionado.
-                    </p>
-                </CardContent>
-            </Card>
         ) : (
              <UserTable 
                 users={filteredAndSortedUsers}
@@ -226,7 +222,7 @@ export default function UserManager() {
       {editingUser && (
         <UserEditDialog
           isOpen={!!editingUser}
-          onClose={handleCloseDialog}
+          onClose={() => setEditingUser(null)}
           user={editingUser}
           profiles={allProfiles}
           onSave={handleSaveChanges}
@@ -237,15 +233,16 @@ export default function UserManager() {
         <AlertDialog open={!!deletingUser} onOpenChange={() => setDeletingUser(null)}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Tem a certeza?</AlertDialogTitle>
+                    <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+                        <Trash2 className="h-5 w-5" /> Eliminar Utilizador?
+                    </AlertDialogTitle>
                     <AlertDialogDescription>
-                        Esta ação não pode ser desfeita. Isto irá eliminar permanentemente o registo do utilizador
-                        <strong className="text-foreground"> {deletingUser.name}</strong> ({deletingUser.email}) do sistema.
+                        Esta ação irá revogar permanentemente o acesso de <strong className="text-foreground uppercase">{deletingUser.name}</strong> ao sistema.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                    <AlertDialogAction onClick={confirmDelete} className="bg-destructive hover:bg-destructive/90">Eliminar</AlertDialogAction>
+                    <AlertDialogAction onClick={confirmDelete} className="bg-destructive hover:bg-destructive/90 font-bold uppercase text-xs">Sim, Eliminar</AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
