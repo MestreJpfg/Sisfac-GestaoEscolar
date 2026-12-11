@@ -37,16 +37,20 @@ export function SortableStatCard({ id, layoutMode, ...props }: SortableStatCardP
     opacity: isDragging ? 0.6 : 1,
   };
 
+  // Posicionamento dinâmico para evitar conflito com badges no modo Arcade
+  const gripPosition = cn(
+    "absolute p-1.5 cursor-grab active:cursor-grabbing text-muted-foreground/30 group-hover:text-muted-foreground/80 hover:bg-muted rounded-md transition-all z-20",
+    layoutMode === 'compact' ? "top-1 right-1 scale-75" : 
+    layoutMode === 'detailed' ? "top-3 left-3" : "top-3 right-3"
+  );
+
   return (
     <div ref={setNodeRef} style={style} className="relative group">
       <div
         {...attributes}
         {...listeners}
-        className={cn(
-            "absolute p-1.5 cursor-grab active:cursor-grabbing text-muted-foreground/30 group-hover:text-muted-foreground/80 hover:bg-muted rounded-md transition-all z-20",
-            layoutMode === 'compact' ? "top-1 right-1 scale-75" : "top-3 right-3"
-        )}
-        title="Arraste para reordenar"
+        className={gripPosition}
+        title="Arraste para organizar o seu Dashboard"
       >
         <GripVertical className="h-4 w-4" />
       </div>

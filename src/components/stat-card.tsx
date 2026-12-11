@@ -35,16 +35,16 @@ export default function StatCard({
   if (layoutMode === 'compact') {
     return (
         <Card 
-            className="relative overflow-hidden group hover:border-primary/40 transition-all border-primary/10 h-auto bg-card cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+            className="relative overflow-hidden group hover:border-primary/40 transition-all border-primary/10 h-auto bg-card cursor-pointer hover:scale-[1.02] active:scale-[0.98] shadow-sm"
             onClick={handleNavigate}
         >
             <CardContent className="p-3 relative z-10 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 overflow-hidden">
+                <div className="flex items-center gap-2 overflow-hidden w-full">
                     <div className="bg-primary/10 p-1.5 rounded-md group-hover:bg-primary/20 transition-colors shrink-0">
                         <Icon className="h-3.5 w-3.5 text-primary" />
                     </div>
                     <div className="flex flex-col overflow-hidden">
-                        <span className="text-[8px] font-black uppercase text-muted-foreground tracking-tighter leading-none mb-0.5 truncate">{title}</span>
+                        <span className="text-[8px] font-black uppercase text-muted-foreground tracking-tighter leading-none mb-0.5 truncate pr-6">{title}</span>
                         <div className="text-sm font-black tracking-tight leading-none text-foreground">{value}</div>
                     </div>
                 </div>
@@ -56,30 +56,44 @@ export default function StatCard({
   if (layoutMode === 'detailed') {
     return (
         <Card 
-            className="group relative flex flex-col overflow-hidden border-primary/10 hover:border-primary/40 transition-all hover:shadow-2xl hover:shadow-primary/5 bg-card cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+            className="group relative flex flex-col overflow-hidden border-primary/10 hover:border-primary/40 transition-all hover:shadow-2xl hover:shadow-primary/10 bg-card cursor-pointer hover:scale-[1.02] active:scale-[0.98] rounded-2xl"
             onClick={handleNavigate}
         >
-            <div className={cn("aspect-[16/6] bg-gradient-to-br flex items-center justify-center transition-transform duration-500 group-hover:scale-105", color)}>
-                <div className="p-4 bg-background/90 rounded-2xl shadow-xl backdrop-blur-sm group-hover:rotate-3 transition-transform border border-white/10">
-                   <Icon className="w-8 h-8 text-primary" />
+            <div className={cn("aspect-[16/7] bg-gradient-to-br flex items-center justify-center transition-transform duration-700 group-hover:scale-110", color)}>
+                <div className="p-5 bg-background/90 rounded-2xl shadow-xl backdrop-blur-md group-hover:rotate-3 transition-transform border border-white/10 z-10">
+                   <Icon className="w-10 h-10 text-primary" />
                 </div>
-                <Badge variant="outline" className="absolute top-3 right-3 bg-background/50 backdrop-blur-md text-foreground font-black text-[10px] uppercase border-none px-3 h-6 shadow-sm">
+                
+                {/* Rótulo de Valor Integrado ao Topo Direito */}
+                <Badge 
+                    variant="outline" 
+                    className="absolute top-4 right-4 bg-background/60 backdrop-blur-xl text-foreground font-black text-[11px] uppercase border-white/10 px-4 h-7 shadow-lg z-10 tracking-widest"
+                >
                    {value}
                 </Badge>
+                
+                {/* Efeito de Overlay Arcade */}
+                <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
-            <CardHeader className="space-y-1 p-5 pb-6">
-                <CardTitle className="text-xl font-black uppercase tracking-tight group-hover:text-primary transition-colors">{title}</CardTitle>
-                <p className="text-[10px] leading-relaxed font-bold text-muted-foreground/60 uppercase tracking-widest">{description}</p>
+
+            <CardHeader className="space-y-1.5 p-6 bg-muted/5">
+                <CardTitle className="text-2xl font-black uppercase tracking-tighter group-hover:text-primary transition-colors duration-300">
+                    {title}
+                </CardTitle>
+                <p className="text-[10px] leading-relaxed font-bold text-muted-foreground/50 uppercase tracking-[0.2em]">
+                    {description}
+                </p>
             </CardHeader>
-            <div className="absolute inset-0 bg-gradient-to-tr from-primary/0 via-primary/0 to-primary/5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+            
+            <div className="absolute inset-0 border-2 border-primary/0 group-hover:border-primary/20 transition-colors pointer-events-none rounded-2xl" />
         </Card>
     );
   }
 
-  // Default Layout
+  // Layout Padrão
   return (
     <Card 
-        className="relative overflow-hidden group hover:shadow-md transition-all border-primary/10 h-full bg-card cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+        className="relative overflow-hidden group hover:shadow-lg transition-all border-primary/10 h-full bg-card cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
         onClick={handleNavigate}
     >
       <div className="absolute -right-4 -bottom-4 text-primary/5 group-hover:text-primary/10 transition-colors pointer-events-none">
