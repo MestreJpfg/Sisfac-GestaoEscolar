@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -12,7 +11,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { ScrollArea } from "./ui/scroll-area";
 import { Switch } from "./ui/switch";
-import { Loader2, Save, User, MapPin, GraduationCap, Users, Info, Phone, FileText, Hash } from "lucide-react";
+import { Loader2, Save, User, MapPin, GraduationCap, Users, Info, Phone, FileText, Hash, Pencil, ShieldAlert } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Label } from "./ui/label";
 
@@ -154,7 +153,7 @@ export default function StudentEditDialog({ isOpen, onClose, student, onSave }: 
         </DialogHeader>
         
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col min-h-0">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col min-h-0 space-y-0">
              <ScrollArea className="flex-1 px-6">
                 <Accordion type="multiple" defaultValue={["personal"]} className="w-full py-2">
                   <AccordionItem value="personal" className="border-b-0">
