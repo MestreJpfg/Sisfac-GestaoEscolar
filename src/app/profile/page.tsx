@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
@@ -16,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Camera, ArrowLeft, Briefcase, Info, Phone } from 'lucide-react';
+import { Loader2, Camera, ArrowLeft, Briefcase, Info, Phone, User as UserIcon, Mail } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -50,27 +49,15 @@ const formatPhoneNumber = (value: string) => {
     if (!value) return "";
     
     value = value.replace(/\D/g, '');
-    value = value.substring(0, 11); // Limita a 11 dígitos (DDD + 9 dígitos)
+    value = value.substring(0, 11);
     let formattedValue = '';
 
-    if (value.length > 0) {
-        formattedValue = `(${value.substring(0, 2)}`;
-    }
-    if (value.length > 2) {
-        formattedValue = `(${value.substring(0, 2)}) ${value.substring(2, 7)}`;
-    }
-    if (value.length > 7) {
-        formattedValue = `(${value.substring(0, 2)}) ${value.substring(2, 7)}-${value.substring(7)}`;
-    }
+    if (value.length > 0) formattedValue = `(${value.substring(0, 2)}`;
+    if (value.length > 2) formattedValue = `(${value.substring(0, 2)}) ${value.substring(2, 7)}`;
+    if (value.length > 7) formattedValue = `(${value.substring(0, 2)}) ${value.substring(2, 7)}-${value.substring(7)}`;
 
-    // Para números de 8 dígitos sem o nono dígito inicial
-    if (value.length === 10) {
-         formattedValue = `(${value.substring(0, 2)}) ${value.substring(2, 6)}-${value.substring(6, 10)}`;
-    }
-    if (value.length === 11) {
-         formattedValue = `(${value.substring(0, 2)}) ${value.substring(2, 7)}-${value.substring(7, 11)}`;
-    }
-
+    if (value.length === 10) formattedValue = `(${value.substring(0, 2)}) ${value.substring(2, 6)}-${value.substring(6, 10)}`;
+    if (value.length === 11) formattedValue = `(${value.substring(0, 2)}) ${value.substring(2, 7)}-${value.substring(7, 11)}`;
 
     return formattedValue;
 };
@@ -119,17 +106,12 @@ export default function ProfilePage() {
             let birthDate = null;
             if (userProfile.dateOfBirth && typeof userProfile.dateOfBirth === 'string') {
                 try {
-                    // Tenta fazer o parse da data no formato 'yyyy-MM-dd'
                     birthDate = parse(userProfile.dateOfBirth, 'yyyy-MM-dd', new Date());
-                    if (isNaN(birthDate.getTime())) {
-                        // Se falhar, tenta como timestamp ISO
-                        birthDate = new Date(userProfile.dateOfBirth);
-                    }
+                    if (isNaN(birthDate.getTime())) birthDate = new Date(userProfile.dateOfBirth);
                 } catch {
-                     birthDate = null; // Data inválida
+                     birthDate = null;
                 }
             }
-
 
             form.reset({
                 name: userProfile.name || user?.displayName || '',
@@ -150,14 +132,7 @@ export default function ProfilePage() {
     };
     
     const onSubmit = async (data: ProfileFormValues) => {
-        if (!user || !firestore) {
-            toast({
-                variant: 'destructive',
-                title: 'Erro de Conexão',
-                description: 'Não foi possível conectar à base de dados.',
-            });
-            return;
-        }
+        if (!user || !firestore) return;
 
         setIsSaving(true);
         try {
@@ -169,7 +144,7 @@ export default function ProfilePage() {
                 newPhotoURL = await getDownloadURL(snapshot.ref);
             }
 
-            if (auth.currentUser) {
+            if (auth?.currentUser) {
                 await updateProfile(auth.currentUser, { 
                     displayName: data.name,
                     photoURL: newPhotoURL 
@@ -184,29 +159,19 @@ export default function ProfilePage() {
                 phoneNumber: data.phoneNumber ? data.phoneNumber.replace(/\D/g, '') : null,
                 position: data.position,
                 bio: data.bio,
-                profileCompleted: true, // Mark as completed
+                profileCompleted: true,
             };
 
-            if (newPhotoURL) {
-                 userData.photoURL = newPhotoURL;
-            }
+            if (newPhotoURL) userData.photoURL = newPhotoURL;
             
             await setDoc(userDocToUpdate, userData, { merge: true });
 
-            toast({
-                title: 'Perfil Atualizado!',
-                description: 'As suas informações foram salvas com sucesso.',
-            });
-            
+            toast({ title: 'Perfil Atualizado!' });
             router.push('/dashboard');
 
         } catch (error: any) {
-            console.error("Erro ao atualizar perfil:", error);
-            toast({
-                variant: 'destructive',
-                title: 'Erro ao Atualizar',
-                description: 'Não foi possível atualizar o seu perfil. Tente novamente.',
-            });
+            console.error(error);
+            toast({ variant: 'destructive', title: 'Erro ao Atualizar' });
         } finally {
             setIsSaving(false);
         }
@@ -225,24 +190,31 @@ export default function ProfilePage() {
 
     return (
         <AuthGuard>
-            <main className="flex min-h-screen flex-col items-center justify-center bg-muted/40 p-4 sm:p-6">
+            <main className="flex min-h-screen flex-col items-center py-12 bg-muted/40 px-4">
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="w-full max-w-4xl space-y-6">
-                        <Card>
-                            <CardHeader>
-                                <div className="flex flex-col sm:flex-row items-center gap-6">
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="w-full max-w-4xl space-y-8">
+                        <div className="flex items-center justify-between">
+                            <Button variant="ghost" type="button" onClick={() => router.push('/dashboard')} className="gap-2 text-muted-foreground hover:text-primary">
+                                <ArrowLeft className="h-4 w-4" /> Voltar para a Dashboard
+                            </Button>
+                            <h1 className="text-sm font-black uppercase tracking-[0.2em] text-muted-foreground">Meu Perfil do Sistema</h1>
+                        </div>
+
+                        <Card className="overflow-hidden border-primary/10 shadow-lg">
+                            <CardHeader className="p-8 bg-primary/5">
+                                <div className="flex flex-col sm:flex-row items-center gap-8">
                                     <div className="relative">
-                                        <Avatar className="h-28 w-28 border-4 border-background shadow-md">
-                                            <AvatarImage src={currentAvatarSrc || undefined} />
-                                            <AvatarFallback className="text-4xl">
+                                        <Avatar className="h-32 w-32 border-4 border-background shadow-xl scale-110">
+                                            <AvatarImage src={currentAvatarSrc || undefined} className="object-cover" />
+                                            <AvatarFallback className="text-5xl font-black bg-primary/10 text-primary">
                                                 {getInitials(form.getValues('name'))}
                                             </AvatarFallback>
                                         </Avatar>
                                         <Button
                                             type="button"
-                                            variant="outline"
+                                            variant="secondary"
                                             size="icon"
-                                            className="absolute bottom-1 right-1 rounded-full h-9 w-9 bg-background/80 backdrop-blur-sm"
+                                            className="absolute -bottom-2 -right-2 rounded-full h-10 w-10 shadow-lg border-2 border-background"
                                             onClick={() => fileInputRef.current?.click()}
                                         >
                                             <Camera className="h-5 w-5" />
@@ -255,29 +227,35 @@ export default function ProfilePage() {
                                             accept="image/png, image/jpeg"
                                         />
                                     </div>
-                                    <div className='text-center sm:text-left'>
-                                        <CardTitle className="text-3xl">{form.getValues('name') || 'Utilizador'}</CardTitle>
-                                        <CardDescription className="text-base">{user.email}</CardDescription>
-                                        <CardDescription className="font-semibold text-primary mt-1">{profileName}</CardDescription>
+                                    <div className='text-center sm:text-left space-y-1.5'>
+                                        <CardTitle className="text-4xl font-black uppercase tracking-tight">{form.getValues('name') || 'Utilizador'}</CardTitle>
+                                        <div className="flex items-center gap-3 justify-center sm:justify-start">
+                                            <Badge className="bg-primary/20 text-primary hover:bg-primary/20 border-none font-black text-[10px] uppercase tracking-widest">{profileName}</Badge>
+                                            <div className="flex items-center gap-1.5 text-muted-foreground text-sm font-medium italic">
+                                                <Mail className="h-3.5 w-3.5" /> {user.email}
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </CardHeader>
                         </Card>
 
-                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                            <div className="lg:col-span-2 space-y-6">
-                                <Card>
-                                    <CardHeader>
-                                        <CardTitle className="flex items-center gap-2"><Info size={20} /> Informações Pessoais</CardTitle>
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                            <div className="lg:col-span-2 space-y-8">
+                                <Card className="border-primary/5 shadow-sm">
+                                    <CardHeader className="pb-4 border-b">
+                                        <CardTitle className="flex items-center gap-2 text-lg uppercase font-black tracking-tight text-primary">
+                                            <Info className="h-5 w-5" /> Informações Básicas
+                                        </CardTitle>
                                     </CardHeader>
-                                    <CardContent className="space-y-4">
+                                    <CardContent className="space-y-6 pt-6">
                                         <FormField
                                             control={form.control}
                                             name="name"
                                             render={({ field }) => (
                                                 <FormItem>
-                                                    <FormLabel>Nome Completo</FormLabel>
-                                                    <FormControl><Input {...field} /></FormControl>
+                                                    <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Nome Completo</FormLabel>
+                                                    <FormControl><Input {...field} className="h-11 font-bold bg-muted/20" /></FormControl>
                                                     <FormMessage />
                                                 </FormItem>
                                             )}
@@ -287,60 +265,53 @@ export default function ProfilePage() {
                                             name="dateOfBirth"
                                             render={({ field }) => (
                                                 <FormItem className="flex flex-col">
-                                                <FormLabel>Data de Nascimento</FormLabel>
-                                                <Popover>
-                                                    <PopoverTrigger asChild>
-                                                    <FormControl>
-                                                        <Button
-                                                        variant={"outline"}
-                                                        className={cn(
-                                                            "w-full pl-3 text-left font-normal",
-                                                            !field.value && "text-muted-foreground"
-                                                        )}
-                                                        >
-                                                        {field.value ? (
-                                                            format(field.value, "PPP", { locale: ptBR })
-                                                        ) : (
-                                                            <span>Escolha uma data</span>
-                                                        )}
-                                                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                                        </Button>
-                                                    </FormControl>
-                                                    </PopoverTrigger>
-                                                    <PopoverContent className="w-auto p-0" align="start">
-                                                    <CalendarComponent
-                                                        mode="single"
-                                                        captionLayout="dropdown-buttons"
-                                                        fromYear={1930}
-                                                        toYear={new Date().getFullYear()}
-                                                        selected={field.value ?? undefined}
-                                                        onSelect={field.onChange}
-                                                        disabled={(date) =>
-                                                          date > new Date() || date < new Date("1930-01-01")
-                                                        }
-                                                        initialFocus
-                                                    />
-                                                    </PopoverContent>
-                                                </Popover>
-                                                <FormMessage />
+                                                    <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Data de Nascimento</FormLabel>
+                                                    <Popover>
+                                                        <PopoverTrigger asChild>
+                                                            <FormControl>
+                                                                <Button
+                                                                    variant={"outline"}
+                                                                    className={cn("w-full pl-3 text-left h-11 bg-muted/20 font-medium", !field.value && "text-muted-foreground")}
+                                                                >
+                                                                    {field.value ? format(field.value, "PPP", { locale: ptBR }) : <span>Escolha uma data</span>}
+                                                                    <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                                                </Button>
+                                                            </FormControl>
+                                                        </PopoverTrigger>
+                                                        <PopoverContent className="w-auto p-0" align="start">
+                                                            <CalendarComponent
+                                                                mode="single"
+                                                                captionLayout="dropdown-buttons"
+                                                                fromYear={1930}
+                                                                toYear={new Date().getFullYear()}
+                                                                selected={field.value ?? undefined}
+                                                                onSelect={field.onChange}
+                                                                disabled={(date) => date > new Date()}
+                                                                initialFocus
+                                                            />
+                                                        </PopoverContent>
+                                                    </Popover>
+                                                    <FormMessage />
                                                 </FormItem>
                                             )}
-                                            />
+                                        />
                                     </CardContent>
                                 </Card>
 
-                                <Card>
-                                    <CardHeader>
-                                        <CardTitle className="flex items-center gap-2"><Briefcase size={20} /> Informações Profissionais</CardTitle>
+                                <Card className="border-primary/5 shadow-sm">
+                                    <CardHeader className="pb-4 border-b">
+                                        <CardTitle className="flex items-center gap-2 text-lg uppercase font-black tracking-tight text-primary">
+                                            <Briefcase className="h-5 w-5" /> Atuação Profissional
+                                        </CardTitle>
                                     </CardHeader>
-                                    <CardContent className="space-y-4">
+                                    <CardContent className="space-y-6 pt-6">
                                          <FormField
                                             control={form.control}
                                             name="position"
                                             render={({ field }) => (
                                                 <FormItem>
-                                                    <FormLabel>Cargo / Função</FormLabel>
-                                                    <FormControl><Input {...field} value={field.value ?? ''} placeholder="Ex: Professor de Matemática" /></FormControl>
+                                                    <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Cargo / Função na Escola</FormLabel>
+                                                    <FormControl><Input {...field} value={field.value ?? ''} placeholder="Ex: Professor de História" className="h-11 font-bold bg-muted/20" /></FormControl>
                                                     <FormMessage />
                                                 </FormItem>
                                             )}
@@ -350,8 +321,8 @@ export default function ProfilePage() {
                                             name="bio"
                                             render={({ field }) => (
                                                 <FormItem>
-                                                    <FormLabel>Biografia Curta</FormLabel>
-                                                    <FormControl><Textarea {...field} value={field.value ?? ''} placeholder="Fale um pouco sobre si..." className="min-h-[100px]" /></FormControl>
+                                                    <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Breve Biografia</FormLabel>
+                                                    <FormControl><Textarea {...field} value={field.value ?? ''} placeholder="Conte-nos um pouco sobre a sua trajetória pedagógica..." className="min-h-[120px] bg-muted/20 resize-none leading-relaxed" /></FormControl>
                                                     <FormMessage />
                                                 </FormItem>
                                             )}
@@ -360,53 +331,47 @@ export default function ProfilePage() {
                                 </Card>
                             </div>
                             
-                            <div className="lg:col-span-1 space-y-6">
-                               <Card>
-                                    <CardHeader>
-                                        <CardTitle className="flex items-center gap-2"><Phone size={20} /> Contacto</CardTitle>
+                            <div className="lg:col-span-1">
+                               <Card className="border-primary/5 shadow-sm sticky top-24">
+                                    <CardHeader className="pb-4 border-b">
+                                        <CardTitle className="flex items-center gap-2 text-lg uppercase font-black tracking-tight text-primary">
+                                            <Phone className="h-5 w-5" /> Contacto
+                                        </CardTitle>
                                     </CardHeader>
-                                    <CardContent className="space-y-4">
-                                         <FormItem>
-                                            <FormLabel>Email</FormLabel>
-                                            <FormControl><Input value={user.email || ''} disabled /></FormControl>
-                                        </FormItem>
+                                    <CardContent className="space-y-6 pt-6">
                                         <FormField
                                             control={form.control}
                                             name="phoneNumber"
                                             render={({ field }) => (
                                                 <FormItem>
-                                                    <FormLabel>Nº de Telemóvel</FormLabel>
+                                                    <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Nº de Telemóvel / WhatsApp</FormLabel>
                                                     <FormControl>
                                                         <Input
                                                             {...field}
-                                                            onChange={(e) => {
-                                                                const formatted = formatPhoneNumber(e.target.value);
-                                                                field.onChange(formatted);
-                                                            }}
+                                                            onChange={(e) => field.onChange(formatPhoneNumber(e.target.value))}
                                                             value={field.value ?? ''}
-                                                            placeholder="(XX) XXXXXXXXX"
+                                                            placeholder="(XX) XXXXX-XXXX"
+                                                            className="h-11 font-bold bg-muted/20"
                                                         />
                                                     </FormControl>
                                                     <FormMessage />
                                                 </FormItem>
                                             )}
                                         />
+                                         <div className="pt-4 space-y-4">
+                                            <Button type="submit" disabled={isSaving} className="w-full h-12 shadow-lg shadow-primary/20 font-black uppercase text-xs tracking-widest">
+                                                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                                                Salvar Alterações
+                                            </Button>
+                                            {!userProfile?.profileCompleted && (
+                                                <p className="text-[10px] text-center text-destructive font-black uppercase animate-pulse">
+                                                    Complete o perfil para aceder ao sistema
+                                                </p>
+                                            )}
+                                        </div>
                                     </CardContent>
                                 </Card>
                             </div>
-                        </div>
-
-                        <div className="flex justify-end gap-2">
-                             {userProfile?.profileCompleted ? (
-                                <Button variant="outline" type="button" onClick={() => router.push('/dashboard')}>
-                                    <ArrowLeft className="mr-2 h-4 w-4"/> Voltar para a Dashboard
-                                </Button>
-                             ) : (
-                                <p className="text-sm text-muted-foreground mr-auto">Por favor, complete o seu perfil para continuar.</p>
-                             )}
-                            <Button type="submit" disabled={isSaving}>
-                                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Salvar Alterações'}
-                            </Button>
                         </div>
                     </form>
                 </Form>
@@ -415,4 +380,3 @@ export default function ProfilePage() {
     );
 }
 
-    

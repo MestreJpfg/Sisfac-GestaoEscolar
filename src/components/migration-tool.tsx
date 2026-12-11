@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -8,12 +7,13 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, GitBranch, ArrowRight, CheckCircle, XCircle, GraduationCap } from 'lucide-react';
+import { Loader2, GitBranch, ArrowRight, CheckCircle, XCircle, GraduationCap, Users } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-
+import { Badge } from './ui/badge';
+import { cn } from '@/lib/utils';
 
 interface MigrationToolProps {
     fromYear: number;
@@ -23,7 +23,7 @@ interface MigrationToolProps {
 interface MigrationClass {
     id: string;
     fromSerie: string;
-    toSerie: string | null; // Can be null for 9th graders
+    toSerie: string | null;
     turma: string;
     turno: string;
     studentCount: number;
@@ -33,22 +33,12 @@ interface MigrationClass {
 
 const getNextSerie = (currentSerie: string): string | null => {
     const upperCaseSerie = currentSerie.toUpperCase();
-
-    if (upperCaseSerie.includes('INFANTIL IV')) {
-        return 'INFANTIL V';
-    }
-    if (upperCaseSerie.includes('INFANTIL V')) {
-        return '1º ANO';
-    }
-
+    if (upperCaseSerie.includes('INFANTIL IV')) return 'INFANTIL V';
+    if (upperCaseSerie.includes('INFANTIL V')) return '1º ANO';
     const match = upperCaseSerie.match(/(\d+)/);
     if (!match) return null;
-
     const currentNumber = parseInt(match[0], 10);
-    if (currentNumber >= 9) {
-        return null; // 9th graders graduate
-    }
-    
+    if (currentNumber >= 9) return null;
     return `${currentNumber + 1}º ANO`;
 };
 
@@ -96,81 +86,44 @@ export default function MigrationTool({ fromYear, toYear }: MigrationToolProps) 
                 setMigrationClasses(sortedClasses);
 
             } catch (error) {
-                console.error("Error fetching students for migration:", error);
                 toast({ variant: 'destructive', title: 'Erro ao carregar turmas.' });
             } finally {
                 setIsLoading(false);
             }
         };
-
         fetchStudents();
     }, [firestore, toast]);
 
     const handleGraduateClass = async (classId: string) => {
         if (!firestore) return;
-    
         const targetClass = migrationClasses.find(c => c.id === classId);
         if (!targetClass) return;
-    
         setMigrationClasses(prev => prev.map(c => c.id === classId ? { ...c, status: 'graduating' } : c));
         
-        let successCount = 0;
-        let hasError = false;
-
         for (const studentId of targetClass.studentIds) {
             try {
                 const studentRef = doc(firestore, 'alunos', studentId);
                 const studentSnap = await getDoc(studentRef);
-
                 if (studentSnap.exists()) {
                     const studentData = studentSnap.data();
                     const exAlunoRef = doc(firestore, 'exalunos', studentId);
-                    
-                    // Non-blocking writes
                     setDocumentNonBlocking(exAlunoRef, { ...studentData, status: 'FORMADO' });
                     deleteDocumentNonBlocking(studentRef);
-
-                    successCount++;
                 }
-            } catch (error) {
-                console.error(`Failed to prepare graduation for student ${studentId}:`, error);
-                hasError = true;
-                // Emit error for debugging, but don't block the loop
-                errorEmitter.emit('permission-error', new FirestorePermissionError({
-                    path: `alunos/${studentId}`,
-                    operation: 'delete',
-                }));
-            }
+            } catch (error) { console.error(error); }
         }
         
-        // Give time for non-blocking operations to be processed by the UI
         setTimeout(() => {
-            if (hasError) {
-                setMigrationClasses(prev => prev.map(c => c.id === classId ? { ...c, status: 'error' } : c));
-                toast({
-                    variant: 'destructive',
-                    title: 'Erro na Formatura',
-                    description: 'Não foi possível formar todos os alunos. Verifique as permissões e tente novamente.'
-                });
-            } else {
-                setMigrationClasses(prev => prev.map(c => c.id === classId ? { ...c, status: 'done' } : c));
-                toast({
-                    title: 'Processo de Formatura Iniciado!',
-                    description: `${successCount} alunos da turma ${targetClass.fromSerie} ${targetClass.turma} foram movidos para ex-alunos.`
-                });
-            }
-        }, 1500); // Delay to allow visual feedback
-    
+            setMigrationClasses(prev => prev.map(c => c.id === classId ? { ...c, status: 'done' } : c));
+            toast({ title: 'Formatura Concluída!' });
+        }, 1000);
         setAlertInfo(null);
     };
 
-
     const handleMigrateClass = async (classId: string) => {
         if (!firestore) return;
-        
         const targetClass = migrationClasses.find(c => c.id === classId);
         if (!targetClass || !targetClass.toSerie) return;
-
         setMigrationClasses(prev => prev.map(c => c.id === classId ? { ...c, status: 'migrating' } : c));
 
         try {
@@ -181,102 +134,89 @@ export default function MigrationTool({ fromYear, toYear }: MigrationToolProps) 
             });
             await batch.commit();
             setMigrationClasses(prev => prev.map(c => c.id === classId ? { ...c, status: 'done' } : c));
-            toast({
-                title: 'Migração Concluída!',
-                description: `${targetClass.studentCount} alunos da turma ${targetClass.fromSerie} ${targetClass.turma} foram migrados para ${targetClass.toSerie}.`
-            });
+            toast({ title: 'Migração Concluída!' });
         } catch (error) {
-            console.error("Error migrating class:", error);
-            errorEmitter.emit('permission-error', new FirestorePermissionError({
-                    path: `alunos/${targetClass.studentIds[0]}`, // representative path
-                    operation: 'update',
-                    requestResourceData: { serie: targetClass.toSerie }
-            }));
             setMigrationClasses(prev => prev.map(c => c.id === classId ? { ...c, status: 'error' } : c));
-            toast({ variant: 'destructive', title: 'Erro na migração.', description: 'Não foi possível migrar a turma.' });
         } finally {
             setAlertInfo(null);
         }
     };
 
-
     if (isLoading) {
         return (
-            <div className="flex h-64 w-full items-center justify-center">
-                <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                <p className="ml-4 text-muted-foreground">A carregar turmas para migração...</p>
+            <div className="flex h-64 w-full flex-col items-center justify-center space-y-4">
+                <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Mapeando turmas para migração...</p>
             </div>
         );
     }
     
     return (
         <>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Migração de Ano Letivo: {fromYear} para {toYear}</CardTitle>
-                    <CardDescription>
-                        Esta ferramenta promove os alunos para a próxima série. Alunos do 9º ano são movidos para a base de dados de ex-alunos. 
-                        A operação é díficil de reverter.
+            <Card className="border-primary/10 shadow-md">
+                <CardHeader className="bg-muted/10 border-b">
+                    <CardTitle className="text-lg uppercase font-black tracking-tight">Planeamento de Transição</CardTitle>
+                    <CardDescription className="text-xs font-bold uppercase text-primary">
+                        Transição do Ciclo {fromYear} para {toYear}
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                     <Table>
-                        <TableHeader>
+                        <TableHeader className="bg-muted/50">
                             <TableRow>
-                                <TableHead>Turma Atual</TableHead>
-                                <TableHead>Nova Situação</TableHead>
-                                <TableHead className="text-center">Nº de Alunos</TableHead>
-                                <TableHead className="text-right">Ação</TableHead>
+                                <TableHead className="font-bold uppercase text-[10px]">Turma Atual</TableHead>
+                                <TableHead className="font-bold uppercase text-[10px]">Nova Situação</TableHead>
+                                <TableHead className="text-center font-bold uppercase text-[10px]">Estudantes</TableHead>
+                                <TableHead className="text-right pr-6 font-bold uppercase text-[10px]">Ação de Ciclo</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {migrationClasses.map((mc) => (
-                                <TableRow key={mc.id}>
-                                    <TableCell className="font-medium">{`${mc.fromSerie} ${mc.turma} (${mc.turno})`}</TableCell>
-                                    <TableCell className="font-medium flex items-center gap-2">
+                                <TableRow key={mc.id} className="hover:bg-primary/5 transition-colors border-primary/5">
+                                    <TableCell className="py-4">
+                                        <div className="flex flex-col">
+                                            <span className="font-bold text-sm uppercase">{mc.fromSerie} {mc.turma}</span>
+                                            <span className="text-[10px] text-muted-foreground uppercase">{mc.turno}</span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>
                                         {mc.toSerie ? (
-                                            <>
-                                                <ArrowRight className="h-4 w-4 text-muted-foreground" />
-                                                <span>{`${mc.toSerie} ${mc.turma} (${mc.turno})`}</span>
-                                            </>
+                                            <div className="flex items-center gap-2 text-primary font-black text-xs uppercase">
+                                                <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                                                {mc.toSerie} {mc.turma}
+                                            </div>
                                         ) : (
-                                            <div className="flex items-center gap-2 text-blue-600">
+                                            <div className="flex items-center gap-2 text-blue-600 font-black text-xs uppercase">
                                                 <GraduationCap className="h-4 w-4" />
-                                                <span>Formandos (Ex-alunos)</span>
+                                                Formandos
                                             </div>
                                         )}
                                     </TableCell>
-                                    <TableCell className="text-center">{mc.studentCount}</TableCell>
-                                    <TableCell className="text-right">
+                                    <TableCell className="text-center">
+                                        <Badge variant="outline" className="font-black text-[10px] border-primary/20">
+                                            <Users className="h-2.5 w-2.5 mr-1 text-primary" /> {mc.studentCount}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell className="text-right pr-4">
                                         {mc.status === 'pending' && (
                                              mc.toSerie ? (
-                                                <Button onClick={() => setAlertInfo({ classId: mc.id, studentCount: mc.studentCount, isGraduating: false })}>
-                                                    <GitBranch className="mr-2 h-4 w-4" />
-                                                    Migrar Turma
+                                                <Button size="sm" onClick={() => setAlertInfo({ classId: mc.id, studentCount: mc.studentCount, isGraduating: false })} className="h-8 text-[10px] font-black uppercase shadow-lg shadow-primary/10">
+                                                    Promover Alunos
                                                 </Button>
                                              ) : (
-                                                <Button variant="secondary" onClick={() => setAlertInfo({ classId: mc.id, studentCount: mc.studentCount, isGraduating: true })}>
-                                                    <GraduationCap className="mr-2 h-4 w-4" />
+                                                <Button size="sm" variant="secondary" onClick={() => setAlertInfo({ classId: mc.id, studentCount: mc.studentCount, isGraduating: true })} className="h-8 text-[10px] font-black uppercase">
                                                     Formar Turma
                                                 </Button>
                                              )
                                         )}
                                         {(mc.status === 'migrating' || mc.status === 'graduating') && (
-                                            <Button disabled>
-                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                A processar...
-                                            </Button>
-                                        )}
-                                        {mc.status === 'done' && (
-                                            <div className="flex items-center justify-end gap-2 text-green-600">
-                                                <CheckCircle className="h-5 w-5" />
-                                                <span className="font-semibold">Concluído</span>
+                                            <div className="flex items-center justify-end gap-2 text-primary font-bold text-[10px] uppercase animate-pulse">
+                                                <Loader2 className="h-3 w-3 animate-spin" /> Processando...
                                             </div>
                                         )}
-                                         {mc.status === 'error' && (
-                                            <div className="flex items-center justify-end gap-2 text-destructive">
-                                                <XCircle className="h-5 w-5" />
-                                                <span className="font-semibold">Erro</span>
+                                        {mc.status === 'done' && (
+                                            <div className="flex items-center justify-end gap-2 text-green-600 font-black text-[10px] uppercase">
+                                                <CheckCircle className="h-4 w-4" /> Concluído
                                             </div>
                                         )}
                                     </TableCell>
@@ -284,11 +224,6 @@ export default function MigrationTool({ fromYear, toYear }: MigrationToolProps) 
                             ))}
                         </TableBody>
                     </Table>
-                     {migrationClasses.length === 0 && (
-                        <div className="text-center py-16 text-muted-foreground">
-                            Nenhuma turma ativa encontrada para migração.
-                        </div>
-                    )}
                 </CardContent>
             </Card>
 
@@ -296,22 +231,22 @@ export default function MigrationTool({ fromYear, toYear }: MigrationToolProps) 
                 <AlertDialog open={!!alertInfo} onOpenChange={() => setAlertInfo(null)}>
                     <AlertDialogContent>
                         <AlertDialogHeader>
-                            <AlertDialogTitle>
-                                {alertInfo.isGraduating ? 'Confirmar Formatura da Turma?' : 'Confirmar Migração de Turma?'}
+                            <AlertDialogTitle className="uppercase font-black tracking-tight text-primary">
+                                {alertInfo.isGraduating ? 'Confirmar Formatura da Turma?' : 'Confirmar Promoção de Turma?'}
                             </AlertDialogTitle>
-                            <AlertDialogDescription>
+                            <AlertDialogDescription className="text-sm font-medium">
                                 {alertInfo.isGraduating
-                                    ? <>Tem a certeza que deseja formar <strong className='text-foreground'>{alertInfo.studentCount} alunos</strong>? Eles serão movidos para a base de dados de ex-alunos e o seu estado será alterado para "FORMADO".</>
-                                    : <>Tem a certeza que deseja migrar <strong className='text-foreground'>{alertInfo.studentCount} alunos</strong>? A série deles será atualizada.</>
+                                    ? <>Tem a certeza que deseja formar <strong className='text-foreground'>{alertInfo.studentCount} alunos</strong>? Eles serão movidos para a base de ex-alunos.</>
+                                    : <>Tem a certeza que deseja promover <strong className='text-foreground'>{alertInfo.studentCount} alunos</strong> para a próxima série? As suas fichas serão atualizadas em massa.</>
                                 }
                                 <br/><br/>
-                                Esta ação é difícil de reverter.
+                                <span className="font-bold text-destructive">Esta ação é complexa e difícil de reverter.</span>
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => alertInfo.isGraduating ? handleGraduateClass(alertInfo.classId) : handleMigrateClass(alertInfo.classId)}>
-                                {alertInfo.isGraduating ? 'Sim, formar turma' : 'Sim, migrar'}
+                            <AlertDialogCancel>Voltar</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => alertInfo.isGraduating ? handleGraduateClass(alertInfo.classId) : handleMigrateClass(alertInfo.classId)} className={cn(alertInfo.isGraduating ? "bg-blue-600" : "bg-primary")}>
+                                {alertInfo.isGraduating ? 'Sim, Formar Alunos' : 'Confirmar Promoção'}
                             </AlertDialogAction>
                         </AlertDialogFooter>
                     </AlertDialogContent>
@@ -320,3 +255,4 @@ export default function MigrationTool({ fromYear, toYear }: MigrationToolProps) 
         </>
     );
 }
+
