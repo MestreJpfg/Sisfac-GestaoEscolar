@@ -7,14 +7,21 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore } from '@/firebase';
-import { signInWithEmailAndPassword, type User, GoogleAuthProvider, signInWithPopup, fetchSignInMethodsForEmail } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { 
+  signInWithEmailAndPassword, 
+  type User, 
+  GoogleAuthProvider, 
+  signInWithPopup, 
+  fetchSignInMethodsForEmail,
+  sendPasswordResetEmail
+} from 'firebase/auth';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Eye, EyeOff } from 'lucide-react';
+import { Loader2, Eye, EyeOff, KeyRound } from 'lucide-react';
 import Image from 'next/image';
 import AppFooter from '@/components/app-footer';
 import Link from 'next/link';
@@ -42,6 +49,7 @@ export default function LoginPage() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const form = useForm<LoginFormValues>({
@@ -60,51 +68,89 @@ export default function LoginPage() {
       return;
     }
   
-    const userDocRef = doc(firestore, 'users', user.uid);
-    const userDoc = await getDoc(userDocRef);
+    try {
+      const userDocRef = doc(firestore, 'users', user.uid);
+      const userDoc = await getDoc(userDocRef);
 
-    const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com', 'mestrejp@hotmail.com']; 
-    const userEmail = user.email?.toLowerCase() || '';
-    const shouldBeAdmin = adminEmails.includes(userEmail);
+      const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com', 'mestrejp@hotmail.com']; 
+      const userEmail = user.email?.toLowerCase() || '';
+      const isMasterAdmin = adminEmails.includes(userEmail);
 
-    if (userDoc.exists()) {
-        const userData = userDoc.data();
-        const updates: any = {};
-        
-        if (!userData.createdAt) updates.createdAt = new Date().toISOString();
-        
-        // Sincronização rigorosa para administradores: garante o Perfil de Administrador em cada login
-        if (shouldBeAdmin) {
-            updates.profileId = 'Administrador';
-            updates.profileCompleted = true; 
-        }
+      if (userDoc.exists()) {
+          const userData = userDoc.data();
+          const updates: any = {};
+          
+          if (!userData.createdAt) updates.createdAt = new Date().toISOString();
+          
+          // Sincronização rigorosa para administradores mestre
+          if (isMasterAdmin && (userData.profileId !== 'Administrador' || !userData.profileCompleted)) {
+              updates.profileId = 'Administrador';
+              updates.profileCompleted = true; 
+          }
 
-        if (Object.keys(updates).length > 0) {
-            await setDoc(userDocRef, updates, { merge: true });
-        }
-        
-        if (userData?.profileCompleted || shouldBeAdmin) {
-            router.push('/dashboard');
-        } else {
-            router.push('/profile'); 
-        }
-    } else {
-        const newUserData = {
-            uid: user.uid,
-            name: user.displayName || userEmail.split('@')[0] || 'Novo Utilizador',
-            email: userEmail,
-            profileId: shouldBeAdmin ? 'Administrador' : 'Aluno',
-            customPermissions: [],
-            createdAt: new Date().toISOString(),
-            photoURL: user.photoURL || null,
-            profileCompleted: shouldBeAdmin, 
-        };
-    
-        await setDoc(userDocRef, newUserData);
-        router.push(shouldBeAdmin ? '/dashboard' : '/profile');
+          if (Object.keys(updates).length > 0) {
+              await setDoc(userDocRef, updates, { merge: true });
+          }
+          
+          if (userData?.profileCompleted || isMasterAdmin) {
+              router.push('/dashboard');
+          } else {
+              router.push('/profile'); 
+          }
+      } else {
+          // Novo utilizador
+          const newUserData = {
+              uid: user.uid,
+              name: user.displayName || userEmail.split('@')[0] || 'Novo Utilizador',
+              email: userEmail,
+              profileId: isMasterAdmin ? 'Administrador' : 'Aluno',
+              customPermissions: [],
+              createdAt: new Date().toISOString(),
+              photoURL: user.photoURL || null,
+              profileCompleted: isMasterAdmin, 
+          };
+      
+          await setDoc(userDocRef, newUserData);
+          router.push(isMasterAdmin ? '/dashboard' : '/profile');
+      }
+    } catch (error) {
+      console.error("Auth Success Sync Error:", error);
+      toast({ variant: 'destructive', title: 'Erro de Sincronização', description: 'Houve um problema ao preparar a sua sessão.' });
+      setIsLoading(false);
+      setIsGoogleLoading(false);
     }
   };
   
+  const handleForgotPassword = async () => {
+    const email = form.getValues('email');
+    if (!email || !z.string().email().safeParse(email).success) {
+      toast({ 
+        variant: 'destructive', 
+        title: 'Email necessário', 
+        description: 'Por favor, introduza um email válido no campo acima para resetar a sua senha.' 
+      });
+      return;
+    }
+
+    if (!auth) return;
+    
+    setIsResetting(true);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      toast({ 
+        title: 'Email Enviado', 
+        description: 'Um link para redefinir a sua senha foi enviado para o seu email.' 
+      });
+    } catch (error: any) {
+      toast({ 
+        variant: 'destructive', 
+        title: 'Erro no Reset', 
+        description: 'Não foi possível enviar o email de recuperação. Verifique o endereço.' 
+      });
+    } finally {
+      setIsResetting(false);
+    }
+  };
 
   const onSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
@@ -118,16 +164,16 @@ export default function LoginPage() {
       await handleAuthSuccess(userCredential.user);
     } catch (error: any) {
       let title = 'Erro no Login';
-      let description = 'Ocorreu um erro ao tentar fazer login. Tente novamente.';
+      let description = 'Credenciais inválidas. Verifique o seu email e senha.';
       
-      if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
-          description = 'Credenciais inválidas. Verifique o seu email e senha.';
-          
+      if (error.code === 'auth/too-many-requests') {
+          description = 'Muitas tentativas falhadas. A sua conta foi bloqueada temporariamente.';
+      } else {
           try {
             const methods = await fetchSignInMethodsForEmail(auth, data.email);
             if (methods.includes('google.com')) {
                 title = "Conta Google Detectada";
-                description = "Este email está associado a um login com Google. Por favor, utilize o botão 'Entrar com Google'.";
+                description = "Este email está associado a um login com Google. Utilize o botão 'Entrar com Google'.";
             }
           } catch (fetchError) {}
       }
@@ -148,46 +194,35 @@ export default function LoginPage() {
       const result = await signInWithPopup(auth, provider);
       await handleAuthSuccess(result.user);
     } catch (error: any) {
-      if ((error as any).code === 'auth/operation-not-allowed') {
-        toast({
-          variant: 'destructive',
-          title: 'Login com Google desativado',
-          description: 'Este método de login precisa ser ativado na consola do Firebase.',
-        });
-      } else if ((error as any).code === 'auth/account-exists-with-different-credential') {
-         toast({
-          variant: 'destructive',
-          title: 'Conta já existe',
-          description: 'Já existe uma conta com este email, mas com um método de login diferente. Tente entrar com email e senha.',
-        });
-      } else {
-        toast({ variant: 'destructive', title: 'Erro no Login com Google', description: 'Não foi possível autenticar com o Google. Tente novamente.' });
-      }
+      console.error("Google Sign-In Error:", error);
+      toast({ variant: 'destructive', title: 'Erro no Login com Google', description: 'Não foi possível autenticar. Tente novamente.' });
       setIsGoogleLoading(false);
     }
   };
 
 
   return (
-    <div className="flex min-h-screen flex-col">
-        <main className="flex-grow flex items-center justify-center p-4">
-        <Card className="w-full max-w-md mx-auto">
-            <CardHeader className="text-center">
-            <Image src="/logoyuri.png" alt="Logo" width={100} height={100} className="mx-auto mb-4 rounded-md" />
-            <CardTitle>Bem-vindo de Volta!</CardTitle>
-            <CardDescription>Faça login para aceder ao Sistema de Gestão Escolar.</CardDescription>
+    <div className="flex min-h-screen flex-col bg-background">
+        <main className="flex-grow flex items-center justify-center p-4 sm:p-8">
+        <Card className="w-full max-w-md mx-auto shadow-2xl border-primary/10">
+            <CardHeader className="text-center pb-2">
+              <div className="mx-auto mb-4 w-24 h-24 relative">
+                <Image src="/logoyuri.png" alt="Logo" fill className="object-contain rounded-xl" priority />
+              </div>
+              <CardTitle className="text-3xl font-bold tracking-tight">Bem-vindo!</CardTitle>
+              <CardDescription className="text-base">Gestão Escolar Eficiente e Segura</CardDescription>
             </CardHeader>
             <CardContent>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
                 <FormField
                     control={form.control}
                     name="email"
                     render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Email</FormLabel>
+                        <FormLabel>Email Institucional</FormLabel>
                         <FormControl>
-                        <Input placeholder="seu@email.com" {...field} />
+                        <Input placeholder="nome@escola.pt" {...field} className="h-11" />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -198,19 +233,30 @@ export default function LoginPage() {
                     name="password"
                     render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Senha</FormLabel>
+                        <div className="flex items-center justify-between">
+                          <FormLabel>Palavra-passe</FormLabel>
+                          <button 
+                            type="button" 
+                            onClick={handleForgotPassword}
+                            disabled={isResetting}
+                            className="text-xs font-semibold text-primary hover:underline"
+                          >
+                            {isResetting ? 'A processar...' : 'Esqueceu a senha?'}
+                          </button>
+                        </div>
                         <div className="relative">
                             <FormControl>
                                 <Input 
                                 type={showPassword ? 'text' : 'password'} 
                                 placeholder="Sua senha" 
                                 {...field} 
+                                className="h-11 pr-10"
                                 />
                             </FormControl>
                             <button
                                 type="button"
                                 onClick={() => setShowPassword(!showPassword)}
-                                className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted-foreground"
+                                className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted-foreground hover:text-foreground transition-colors"
                             >
                                 {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                             </button>
@@ -219,29 +265,30 @@ export default function LoginPage() {
                     </FormItem>
                     )}
                 />
-                <Button type="submit" className="w-full" disabled={isLoading || isGoogleLoading}>
-                    {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Entrar com Email'}
+                <Button type="submit" className="w-full h-11 text-base font-bold shadow-lg" disabled={isLoading || isGoogleLoading}>
+                    {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <KeyRound className="mr-2 h-5 w-5" />}
+                    {isLoading ? 'A entrar...' : 'Entrar no Sistema'}
                 </Button>
                 </form>
             </Form>
-             <div className="relative my-6">
+             <div className="relative my-8">
                 <div className="absolute inset-0 flex items-center">
                     <span className="w-full border-t" />
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-background px-2 text-muted-foreground">
-                    Ou continue com
+                    <span className="bg-background px-4 text-muted-foreground font-medium">
+                    Ou autentique-se com
                     </span>
                 </div>
             </div>
-             <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isLoading || isGoogleLoading}>
-                {isGoogleLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <GoogleIcon className="mr-2 h-4 w-4" />}
-                Entrar com Google
+             <Button variant="outline" className="w-full h-11 border-primary/20 hover:bg-primary/5 transition-colors" onClick={handleGoogleSignIn} disabled={isLoading || isGoogleLoading}>
+                {isGoogleLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <GoogleIcon className="mr-2 h-5 w-5" />}
+                Continuar com Google
             </Button>
-             <p className="mt-6 text-center text-sm text-muted-foreground">
-                Não tem uma conta?{' '}
-                <Link href="/signup" className="font-semibold text-primary hover:underline">
-                Crie uma aqui
+             <p className="mt-8 text-center text-sm text-muted-foreground">
+                Ainda não tem acesso?{' '}
+                <Link href="/signup" className="font-bold text-primary hover:underline">
+                  Solicitar Registro
                 </Link>
             </p>
             </CardContent>
