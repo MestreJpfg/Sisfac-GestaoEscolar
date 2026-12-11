@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, Heart, TrendingUp, CheckCircle2, X, FileStack, Layers, Users, Eraser, AlertTriangle } from 'lucide-react';
+import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, Heart, TrendingUp, CheckCircle2, X, FileStack, Layers, Users, Eraser, AlertTriangle, Baby } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Label } from './ui/label';
@@ -22,14 +22,14 @@ import { ScrollArea } from './ui/scroll-area';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 const SLOT_TYPES = [1, 2, 3];
-const SERIES_FUND1 = ["3º ANO", "4º ANO", "5º ANO"];
+const SERIES_INFANTIL = ["INFANTIL IV", "INFANTIL V"];
+const SERIES_FUND1 = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO"];
 const SERIES_FUND2 = ["6º ANO", "7º ANO", "8º ANO", "9º ANO"];
 
 export default function GoodPracticesView() {
     const firestore = useFirestore();
     const { toast } = useToast();
     
-    // Filtros de seleção de turma
     const [selectedSerie, setSelectedSerie] = useState<string>('');
     const [selectedClasse, setSelectedClasse] = useState<string>('');
     const [selectedTurno, setSelectedTurno] = useState<string>('');
@@ -52,7 +52,6 @@ export default function GoodPracticesView() {
 
     const currentYear = new Date().getFullYear().toString();
 
-    // Carregar os alunos ativos para a pesquisa e geração de filtros
     useEffect(() => {
         const fetchStudents = async () => {
             if (!firestore) return;
@@ -63,7 +62,6 @@ export default function GoodPracticesView() {
         fetchStudents();
     }, [firestore]);
 
-    // Carregar todas as seleções do ano para os botões coletivos
     const fetchAllSelections = async () => {
         if (!firestore) return;
         setIsGlobalLoading(true);
@@ -85,7 +83,6 @@ export default function GoodPracticesView() {
         fetchAllSelections();
     }, [firestore, currentYear]);
 
-    // Carregar seleções de boas práticas para a turma específica (vista de edição)
     useEffect(() => {
         const fetchSelections = async () => {
             if (!firestore || !selectedSerie || !selectedClasse || !selectedTurno) {
@@ -316,7 +313,6 @@ export default function GoodPracticesView() {
 
     return (
         <div className="space-y-8 max-w-5xl mx-auto">
-            {/* Toolbar de Ações Coletivas */}
             <Card className="border-primary/20 bg-primary/5 shadow-sm">
                 <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
@@ -334,6 +330,15 @@ export default function GoodPracticesView() {
                     >
                         {isGenerating === 'batch' ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileStack className="h-3 w-3" />}
                         Todos ({allSelections.length})
+                    </Button>
+                    <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
+                        disabled={!!isGenerating || isGlobalLoading}
+                        onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_INFANTIL.includes(s.serie)), "Certificados_Infantil")}
+                    >
+                        <Baby className="h-3 w-3" /> Infantil
                     </Button>
                     <Button 
                         variant="outline" 
