@@ -146,7 +146,6 @@ export default function GoodPracticesView() {
 
     const getSerieStatus = (serie: string) => {
         const normSerie = normalize(serie);
-        // Encontrar todas as turmas/turnos únicos para esta série na base de alunos
         const turmasDaSerie = new Set<string>();
         allStudents.forEach(s => {
             if (normalize(s.serie) === normSerie) {
