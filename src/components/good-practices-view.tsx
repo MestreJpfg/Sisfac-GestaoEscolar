@@ -17,6 +17,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import GoodPracticesCertificate from './good-practices-certificate';
+import { cn } from '@/lib/utils';
 
 const SLOT_TYPES = [1, 2, 3];
 
