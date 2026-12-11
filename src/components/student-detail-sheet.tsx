@@ -19,21 +19,34 @@ import StudentDeclaration from "./student-declaration";
 import StudentTransferDeclaration from "./student-transfer-declaration";
 import ParentAttendanceDeclaration from "./parent-attendance-declaration";
 import StudentEditDialog from "./student-edit-dialog";
-import { User, Calendar, Book, Clock, Users, Phone, Bus, CreditCard, AlertTriangle, FileText, Hash, Loader2, Share2, Pencil, Printer, MapPin, BookCheck, Award, GraduationCap, UserMinus, UserCheck, AlertCircle, Clock9, Info, ShieldAlert, Trash2 } from "lucide-react";
+import { 
+  User, Calendar, Book, Clock, Users, Phone, Bus, 
+  CreditCard, AlertTriangle, FileText, Hash, Loader2, 
+  Share2, Pencil, Printer, MapPin, BookCheck, Award, 
+  GraduationCap, UserMinus, UserCheck, AlertCircle, 
+  Clock9, Info, ShieldAlert, Trash2, ChevronRight,
+  MoreVertical
+} from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { useFirestore } from "@/firebase";
-import { doc, getDoc } from "firebase/firestore";
+import { doc } from "firebase/firestore";
 import { setDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import StudentReportCardDialog from "./student-report-card-dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel
+} from "@/components/ui/dropdown-menu";
 import ReportCardWithDeclaration from "./report-card-with-declaration";
 import ReportCardDetailed from "./report-card-detailed";
 import ReportCardGrid from "./report-card-grid";
 import StudentTranscript from "./student-transcript";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
-
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 const formatPhoneNumber = (phone: string): string => {
   const cleaned = ('' + phone).replace(/\D/g, '');
@@ -56,7 +69,7 @@ interface StudentDetailSheetProps {
   onUpdate: (updatedStudent: any) => void;
 }
 
-const DetailItem = ({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value: React.ReactNode }) => {
+const DetailItem = ({ icon: Icon, label, value, badge }: { icon: React.ElementType, label: string, value: React.ReactNode, badge?: boolean }) => {
   if (value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) return null;
   
   let displayValue = value;
@@ -69,14 +82,18 @@ const DetailItem = ({ icon: Icon, label, value }: { icon: React.ElementType, lab
     );
   } else if (typeof value === 'boolean') {
     displayValue = value ? <Badge variant="destructive">SIM</Badge> : <Badge variant="secondary">NÃO</Badge>;
+  } else if (badge) {
+    displayValue = <Badge variant="outline" className="font-bold">{value}</Badge>;
   }
 
   return (
-    <div className="flex items-start space-x-4">
-      <Icon className="w-5 h-5 text-primary mt-1 flex-shrink-0" />
-      <div>
-        <p className="text-sm font-semibold text-muted-foreground">{label}</p>
-        <div className="text-base text-foreground font-medium">
+    <div className="flex items-start space-x-4 py-2 group">
+      <div className="bg-primary/5 p-2 rounded-md group-hover:bg-primary/10 transition-colors">
+        <Icon className="w-4 h-4 text-primary flex-shrink-0" />
+      </div>
+      <div className="flex-1">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-0.5">{label}</p>
+        <div className="text-sm text-foreground font-medium">
           {displayValue}
         </div>
       </div>
@@ -96,7 +113,6 @@ const calculateAverage = (boletimAno: any): number => {
     });
     return allSubjectAverages.length === 0 ? 0 : allSubjectAverages.reduce((a, b) => a + b, 0) / allSubjectAverages.length;
 };
-
 
 export default function StudentDetailSheet({ student, allStudents, isOpen, onClose, onUpdate }: StudentDetailSheetProps) {
   const [isProcessing, setIsProcessing] = useState<PdfType | null>(null);
@@ -128,7 +144,7 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
   if (!student) return null;
 
   const isActive = !student.status || student.status === 'ATIVO';
-
+  const hasAnyBoletim = student.boletim && Object.keys(student.boletim).length > 0;
   const currentYearData = student.boletim?.[currentYear]?.notas || null;
 
   const handleUpdateStudent = async (updatedData: any) => {
@@ -187,8 +203,7 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
         const studentId = String(student.id);
         const exRef = doc(firestore, 'exalunos', studentId);
         deleteDocumentNonBlocking(exRef);
-        toast({ title: "Aluno Excluído", description: "O registro foi removido permanentemente da base de dados." });
-        // Envia um sinal para o componente pai atualizar a lista
+        toast({ title: "Aluno Excluído", description: "O registro foi removido permanentemente." });
         onUpdate(null);
         onClose();
     } catch (e) {
@@ -270,30 +285,37 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
     setIsSharing(null);
   };
 
-  const hasAnyBoletim = student.boletim && Object.keys(student.boletim).length > 0;
-  
   return (
     <>
       <Sheet open={isOpen} onOpenChange={onClose}>
-        <SheetContent className="w-full sm:max-w-md flex flex-col">
-          <SheetHeader className="text-left">
+        <SheetContent className="w-full sm:max-w-md flex flex-col p-0 overflow-hidden">
+          <SheetHeader className="p-6 bg-muted/20 border-b relative">
             <div className="flex justify-between items-start">
-                <SheetTitle className="text-2xl font-bold text-primary flex items-center gap-3">
-                <User size={28}/>
-                {student.nome || "Detalhes"}
-                </SheetTitle>
-                <Badge variant={isActive ? "default" : "destructive"} className="mt-1">
+                <div className="space-y-1">
+                    <SheetTitle className="text-xl font-bold text-primary flex items-center gap-2">
+                        <User className="h-6 w-6" />
+                        {student.nome || "Detalhes"}
+                    </SheetTitle>
+                    <SheetDescription className="text-xs font-medium uppercase tracking-wider">
+                        RM: {student.rm} • {student.serie} {student.classe}
+                    </SheetDescription>
+                </div>
+                <Badge variant={isActive ? "default" : "destructive"} className="uppercase text-[10px]">
                     {student.status || 'ATIVO'}
                 </Badge>
             </div>
-            <SheetDescription>RM: {student.rm} • {student.serie} {student.classe}</SheetDescription>
           </SheetHeader>
           
-          <ScrollArea className="flex-1 -mr-6 pr-6">
-            <Accordion type="multiple" defaultValue={["personal", "academic"]} className="w-full mt-6">
-              <AccordionItem value="personal">
-                <AccordionTrigger className="text-lg font-semibold">Identificação e Documentos</AccordionTrigger>
-                <AccordionContent className="pt-4 space-y-4">
+          <ScrollArea className="flex-1 px-6">
+            <Accordion type="multiple" defaultValue={["personal", "academic"]} className="w-full py-4">
+              <AccordionItem value="personal" className="border-none">
+                <AccordionTrigger className="text-sm font-bold uppercase tracking-widest hover:no-underline py-3">
+                  <div className="flex items-center gap-2">
+                    <Info className="h-4 w-4 text-primary" />
+                    Identificação
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-1 pl-6 border-l-2 border-primary/10 ml-2">
                   <DetailItem icon={Calendar} label="Data de Nascimento" value={student.data_nascimento} />
                   <DetailItem icon={Phone} label="Telefones" value={student.telefones} />
                   <DetailItem icon={FileText} label="RG" value={student.rg} />
@@ -303,45 +325,67 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
                 </AccordionContent>
               </AccordionItem>
 
-              <AccordionItem value="address">
-                <AccordionTrigger className="text-lg font-semibold">Endereço e Localização</AccordionTrigger>
-                <AccordionContent className="pt-4 space-y-4">
-                  <DetailItem icon={MapPin} label="Endereço Completo" value={student.endereco} />
-                </AccordionContent>
-              </AccordionItem>
-
-              <AccordionItem value="academic">
-                <AccordionTrigger className="text-lg font-semibold">Vínculo Académico</AccordionTrigger>
-                <AccordionContent className="pt-4 space-y-4">
+              <AccordionItem value="academic" className="border-none">
+                <AccordionTrigger className="text-sm font-bold uppercase tracking-widest hover:no-underline py-3">
+                  <div className="flex items-center gap-2">
+                    <Book className="h-4 w-4 text-primary" />
+                    Vida Académica
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-1 pl-6 border-l-2 border-primary/10 ml-2">
+                  <DetailItem icon={Award} label="Classificação na Turma" value={classRanking ? `${classRanking.rank}º de ${classRanking.total}` : 'N/A'} badge />
                   <DetailItem icon={Book} label="Série" value={student.serie} />
-                  <DetailItem icon={Users} label="Classe" value={student.classe} />
+                  <DetailItem icon={Users} label="Classe / Turma" value={student.classe} />
                   <DetailItem icon={Clock} label="Turno" value={student.turno} />
+                  
                   {hasAnyBoletim && (
-                    <div className="pt-2 grid grid-cols-2 gap-2">
-                        <Button onClick={() => setIsReportCardOpen(true)} variant="outline" className="w-full h-9 text-xs">
-                            <BookCheck className="mr-2 h-4 w-4" /> Boletim ({currentYear})
+                    <div className="pt-4 grid grid-cols-2 gap-2">
+                        <Button onClick={() => setIsReportCardOpen(true)} variant="outline" className="h-9 text-[10px] font-bold uppercase tracking-tighter">
+                            <BookCheck className="mr-2 h-4 w-4 text-primary" /> Boletim {currentYear}
                         </Button>
-                        <Button onClick={() => setIsTranscriptOpen(true)} variant="outline" className="w-full h-9 text-xs">
-                            <GraduationCap className="mr-2 h-4 w-4" /> Histórico
+                        <Button onClick={() => setIsTranscriptOpen(true)} variant="outline" className="h-9 text-[10px] font-bold uppercase tracking-tighter">
+                            <GraduationCap className="mr-2 h-4 w-4 text-primary" /> Histórico Completo
                         </Button>
                     </div>
                   )}
                 </AccordionContent>
               </AccordionItem>
 
-              <AccordionItem value="family">
-                <AccordionTrigger className="text-lg font-semibold">Família e Filiação</AccordionTrigger>
-                <AccordionContent className="pt-4 space-y-4">
-                  <DetailItem icon={Users} label="Filiação 1 (Mãe/Responsável)" value={student.filiacao_1} />
-                  <DetailItem icon={FileText} label="CPF Filiação 1" value={student.cpffiliacao1} />
-                  <DetailItem icon={Users} label="Filiação 2 (Pai/Responsável)" value={student.filiacao_2} />
+              <AccordionItem value="address" className="border-none">
+                <AccordionTrigger className="text-sm font-bold uppercase tracking-widest hover:no-underline py-3">
+                  <div className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-primary" />
+                    Localização
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="pl-6 border-l-2 border-primary/10 ml-2">
+                  <DetailItem icon={MapPin} label="Endereço Completo" value={student.endereco} />
                 </AccordionContent>
               </AccordionItem>
 
-              <AccordionItem value="others">
-                <AccordionTrigger className="text-lg font-semibold">Necessidades e Benefícios</AccordionTrigger>
-                <AccordionContent className="pt-4 space-y-4">
-                  <DetailItem icon={ShieldAlert} label="NEE (Necessidade Especial)" value={student.nee} />
+              <AccordionItem value="family" className="border-none">
+                <AccordionTrigger className="text-sm font-bold uppercase tracking-widest hover:no-underline py-3">
+                  <div className="flex items-center gap-2">
+                    <Users className="h-4 w-4 text-primary" />
+                    Família
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-1 pl-6 border-l-2 border-primary/10 ml-2">
+                  <DetailItem icon={User} label="Filiação 1 (Responsável)" value={student.filiacao_1} />
+                  <DetailItem icon={FileText} label="CPF Filiação 1" value={student.cpffiliacao1} />
+                  <DetailItem icon={Users} label="Filiação 2" value={student.filiacao_2} />
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="others" className="border-none">
+                <AccordionTrigger className="text-sm font-bold uppercase tracking-widest hover:no-underline py-3">
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className="h-4 w-4 text-primary" />
+                    Necessidades e Benefícios
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-1 pl-6 border-l-2 border-primary/10 ml-2">
+                  <DetailItem icon={ShieldAlert} label="Necessidade Especial (NEE)" value={student.nee} />
                   <DetailItem icon={Bus} label="Transporte Escolar" value={student.transporte_escolar} />
                   <DetailItem icon={CreditCard} label="Carteira de Estudante" value={student.carteira_estudante} />
                 </AccordionContent>
@@ -349,45 +393,30 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
             </Accordion>
           </ScrollArea>
           
-          <SheetFooter className="mt-auto pt-4 border-t gap-2">
-             <div className="flex items-center justify-center gap-2 w-full">
+          <SheetFooter className="p-6 bg-muted/20 border-t flex flex-row items-center justify-center gap-4">
               <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button variant="ghost" size="icon" onClick={() => setIsEditDialogOpen(true)}><Pencil className="w-4 h-4 text-primary" /></Button>
+                      <Button variant="outline" size="icon" onClick={() => setIsEditDialogOpen(true)} className="rounded-full h-10 w-10">
+                        <Pencil className="h-4 w-4 text-primary" />
+                      </Button>
                     </TooltipTrigger>
                     <TooltipContent><p>Editar Ficha</p></TooltipContent>
                   </Tooltip>
 
-                  {isActive ? (
+                  <DropdownMenu>
                     <Tooltip>
                         <TooltipTrigger asChild>
-                        <Button variant="ghost" size="icon" className="text-destructive" onClick={() => setIsTransferAlertOpen(true)}><UserMinus className="w-4 h-4" /></Button>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline" size="icon" className="rounded-full h-10 w-10">
+                                    {isProcessing ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <Printer className="h-4 w-4 text-primary" />}
+                                </Button>
+                            </DropdownMenuTrigger>
                         </TooltipTrigger>
-                        <TooltipContent><p>Transferir Aluno</p></TooltipContent>
+                        <TooltipContent><p>Documentação Oficial</p></TooltipContent>
                     </Tooltip>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                            <Button variant="ghost" size="icon" className="text-green-600" onClick={() => setIsReactivateAlertOpen(true)}><UserCheck className="w-4 h-4" /></Button>
-                            </TooltipTrigger>
-                            <TooltipContent><p>Reativar Matrícula</p></TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                            <Button variant="ghost" size="icon" className="text-destructive" onClick={() => setIsPermanentDeleteAlertOpen(true)}><Trash2 className="w-4 h-4" /></Button>
-                            </TooltipTrigger>
-                            <TooltipContent><p>Excluir Permanentemente</p></TooltipContent>
-                        </Tooltip>
-                    </div>
-                  )}
-                
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">{isProcessing ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <Printer className="w-4 h-4 text-primary" />}</Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-64">
+                    <DropdownMenuContent align="center" className="w-64">
+                        <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">Emissão de Documentos</DropdownMenuLabel>
                         <DropdownMenuItem onClick={() => handleGeneratePdf('transcript')} disabled={!hasAnyBoletim}>
                             <FileText className="mr-2 h-4 w-4" /> Histórico Escolar
                         </DropdownMenuItem>
@@ -398,8 +427,9 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
                             <FileText className="mr-2 h-4 w-4" /> Declaração de Transferência
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleGeneratePdf('parentAttendance')}>
-                            <Clock9 className="mr-2 h-4 w-4" /> Declaração Comparecimento (Pais)
+                            <Clock9 className="mr-2 h-4 w-4" /> Declaração de Pais
                         </DropdownMenuItem>
+                        <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => handleGeneratePdf('detailedReport')} disabled={!currentYearData}>
                             <BookCheck className="mr-2 h-4 w-4" /> Boletim Detalhado ({currentYear})
                         </DropdownMenuItem>
@@ -407,42 +437,85 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
                 </DropdownMenu>
 
                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">{isSharing ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <Share2 className="w-4 h-4 text-primary" />}</Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-56">
-                        <DropdownMenuItem onClick={() => handleShare('transcript')} disabled={!hasAnyBoletim}>
-                            Histórico (WhatsApp)
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleShare('detailedReport')} disabled={!currentYearData}>
-                            Boletim (WhatsApp)
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleShare('parentAttendance')}>
-                            Declaração Pais (WhatsApp)
-                        </DropdownMenuItem>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline" size="icon" className="rounded-full h-10 w-10">
+                                    {isSharing ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <Share2 className="h-4 w-4 text-primary" />}
+                                </Button>
+                            </DropdownMenuTrigger>
+                        </TooltipTrigger>
+                        <TooltipContent><p>Enviar via WhatsApp</p></TooltipContent>
+                    </Tooltip>
+                    <DropdownMenuContent align="center" className="w-56">
+                        <DropdownMenuItem onClick={() => handleShare('transcript')} disabled={!hasAnyBoletim}>Histórico Escolar</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleShare('detailedReport')} disabled={!currentYearData}>Boletim Escolar</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleShare('parentAttendance')}>Declaração de Pais</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+
+                <DropdownMenu>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="rounded-full h-10 w-10 text-muted-foreground">
+                                    <MoreVertical className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                        </TooltipTrigger>
+                        <TooltipContent><p>Mais Ações</p></TooltipContent>
+                    </Tooltip>
+                    <DropdownMenuContent align="end" className="w-48">
+                        {isActive ? (
+                             <DropdownMenuItem onClick={() => setIsTransferAlertOpen(true)} className="text-destructive">
+                                <UserMinus className="mr-2 h-4 w-4" /> Transferir Aluno
+                            </DropdownMenuItem>
+                        ) : (
+                            <>
+                                <DropdownMenuItem onClick={() => setIsReactivateAlertOpen(true)} className="text-green-600">
+                                    <UserCheck className="mr-2 h-4 w-4" /> Reativar Matrícula
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => setIsPermanentDeleteAlertOpen(true)} className="text-destructive">
+                                    <Trash2 className="mr-2 h-4 w-4" /> Excluir Permanente
+                                </DropdownMenuItem>
+                            </>
+                        )}
                     </DropdownMenuContent>
                 </DropdownMenu>
               </TooltipProvider>
-            </div>
           </SheetFooter>
         </SheetContent>
       </Sheet>
       
       <AlertDialog open={isTransferAlertOpen} onOpenChange={setIsTransferAlertOpen}>
         <AlertDialogContent>
-            <AlertDialogHeader><AlertDialogTitle>Transferir Aluno?</AlertDialogTitle>
-            <AlertDialogDescription>Mover <strong>{student.nome}</strong> para a base de ex-alunos?</AlertDialogDescription></AlertDialogHeader>
-            <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleManualTransfer} className="bg-destructive" disabled={isActionLoading}>Transferir</AlertDialogAction></AlertDialogFooter>
+            <AlertDialogHeader>
+                <AlertDialogTitle className="flex items-center gap-2">
+                    <UserMinus className="h-5 w-5 text-destructive" />
+                    Confirmar Transferência?
+                </AlertDialogTitle>
+                <AlertDialogDescription>Deseja mover <strong>{student.nome}</strong> para a base de ex-alunos? Ele deixará de aparecer nas listas ativas.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel disabled={isActionLoading}>Voltar</AlertDialogCancel>
+                <AlertDialogAction onClick={handleManualTransfer} className="bg-destructive" disabled={isActionLoading}>Sim, Transferir</AlertDialogAction>
+            </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
       <AlertDialog open={isReactivateAlertOpen} onOpenChange={setIsReactivateAlertOpen}>
         <AlertDialogContent>
-            <AlertDialogHeader><AlertDialogTitle>Reativar Aluno?</AlertDialogTitle>
-            <AlertDialogDescription>Retornar <strong>{student.nome}</strong> para a lista de matriculados ativos?</AlertDialogDescription></AlertDialogHeader>
-            <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleReactivate} className="bg-green-600" disabled={isActionLoading}>Reativar</AlertDialogAction></AlertDialogFooter>
+            <AlertDialogHeader>
+                <AlertDialogTitle className="flex items-center gap-2">
+                    <UserCheck className="h-5 w-5 text-green-600" />
+                    Reativar Aluno?
+                </AlertDialogTitle>
+                <AlertDialogDescription>Retornar <strong>{student.nome}</strong> para a lista de matriculados ativos?</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel disabled={isActionLoading}>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={handleReactivate} className="bg-green-600" disabled={isActionLoading}>Reativar Agora</AlertDialogAction>
+            </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
@@ -451,17 +524,16 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
             <AlertDialogHeader>
                 <AlertDialogTitle className="text-destructive flex items-center gap-2">
                     <Trash2 className="h-5 w-5" />
-                    Excluir Permanentemente?
+                    Atenção: Exclusão Irreversível
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                    Esta ação apagará <strong className="text-foreground">{student.nome}</strong> de forma irreversível da base de dados. Use isto apenas para registos criados por erro ou sem qualquer vínculo com a escola.
+                    Esta ação apagará <strong className="text-foreground">{student.nome}</strong> de forma permanente. Todos os dados serão perdidos.
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel disabled={isActionLoading}>Cancelar</AlertDialogCancel>
                 <AlertDialogAction onClick={handlePermanentDelete} className="bg-destructive hover:bg-destructive/90" disabled={isActionLoading}>
-                    {isActionLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                    Confirmar Exclusão
+                    {isActionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Confirmar Exclusão"}
                 </AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>

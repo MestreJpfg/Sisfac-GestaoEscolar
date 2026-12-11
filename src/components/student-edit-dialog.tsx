@@ -12,7 +12,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { ScrollArea } from "./ui/scroll-area";
 import { Switch } from "./ui/switch";
-import { Loader2, Save, User, MapPin, GraduationCap, Users, Info } from "lucide-react";
+import { Loader2, Save, User, MapPin, GraduationCap, Users, Info, Phone, FileText, Hash } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Label } from "./ui/label";
 
@@ -95,8 +95,8 @@ export default function StudentEditDialog({ isOpen, onClose, student, onSave }: 
       const response = await fetch(`https://viacep.com.br/ws/${cleanedCep}/json/`);
       const data = await response.json();
       if (!data.erro) {
-        form.setValue('endereco_rua', data.logradouro, { shouldValidate: true });
-        form.setValue('endereco_bairro', data.bairro, { shouldValidate: true });
+        form.setValue('endereco_rua', data.logradouro.toUpperCase(), { shouldValidate: true });
+        form.setValue('endereco_bairro', data.bairro.toUpperCase(), { shouldValidate: true });
       }
     } catch (error) {
       console.error("Erro ao buscar CEP", error);
@@ -144,31 +144,34 @@ export default function StudentEditDialog({ isOpen, onClose, student, onSave }: 
   
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !isSaving && onClose()}>
-      <DialogContent className="sm:max-w-2xl h-[90vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle>Editar Ficha do Aluno</DialogTitle>
-          <DialogDescription>Atualize todos os dados cadastrais do aluno abaixo.</DialogDescription>
+      <DialogContent className="sm:max-w-2xl h-[90vh] flex flex-col p-0 overflow-hidden">
+        <DialogHeader className="p-6 bg-muted/20 border-b">
+          <DialogTitle className="flex items-center gap-2">
+            <Pencil className="h-5 w-5 text-primary" />
+            Editar Ficha Cadastral
+          </DialogTitle>
+          <DialogDescription>Atualize os dados e clique em "Salvar" para aplicar as alterações.</DialogDescription>
         </DialogHeader>
+        
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col min-h-0 space-y-4">
-             <ScrollArea className="flex-1 pr-6 -mr-6">
-                <Accordion type="multiple" defaultValue={["personal"]} className="w-full">
-                  
-                  <AccordionItem value="personal">
-                    <AccordionTrigger className="text-primary font-bold hover:no-underline">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col min-h-0">
+             <ScrollArea className="flex-1 px-6">
+                <Accordion type="multiple" defaultValue={["personal"]} className="w-full py-2">
+                  <AccordionItem value="personal" className="border-b-0">
+                    <AccordionTrigger className="text-sm font-bold uppercase tracking-widest text-primary hover:no-underline">
                         <div className="flex items-center gap-2">
                             <User className="h-4 w-4" />
-                            <span>1. Identificação e Documentos</span>
+                            1. Identificação Principal
                         </div>
                     </AccordionTrigger>
-                    <AccordionContent className="space-y-4 pt-2">
+                    <AccordionContent className="space-y-4 pt-4 border-l-2 border-primary/10 ml-2 pl-4">
                       <FormField name="nome" control={form.control} render={({ field }) => (
-                        <FormItem><FormLabel>Nome Completo</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>
+                        <FormItem><FormLabel>Nome Completo</FormLabel><FormControl><Input {...field} value={field.value ?? ''} className="bg-background" /></FormControl></FormItem>
                       )} />
                       
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <FormField name="rm" control={form.control} render={({ field }) => (
-                            <FormItem><FormLabel>RM (Registro do Aluno)</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>
+                            <FormItem><FormLabel>RM (Registro Académico)</FormLabel><FormControl><Input {...field} value={field.value ?? ''} disabled={!!student?.rm} className="bg-muted" /></FormControl></FormItem>
                         )} />
                         <FormField name="data_nascimento" control={form.control} render={({ field }) => (
                             <FormItem>
@@ -179,143 +182,129 @@ export default function StudentEditDialog({ isOpen, onClose, student, onSave }: 
                                         value={field.value ?? ''} 
                                         onChange={(e) => field.onChange(formatBirthDate(e.target.value))}
                                         placeholder="DD/MM/AAAA" 
+                                        className="bg-background"
                                     />
                                 </FormControl>
                             </FormItem>
                         )} />
                         <FormField name="rg" control={form.control} render={({ field }) => (
-                            <FormItem><FormLabel>RG</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>
+                            <FormItem><FormLabel>RG</FormLabel><FormControl><Input {...field} value={field.value ?? ''} className="bg-background" /></FormControl></FormItem>
                         )} />
                         <FormField name="cpf_aluno" control={form.control} render={({ field }) => (
-                            <FormItem><FormLabel>CPF do Aluno</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>
-                        )} />
-                        <FormField name="nis" control={form.control} render={({ field }) => (
-                            <FormItem><FormLabel>NIS</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>
-                        )} />
-                        <FormField name="id_censo" control={form.control} render={({ field }) => (
-                            <FormItem><FormLabel>ID Censo</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>
+                            <FormItem><FormLabel>CPF do Aluno</FormLabel><FormControl><Input {...field} value={field.value ?? ''} className="bg-background" /></FormControl></FormItem>
                         )} />
                       </div>
                       
                       <FormField name="telefones" control={form.control} render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Telefones (separados por vírgula)</FormLabel>
-                          <FormControl><Input {...field} value={Array.isArray(field.value) ? field.value.join(', ') : ''} onChange={e => field.onChange(e.target.value.split(',').map(s => s.trim()))} /></FormControl>
+                          <FormLabel className="flex items-center gap-2"><Phone className="h-3 w-3" /> Contactos (Múltiplos separados por vírgula)</FormLabel>
+                          <FormControl><Input {...field} value={Array.isArray(field.value) ? field.value.join(', ') : ''} onChange={e => field.onChange(e.target.value.split(',').map(s => s.trim()))} className="bg-background" /></FormControl>
                         </FormItem>
                       )} />
                     </AccordionContent>
                   </AccordionItem>
 
-                  <AccordionItem value="address">
-                    <AccordionTrigger className="text-primary font-bold hover:no-underline">
+                  <AccordionItem value="address" className="border-b-0">
+                    <AccordionTrigger className="text-sm font-bold uppercase tracking-widest text-primary hover:no-underline">
                         <div className="flex items-center gap-2">
                             <MapPin className="h-4 w-4" />
-                            <span>2. Localização e Endereço</span>
+                            2. Localização e Morada
                         </div>
                     </AccordionTrigger>
-                    <AccordionContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                    <AccordionContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-l-2 border-primary/10 ml-2 pl-4">
                         <FormField name="endereco_cep" control={form.control} render={({ field }) => (
                             <FormItem>
                                 <FormLabel>CEP</FormLabel>
                                 <div className="relative">
-                                    <FormControl><Input {...field} onChange={e => { field.onChange(e.target.value); handleCepChange(e.target.value); }} /></FormControl>
-                                    {isCepLoading && <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin text-muted-foreground" />}
+                                    <FormControl><Input {...field} onChange={e => { field.onChange(e.target.value); handleCepChange(e.target.value); }} className="bg-background" /></FormControl>
+                                    {isCepLoading && <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-primary" />}
                                 </div>
                             </FormItem>
                         )} />
                         <FormField name="endereco_bairro" control={form.control} render={({ field }) => (
-                            <FormItem><FormLabel>Bairro</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>
+                            <FormItem><FormLabel>Bairro</FormLabel><FormControl><Input {...field} value={field.value ?? ''} className="bg-background" /></FormControl></FormItem>
                         )} />
                         <FormField name="endereco_rua" control={form.control} render={({ field }) => (
-                            <FormItem className="sm:col-span-2"><FormLabel>Logradouro / Rua</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>
+                            <FormItem className="sm:col-span-2"><FormLabel>Logradouro / Rua</FormLabel><FormControl><Input {...field} value={field.value ?? ''} className="bg-background" /></FormControl></FormItem>
                         )} />
                         <FormField name="endereco_numero" control={form.control} render={({ field }) => (
-                            <FormItem><FormLabel>Número / Complemento</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>
+                            <FormItem><FormLabel>Número / Complemento</FormLabel><FormControl><Input {...field} value={field.value ?? ''} className="bg-background" /></FormControl></FormItem>
                         )} />
                     </AccordionContent>
                   </AccordionItem>
 
-                  <AccordionItem value="academic">
-                    <AccordionTrigger className="text-primary font-bold hover:no-underline">
+                  <AccordionItem value="academic" className="border-b-0">
+                    <AccordionTrigger className="text-sm font-bold uppercase tracking-widest text-primary hover:no-underline">
                         <div className="flex items-center gap-2">
                             <GraduationCap className="h-4 w-4" />
-                            <span>3. Vínculo Académico</span>
+                            3. Vínculo Académico
                         </div>
                     </AccordionTrigger>
-                    <AccordionContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                       <FormField name="ensino" control={form.control} render={({ field }) => (<FormItem><FormLabel>Ensino</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>)} />
-                       <FormField name="serie" control={form.control} render={({ field }) => (<FormItem><FormLabel>Série / Ano</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>)} />
-                       <FormField name="classe" control={form.control} render={({ field }) => (<FormItem><FormLabel>Classe / Turma</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>)} />
-                       <FormField name="turno" control={form.control} render={({ field }) => (<FormItem><FormLabel>Turno</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>)} />
+                    <AccordionContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-l-2 border-primary/10 ml-2 pl-4">
+                       <FormField name="ensino" control={form.control} render={({ field }) => (<FormItem><FormLabel>Ensino</FormLabel><FormControl><Input {...field} value={field.value ?? ''} className="bg-background" /></FormControl></FormItem>)} />
+                       <FormField name="serie" control={form.control} render={({ field }) => (<FormItem><FormLabel>Série / Ano</FormLabel><FormControl><Input {...field} value={field.value ?? ''} className="bg-background" /></FormControl></FormItem>)} />
+                       <FormField name="classe" control={form.control} render={({ field }) => (<FormItem><FormLabel>Classe / Turma</FormLabel><FormControl><Input {...field} value={field.value ?? ''} className="bg-background" /></FormControl></FormItem>)} />
+                       <FormField name="turno" control={form.control} render={({ field }) => (<FormItem><FormLabel>Turno</FormLabel><FormControl><Input {...field} value={field.value ?? ''} className="bg-background" /></FormControl></FormItem>)} />
                     </AccordionContent>
                   </AccordionItem>
 
-                  <AccordionItem value="family">
-                    <AccordionTrigger className="text-primary font-bold hover:no-underline">
+                  <AccordionItem value="family" className="border-b-0">
+                    <AccordionTrigger className="text-sm font-bold uppercase tracking-widest text-primary hover:no-underline">
                         <div className="flex items-center gap-2">
                             <Users className="h-4 w-4" />
-                            <span>4. Família e Filiação</span>
+                            4. Filiação e Responsáveis
                         </div>
                     </AccordionTrigger>
-                    <AccordionContent className="space-y-4 pt-2">
+                    <AccordionContent className="space-y-4 pt-4 border-l-2 border-primary/10 ml-2 pl-4">
                         <FormField name="filiacao_1" control={form.control} render={({ field }) => (
-                            <FormItem><FormLabel>Filiação 1 (Mãe/Responsável)</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>
+                            <FormItem><FormLabel>Filiação 1 (Mãe/Pai/Responsável)</FormLabel><FormControl><Input {...field} value={field.value ?? ''} className="bg-background" /></FormControl></FormItem>
                         )} />
                         <FormField name="cpffiliacao1" control={form.control} render={({ field }) => (
-                            <FormItem><FormLabel>CPF da Filiação 1</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>
+                            <FormItem><FormLabel>CPF do Responsável</FormLabel><FormControl><Input {...field} value={field.value ?? ''} className="bg-background" /></FormControl></FormItem>
                         )} />
                         <FormField name="filiacao_2" control={form.control} render={({ field }) => (
-                            <FormItem><FormLabel>Filiação 2 (Pai/Responsável)</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>
+                            <FormItem><FormLabel>Filiação 2</FormLabel><FormControl><Input {...field} value={field.value ?? ''} className="bg-background" /></FormControl></FormItem>
                         )} />
                     </AccordionContent>
                   </AccordionItem>
 
-                  <AccordionItem value="others">
-                    <AccordionTrigger className="text-primary font-bold hover:no-underline">
+                  <AccordionItem value="others" className="border-b-0">
+                    <AccordionTrigger className="text-sm font-bold uppercase tracking-widest text-primary hover:no-underline">
                         <div className="flex items-center gap-2">
-                            <Info className="h-4 w-4" />
-                            <span>5. Necessidades e Benefícios</span>
+                            <ShieldAlert className="h-4 w-4" />
+                            5. Benefícios e NEE
                         </div>
                     </AccordionTrigger>
-                    <AccordionContent className="space-y-6 pt-4">
+                    <AccordionContent className="space-y-6 pt-4 border-l-2 border-primary/10 ml-2 pl-4">
                         <FormField name="nee" control={form.control} render={({ field }) => (
-                            <FormItem><FormLabel>NEE (Necessidade Educacional Especial)</FormLabel><FormControl><Input {...field} value={field.value ?? ''} placeholder="Ex: Autismo, Deficiência Visual..." /></FormControl></FormItem>
+                            <FormItem><FormLabel>Necessidade Especial (AEE)</FormLabel><FormControl><Input {...field} value={field.value ?? ''} placeholder="Descreva a NEE..." className="bg-background" /></FormControl></FormItem>
                         )} />
                         
-                        <div className="flex flex-col gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <FormField name="transporte_escolar" control={form.control} render={({ field }) => (
-                                <FormItem className="flex items-center justify-between rounded-lg border p-3">
-                                    <div className="space-y-0.5">
-                                        <FormLabel>Utiliza Transporte Escolar?</FormLabel>
-                                    </div>
-                                    <FormControl>
-                                        <Switch checked={field.value} onCheckedChange={field.onChange} />
-                                    </FormControl>
+                                <FormItem className="flex items-center justify-between rounded-lg border p-3 bg-background">
+                                    <FormLabel className="cursor-pointer">Transporte?</FormLabel>
+                                    <FormControl><Switch checked={!!field.value} onCheckedChange={field.onChange} /></FormControl>
                                 </FormItem>
                             )} />
                             
                             <FormField name="carteira_estudante" control={form.control} render={({ field }) => (
-                                <FormItem className="flex items-center justify-between rounded-lg border p-3">
-                                    <div className="space-y-0.5">
-                                        <FormLabel>Possui Carteira de Estudante?</FormLabel>
-                                    </div>
-                                    <FormControl>
-                                        <Switch checked={field.value} onCheckedChange={field.onChange} />
-                                    </FormControl>
+                                <FormItem className="flex items-center justify-between rounded-lg border p-3 bg-background">
+                                    <FormLabel className="cursor-pointer">Carteira?</FormLabel>
+                                    <FormControl><Switch checked={!!field.value} onCheckedChange={field.onChange} /></FormControl>
                                 </FormItem>
                             )} />
                         </div>
                     </AccordionContent>
                   </AccordionItem>
-
                 </Accordion>
              </ScrollArea>
 
-             <DialogFooter className="pt-6 border-t mt-4">
+             <DialogFooter className="p-6 bg-muted/20 border-t mt-auto">
                 <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>Cancelar</Button>
                 <Button type="submit" disabled={isSaving}>
                     {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                    Salvar Alterações
+                    Salvar Ficha
                 </Button>
             </DialogFooter>
           </form>
