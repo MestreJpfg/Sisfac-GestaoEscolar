@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, Heart, TrendingUp, CheckCircle2, X, FileStack, Layers, Users, Eraser, AlertTriangle, Baby } from 'lucide-react';
+import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, FileStack, Layers, Users, Eraser, AlertTriangle, Baby, CheckCircle2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Label } from './ui/label';
@@ -136,6 +136,50 @@ export default function GoodPracticesView() {
 
         return { series, classes, turnos };
     }, [allStudents, selectedSerie, selectedClasse]);
+
+    // Lógica de Cores para os Filtros
+    const getStatusStyles = (count: number, max: number) => {
+        if (count === 0) return "text-foreground font-medium";
+        if (count >= max) return "text-green-600 font-black";
+        return "text-yellow-600 font-bold";
+    };
+
+    const getSerieStatus = (serie: string) => {
+        const normSerie = normalize(serie);
+        // Encontrar todas as turmas/turnos únicos para esta série na base de alunos
+        const turmasDaSerie = new Set<string>();
+        allStudents.forEach(s => {
+            if (normalize(s.serie) === normSerie) {
+                turmasDaSerie.add(`${normalize(s.classe)}|${normalize(s.turno)}`);
+            }
+        });
+        const max = turmasDaSerie.size * 3;
+        const count = allSelections.filter(s => normalize(s.serie) === normSerie).length;
+        return getStatusStyles(count, max);
+    };
+
+    const getClasseStatus = (serie: string, classe: string) => {
+        const normSerie = normalize(serie);
+        const normClasse = normalize(classe);
+        const turnosDaClasse = new Set<string>();
+        allStudents.forEach(s => {
+            if (normalize(s.serie) === normSerie && normalize(s.classe) === normClasse) {
+                turnosDaClasse.add(normalize(s.turno));
+            }
+        });
+        const max = turnosDaClasse.size * 3;
+        const count = allSelections.filter(s => normalize(s.serie) === normSerie && normalize(s.classe) === normClasse).length;
+        return getStatusStyles(count, max);
+    };
+
+    const getTurnoStatus = (serie: string, classe: string, turno: string) => {
+        const count = allSelections.filter(s => 
+            normalize(s.serie) === normalize(serie) && 
+            normalize(s.classe) === normalize(classe) && 
+            normalize(s.turno) === normalize(turno)
+        ).length;
+        return getStatusStyles(count, 3);
+    };
 
     const segmentStats = useMemo(() => {
         const getClassesForSeries = (seriesList: string[]) => {
@@ -430,7 +474,11 @@ export default function GoodPracticesView() {
                                     <SelectValue placeholder="Escolha..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {filterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                                    {filterOptions.series.map(o => (
+                                        <SelectItem key={o} value={o} className={getSerieStatus(o)}>
+                                            {o}
+                                        </SelectItem>
+                                    ))}
                                 </SelectContent>
                             </Select>
                         </div>
@@ -441,7 +489,11 @@ export default function GoodPracticesView() {
                                     <SelectValue placeholder="Escolha..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {filterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                                    {filterOptions.classes.map(o => (
+                                        <SelectItem key={o} value={o} className={getClasseStatus(selectedSerie, o)}>
+                                            TURMA {o}
+                                        </SelectItem>
+                                    ))}
                                 </SelectContent>
                             </Select>
                         </div>
@@ -452,7 +504,11 @@ export default function GoodPracticesView() {
                                     <SelectValue placeholder="Escolha..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {filterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                                    {filterOptions.turnos.map(o => (
+                                        <SelectItem key={o} value={o} className={getTurnoStatus(selectedSerie, selectedClasse, o)}>
+                                            {o}
+                                        </SelectItem>
+                                    ))}
                                 </SelectContent>
                             </Select>
                         </div>
