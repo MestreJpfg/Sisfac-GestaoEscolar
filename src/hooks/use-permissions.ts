@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -48,13 +49,12 @@ export function usePermissions() {
 
   /**
    * Verifica se o utilizador tem uma permissão específica.
-   * Suporta o mapeamento de 'view' para 'manage' para simplificação de UI.
    */
   const hasPermission = (permission: string) => {
-    if (isAdmin) return true;
+    // Master Admins e Admins de perfil têm acesso TOTAL automático
+    if (isMasterAdmin || isAdmin) return true;
     if (!userProfile) return false;
 
-    // Se pedirmos 'view:students', verificamos se tem 'manage:students'
     const normalizedPermission = permission.startsWith('view:') 
       ? permission.replace('view:', 'manage:') 
       : permission;
@@ -76,7 +76,8 @@ export function usePermissions() {
     database: hasPermission('manage:database'),
     announcements: hasPermission('manage:announcements'),
     users: hasPermission('manage:users'),
-  }), [isAdmin, userProfile, profileDetails]);
+    ranking: hasPermission('manage:ranking'),
+  }), [isMasterAdmin, isAdmin, userProfile, profileDetails]);
 
   return {
     user,

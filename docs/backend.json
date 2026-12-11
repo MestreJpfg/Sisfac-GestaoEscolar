@@ -12,7 +12,9 @@
         "profileId": { "type": "string" },
         "customPermissions": { "type": "array", "items": { "type": "string" } },
         "profileCompleted": { "type": "boolean" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "dashboardOrder": { "type": "array", "items": { "type": "string" } },
+        "dashboardLayout": { "type": "string" }
       }
     },
     "Profile": {
@@ -29,6 +31,7 @@
             "manage:students": { "type": "boolean" },
             "manage:attendance": { "type": "boolean" },
             "manage:grades": { "type": "boolean" },
+            "manage:ranking": { "type": "boolean" },
             "manage:occurrences": { "type": "boolean" },
             "manage:transcript": { "type": "boolean" },
             "manage:announcements": { "type": "boolean" },
@@ -39,6 +42,12 @@
           }
         }
       }
+    }
+  },
+  "firestore": {
+    "good_practices/{id}": {
+      "schema": { "type": "object" },
+      "description": "Store merit and good practices student highlights."
     }
   }
 }

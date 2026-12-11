@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -9,7 +10,6 @@ service cloud.firestore {
     }
 
     // Verificação de Administradores Mestres (Acesso Total Prioritário)
-    // Usamos UID e Email para garantir que o utilizador nunca fique bloqueado
     function isMasterAdmin() {
       return isSignedIn() && (
         request.auth.uid in ['y7PUkSZf8PUnabDXfCkSl6Oh6fm1', 'bB209s1txzdabvreHR3dooVHctB2'] || 
@@ -50,7 +50,7 @@ service cloud.firestore {
       );
     }
 
-    // Regras específicas por coleção (para utilizadores não Master Admin)
+    // Regras específicas por coleção
 
     match /users/{userId} {
       allow get, create, update: if isSignedIn() && (request.auth.uid == userId || hasPermission('manage:users'));
@@ -93,6 +93,11 @@ service cloud.firestore {
 
     match /transcripts/{transcriptId} {
       allow read, list, write: if hasPermission('manage:transcript');
+    }
+
+    match /good_practices/{id} {
+      allow read, list: if isSignedIn();
+      allow write: if hasPermission('manage:ranking');
     }
   }
 }

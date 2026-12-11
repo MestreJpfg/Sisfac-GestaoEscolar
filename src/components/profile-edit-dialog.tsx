@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect } from "react";
@@ -10,13 +11,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { ScrollArea } from "./ui/scroll-area";
-import { useToast } from "@/hooks/use-toast";
 import { Checkbox } from "./ui/checkbox";
 
 const permissionKeys = [
     'manage:students',
     'manage:attendance',
     'manage:grades',
+    'manage:ranking',
     'manage:occurrences',
     'manage:transcript',
     'manage:announcements',
@@ -46,6 +47,7 @@ const allPermissions = [
     { id: 'manage:students', label: 'Gestão de Alunos (Fichas, Documentos e Listas)' },
     { id: 'manage:attendance', label: 'Gestão de Frequência (Chamada e Relatórios)' },
     { id: 'manage:grades', label: 'Gestão de Notas (Lançamento e Boletins)' },
+    { id: 'manage:ranking', label: 'Gestão de Ranking e Excelência Académica' },
     { id: 'manage:occurrences', label: 'Gestão de Ocorrências Disciplinares' },
     { id: 'manage:transcript', label: 'Gestão de Históricos Escolares' },
     { id: 'manage:announcements', label: 'Gestão de Comunicados' },
@@ -110,23 +112,23 @@ export default function ProfileEditDialog({ isOpen, onClose, profile, onSave }: 
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-lg h-[80vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>{profile?.id ? 'Editar Perfil' : 'Criar Novo Perfil'}</DialogTitle>
-          <DialogDescription>
-            Defina o nome, a descrição e as permissões unificadas para este perfil.
+          <DialogTitle className="uppercase font-black tracking-tight text-primary">{profile?.id ? 'Editar Perfil de Acesso' : 'Criar Novo Perfil'}</DialogTitle>
+          <DialogDescription className="text-xs font-bold uppercase">
+            Configure as permissões unificadas para este nível de utilizador.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col min-h-0">
              <ScrollArea className="flex-1 pr-6 -mr-6">
-               <div className="space-y-4 py-2">
+               <div className="space-y-6 py-4">
                   <FormField
                     control={form.control}
                     name="name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Nome do Perfil</FormLabel>
+                        <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Nome do Perfil</FormLabel>
                         <FormControl>
-                          <Input {...field} placeholder="Ex: Monitor(a)" />
+                          <Input {...field} placeholder="Ex: Monitor(a)" className="h-11 font-bold bg-muted/10" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -137,15 +139,15 @@ export default function ProfileEditDialog({ isOpen, onClose, profile, onSave }: 
                     name="color"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Cor do Perfil</FormLabel>
+                        <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Cor de Identificação</FormLabel>
                         <FormControl>
                             <div className="flex items-center gap-2">
-                                <Input type="color" {...field} value={field.value ?? '#808080'} className="p-1 h-10 w-14 cursor-pointer" />
+                                <Input type="color" {...field} value={field.value ?? '#808080'} className="p-1 h-11 w-16 cursor-pointer border-none" />
                                 <Input 
                                     value={field.value ?? ''} 
                                     onChange={field.onChange} 
                                     placeholder="#RRGGBB"
-                                    className="flex-1"
+                                    className="flex-1 h-11 font-mono uppercase"
                                 />
                             </div>
                         </FormControl>
@@ -158,9 +160,9 @@ export default function ProfileEditDialog({ isOpen, onClose, profile, onSave }: 
                     name="description"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Descrição</FormLabel>
+                        <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Descrição Curta</FormLabel>
                         <FormControl>
-                          <Textarea {...field} value={field.value ?? ''} placeholder="Descreva a responsabilidade deste perfil..." className="min-h-[60px]" />
+                          <Textarea {...field} value={field.value ?? ''} placeholder="Descreva a responsabilidade deste perfil..." className="min-h-[80px] bg-muted/10 resize-none" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -169,26 +171,26 @@ export default function ProfileEditDialog({ isOpen, onClose, profile, onSave }: 
 
                 <FormItem>
                     <div className="mb-4">
-                        <FormLabel className="text-base">Permissões Unificadas</FormLabel>
-                        <p className="text-xs text-muted-foreground">
-                        Cada opção abaixo concede acesso total (visualização e gestão) ao respetivo módulo.
+                        <FormLabel className="text-xs font-black uppercase text-primary">Permissões de Módulo</FormLabel>
+                        <p className="text-[10px] text-muted-foreground font-medium italic">
+                        Selecione as áreas que este perfil poderá visualizar e gerir integralmente.
                         </p>
                     </div>
-                    <div className="grid gap-3 p-4 border rounded-lg bg-muted/20">
+                    <div className="grid gap-2 p-4 border rounded-xl bg-muted/5">
                     {allPermissions.map((item) => (
                         <FormField
                             key={item.id}
                             control={form.control}
                             name={`permissions.${item.id}`}
                             render={({ field }) => (
-                                <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                                <FormItem className="flex flex-row items-center space-x-3 space-y-0 p-3 rounded-lg hover:bg-muted/20 transition-colors border-b last:border-0 border-primary/5">
                                     <FormControl>
                                         <Checkbox
                                             checked={!!field.value}
                                             onCheckedChange={field.onChange}
                                         />
                                     </FormControl>
-                                    <FormLabel className="font-normal cursor-pointer text-sm">
+                                    <FormLabel className="font-bold text-xs uppercase cursor-pointer flex-1">
                                         {item.label}
                                     </FormLabel>
                                 </FormItem>
@@ -200,9 +202,9 @@ export default function ProfileEditDialog({ isOpen, onClose, profile, onSave }: 
                 </FormItem>
                </div>
              </ScrollArea>
-             <DialogFooter className="pt-6 border-t mt-auto">
-                <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
-                <Button type="submit">Salvar Perfil</Button>
+             <DialogFooter className="pt-6 border-t mt-auto gap-2">
+                <Button type="button" variant="outline" onClick={onClose} className="h-11 px-6 font-bold uppercase text-xs">Cancelar</Button>
+                <Button type="submit" className="h-11 px-8 shadow-lg shadow-primary/20 font-bold uppercase text-xs">Salvar Definições</Button>
             </DialogFooter>
           </form>
         </Form>

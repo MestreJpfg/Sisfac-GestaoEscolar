@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo, useEffect, useState } from 'react';
@@ -73,7 +74,11 @@ export default function DashboardPage() {
   // Carregar preferências salvas do utilizador
   useEffect(() => {
     if (userProfile?.dashboardOrder) {
-        setCardOrder(userProfile.dashboardOrder as CardId[]);
+        // Garantir que novos cards adicionados ao sistema apareçam na ordem mesmo para utilizadores antigos
+        const savedOrder = userProfile.dashboardOrder as CardId[];
+        const baseOrder = ['students', 'attendance', 'ranking', 'occurrences', 'classes', 'transcript', 'database'] as CardId[];
+        const mergedOrder = [...new Set([...savedOrder, ...baseOrder])];
+        setCardOrder(mergedOrder);
     }
     if (userProfile?.dashboardLayout) {
         setLayoutMode(userProfile.dashboardLayout as DashboardLayoutMode);
@@ -195,7 +200,7 @@ export default function DashboardPage() {
         description: "Médias e Boas Práticas",
         href: '/dashboard/ranking',
         actionLabel: 'Ver Ranking',
-        show: true,
+        show: permissions.ranking,
         color: "from-yellow-600/20 to-orange-600/10"
     },
     occurrences: {
