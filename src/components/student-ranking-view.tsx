@@ -1,11 +1,10 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { useFirestore } from '@/firebase';
 import { collection, query, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Award, Download } from 'lucide-react';
+import { Loader2, Award, Download, Trophy, Medal, Search, Filter, TrendingUp } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -17,6 +16,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { Badge } from './ui/badge';
 
 interface RankedStudent {
   id: string;
@@ -28,72 +28,171 @@ interface RankedStudent {
   turno: string;
 }
 
-const RankingTable = ({ title, students, isLoading, onExport }: { title: string, students: RankedStudent[], isLoading: boolean, onExport: () => void }) => (
-    <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
-                <CardTitle>{title}</CardTitle>
-                <CardDescription>
-                    Classificação dos alunos com base na média geral de todas as disciplinas.
-                </CardDescription>
-            </div>
-            {!isLoading && students.length > 0 && (
-                <Button variant="outline" size="sm" onClick={onExport} className="flex-shrink-0">
-                    <Download className="mr-2 h-4 w-4" />
-                    Exportar PDF
-                </Button>
-            )}
-        </CardHeader>
-        <CardContent>
-            {isLoading ? (
-                <div className="flex justify-center items-center h-64">
-                    <Loader2 className="w-8 h-8 animate-spin" />
-                </div>
-            ) : (
-                <div className="border rounded-md">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead className="w-16 text-center">Pos.</TableHead>
-                                <TableHead>Aluno</TableHead>
-                                <TableHead className="hidden sm:table-cell">Turma</TableHead>
-                                <TableHead className="text-right">Média Final</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {students.map((student, index) => {
-                                const rank = index + 1;
-                                const medalColor =
-                                    rank === 1 ? 'text-yellow-500' :
-                                    rank === 2 ? 'text-gray-400' :
-                                    rank === 3 ? 'text-yellow-700' : '';
+/**
+ * Desenha o rodapé oficial padrão em uma página do jsPDF.
+ */
+const drawOfficialFooter = (doc: jsPDF) => {
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 10;
+    const footerY = pageHeight - 15;
 
-                                return (
-                                    <TableRow key={student.id}>
-                                        <TableCell className="text-center font-bold">
-                                           <div className="flex items-center justify-center gap-2">
-                                              <span>{rank}º</span>
-                                              {rank <= 3 && <Award className={cn("h-5 w-5", medalColor)} />}
-                                           </div>
-                                        </TableCell>
-                                        <TableCell className="font-medium">{student.name}</TableCell>
-                                        <TableCell className="hidden sm:table-cell">{student.turma}</TableCell>
-                                        <TableCell className="text-right font-semibold">{student.average.toFixed(2)}</TableCell>
+    doc.setFillColor(0, 133, 127);
+    doc.rect(margin, footerY, (pageWidth - 2 * margin) * 0.8, 1.5, 'F');
+    doc.setFillColor(243, 138, 0);
+    doc.rect(margin + (pageWidth - 2 * margin) * 0.8, footerY, (pageWidth - 2 * margin) * 0.2, 1.5, 'F');
+
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'bold');
+    doc.text('EDUCAÇÃO', margin, footerY + 5);
+    
+    doc.setFontSize(6.5);
+    doc.text('ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', margin + 22, footerY + 5);
+};
+
+const PodiumCard = ({ student, rank }: { student: RankedStudent, rank: number }) => {
+    const config = {
+        1: { color: 'text-yellow-500', bg: 'bg-yellow-500/5', border: 'border-yellow-500/20', label: '1º Lugar', icon: Trophy },
+        2: { color: 'text-gray-400', bg: 'bg-gray-400/5', border: 'border-gray-400/20', label: '2º Lugar', icon: Medal },
+        3: { color: 'text-orange-600', bg: 'bg-orange-600/5', border: 'border-orange-600/20', label: '3º Lugar', icon: Medal },
+    }[rank as 1|2|3];
+
+    if (!config) return null;
+    const Icon = config.icon;
+
+    return (
+        <Card className={cn("relative overflow-hidden border-2 transition-all hover:shadow-lg", config.border, config.bg)}>
+            <div className="p-4 flex flex-col items-center text-center space-y-2">
+                <div className={cn("p-3 rounded-full bg-background shadow-sm border", config.border)}>
+                    <Icon className={cn("h-8 w-8", config.color)} />
+                </div>
+                <div className="space-y-1">
+                    <p className={cn("text-[10px] font-black uppercase tracking-widest", config.color)}>{config.label}</p>
+                    <h3 className="font-bold text-sm uppercase leading-tight line-clamp-1">{student.name}</h3>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase">{student.turma}</p>
+                </div>
+                <div className="pt-2">
+                    <Badge variant="outline" className={cn("text-lg font-black border-none px-0", config.color)}>
+                        {student.average.toFixed(2).replace('.', ',')}
+                    </Badge>
+                </div>
+            </div>
+        </Card>
+    );
+};
+
+const RankingTable = ({ title, students, isLoading, onExport }: { title: string, students: RankedStudent[], isLoading: boolean, onExport: () => void }) => {
+    const top3 = students.slice(0, 3);
+    const others = students.slice(3);
+
+    return (
+        <div className="space-y-6 animate-in fade-in duration-500">
+            {students.length > 0 && !isLoading && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {top3[0] && <div className="sm:order-2"><PodiumCard student={top3[0]} rank={1} /></div>}
+                    {top3[1] && <div className="sm:order-1"><PodiumCard student={top3[1]} rank={2} /></div>}
+                    {top3[2] && <div className="sm:order-3"><PodiumCard student={top3[2]} rank={3} /></div>}
+                </div>
+            )}
+
+            <Card className="border-primary/10 shadow-sm overflow-hidden">
+                <CardHeader className="bg-muted/30 border-b flex flex-col sm:flex-row items-center justify-between space-y-4 sm:space-y-0">
+                    <div className="space-y-1">
+                        <CardTitle className="text-lg flex items-center gap-2">
+                            <TrendingUp className="h-5 w-5 text-primary" />
+                            {title}
+                        </CardTitle>
+                        <CardDescription className="text-xs uppercase font-bold tracking-tight">
+                            Ordenado por Rendimento Global
+                        </CardDescription>
+                    </div>
+                    {!isLoading && students.length > 0 && (
+                        <Button variant="outline" size="sm" onClick={onExport} className="h-9 px-4 font-bold uppercase text-[10px] tracking-widest shadow-sm">
+                            <Download className="mr-2 h-4 w-4" />
+                            Gerar Relatório PDF
+                        </Button>
+                    )}
+                </CardHeader>
+                <CardContent className="p-0">
+                    {isLoading ? (
+                        <div className="flex flex-col justify-center items-center h-64 space-y-4">
+                            <Loader2 className="w-10 h-10 animate-spin text-primary opacity-20" />
+                            <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Processando médias...</p>
+                        </div>
+                    ) : students.length > 0 ? (
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader className="bg-muted/50">
+                                    <TableRow>
+                                        <TableHead className="w-20 text-center font-black uppercase text-[10px]">Posição</TableHead>
+                                        <TableHead className="font-black uppercase text-[10px]">Aluno / Unidade</TableHead>
+                                        <TableHead className="hidden sm:table-cell font-black uppercase text-[10px]">Turma / Turno</TableHead>
+                                        <TableHead className="text-right pr-6 font-black uppercase text-[10px]">Média Geral</TableHead>
                                     </TableRow>
-                                );
-                            })}
-                        </TableBody>
-                    </Table>
-                </div>
-            )}
-             { !isLoading && students.length === 0 && (
-                <div className="text-center py-16 text-muted-foreground">
-                    Nenhum aluno com notas válidas encontrado para a seleção atual.
-                </div>
-            )}
-        </CardContent>
-    </Card>
-);
+                                </TableHeader>
+                                <TableBody>
+                                    {students.map((student, index) => {
+                                        const rank = index + 1;
+                                        const isTop3 = rank <= 3;
+                                        
+                                        return (
+                                            <TableRow key={student.id} className={cn("group transition-colors", isTop3 && "bg-primary/5")}>
+                                                <TableCell className="text-center py-4">
+                                                   <div className="flex items-center justify-center">
+                                                      <span className={cn(
+                                                          "h-8 w-8 rounded-full flex items-center justify-center text-xs font-black border-2",
+                                                          rank === 1 ? "bg-yellow-500 border-yellow-600 text-white shadow-md shadow-yellow-500/20" :
+                                                          rank === 2 ? "bg-gray-300 border-gray-400 text-gray-700" :
+                                                          rank === 3 ? "bg-orange-400 border-orange-500 text-white" :
+                                                          "bg-muted border-border text-muted-foreground"
+                                                      )}>
+                                                        {rank}º
+                                                      </span>
+                                                   </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex flex-col">
+                                                        <span className="font-bold text-sm uppercase group-hover:text-primary transition-colors">{student.name}</span>
+                                                        <span className="text-[9px] text-muted-foreground uppercase font-medium">INEP: 23070188</span>
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="hidden sm:table-cell">
+                                                    <div className="flex flex-col">
+                                                        <span className="text-xs font-bold uppercase">{student.serie} {student.classe}</span>
+                                                        <span className="text-[9px] text-muted-foreground uppercase">{student.turno}</span>
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="text-right pr-6">
+                                                    <span className={cn(
+                                                        "text-lg font-black font-mono",
+                                                        student.average >= 9 ? "text-primary" : 
+                                                        student.average >= 7 ? "text-foreground" : "text-orange-600"
+                                                    )}>
+                                                        {student.average.toFixed(2).replace('.', ',')}
+                                                    </span>
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    })}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    ) : (
+                        <div className="text-center py-20 flex flex-col items-center space-y-4">
+                            <Search className="h-16 w-16 text-muted-foreground opacity-10" />
+                            <p className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Nenhum dado acadêmico disponível para este filtro.</p>
+                        </div>
+                    )}
+                    <div className="p-4 bg-muted/20 border-t flex justify-between items-center text-[9px] font-black uppercase text-muted-foreground tracking-widest">
+                        <span>Total Analisado: {students.length} Estudantes</span>
+                        <span className="italic">* Cálculo baseado na média simples de todos os componentes curriculares.</span>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
+};
 
 export default function StudentRankingView() {
     const firestore = useFirestore();
@@ -120,7 +219,7 @@ export default function StudentRankingView() {
                 setAllStudents(studentsData);
             } catch (error) {
                 console.error("Error fetching students for ranking:", error);
-                toast({ variant: "destructive", title: "Erro ao carregar alunos" });
+                toast({ variant: "destructive", title: "Erro de Conexão", description: "Não foi possível carregar os dados de avaliação." });
             } finally {
                 setIsLoading(false);
             }
@@ -138,7 +237,7 @@ export default function StudentRankingView() {
 
         allStudents.forEach(student => {
             const studentSerie = student.serie?.toUpperCase();
-            if (!studentSerie) return;
+            if (!studentSerie || student.status === 'TRANSFERIDO') return;
 
             const average = calculateAnnualAverage(student.boletim?.[currentYear]);
             if (average > 0) {
@@ -173,7 +272,6 @@ export default function StudentRankingView() {
         let students = fundamental1;
         if (filtersFund1.serie !== 'all') students = students.filter(s => s.serie === filtersFund1.serie);
         const classes = getUniqueValues('classe', students);
-        if (filtersFund1.classe !== 'all') students = students.filter(s => s.classe === filtersFund1.classe);
         const turnos = getUniqueValues('turno', students);
         const series = getUniqueValues('serie', fundamental1);
         return { series, classes, turnos };
@@ -183,7 +281,6 @@ export default function StudentRankingView() {
         let students = fundamental2;
         if (filtersFund2.serie !== 'all') students = students.filter(s => s.serie === filtersFund2.serie);
         const classes = getUniqueValues('classe', students);
-        if (filtersFund2.classe !== 'all') students = students.filter(s => s.classe === filtersFund2.classe);
         const turnos = getUniqueValues('turno', students);
         const series = getUniqueValues('serie', fundamental2);
         return { series, classes, turnos };
@@ -193,38 +290,39 @@ export default function StudentRankingView() {
         const doc = new jsPDF();
         const timestamp = format(new Date(), "dd/MM/yyyy HH:mm", { locale: ptBR });
 
-        doc.setFontSize(14);
+        doc.setFontSize(10);
         doc.setFont('helvetica', 'bold');
         doc.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', doc.internal.pageSize.getWidth() / 2, 12, { align: 'center' });
         
-        doc.setFontSize(12);
-        doc.text(title, doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
+        doc.setFontSize(14);
+        doc.text(title.toUpperCase(), doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
         
-        doc.setFontSize(9);
+        doc.setFontSize(8);
         doc.setFont('helvetica', 'normal');
-        doc.text(`Ano Letivo: ${currentYear} | Filtros: ${filterText}`, 14, 28);
-        doc.text(`Gerado em: ${timestamp}`, doc.internal.pageSize.getWidth() - 14, 28, { align: 'right' });
+        doc.text(`CICLO LETIVO: ${currentYear} | FILTROS APLICADOS: ${filterText.toUpperCase()}`, 14, 28);
+        doc.text(`GERADO EM: ${timestamp}`, doc.internal.pageSize.getWidth() - 14, 28, { align: 'right' });
 
         const body = students.map((s, i) => [
             `${i + 1}º`,
-            s.name,
-            s.turma,
+            s.name.toUpperCase(),
+            `${s.serie} ${s.classe} (${s.turno})`.toUpperCase(),
             s.average.toFixed(2).replace('.', ',')
         ]);
 
         autoTable(doc, {
             startY: 32,
-            head: [['Pos.', 'Nome do Aluno', 'Turma', 'Média Final']],
+            head: [['POS.', 'NOME DO ALUNO', 'TURMA / TURNO', 'MÉDIA']],
             body: body,
-            theme: 'striped',
-            headStyles: { fillColor: [30, 136, 229], textColor: [255, 255, 255], fontStyle: 'bold' },
-            styles: { fontSize: 9, cellPadding: 2 },
+            theme: 'grid',
+            headStyles: { fillColor: [170, 100, 30], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8, halign: 'center' },
+            styles: { fontSize: 8, cellPadding: 2 },
             columnStyles: {
                 0: { halign: 'center', cellWidth: 15 },
                 1: { halign: 'left' },
                 2: { halign: 'left' },
-                3: { halign: 'right', cellWidth: 25 }
-            }
+                3: { halign: 'center', cellWidth: 20, fontStyle: 'bold' }
+            },
+            didDrawPage: () => drawOfficialFooter(doc)
         });
 
         doc.save(`Ranking_${title.replace(/\s+/g, '_')}_${currentYear}.pdf`);
@@ -235,7 +333,7 @@ export default function StudentRankingView() {
         if (f.serie !== 'all') parts.push(`Série: ${f.serie}`);
         if (f.classe !== 'all') parts.push(`Turma: ${f.classe}`);
         if (f.turno !== 'all') parts.push(`Turno: ${f.turno}`);
-        return parts.length > 0 ? parts.join(', ') : 'Todos';
+        return parts.length > 0 ? parts.join(' | ') : 'Geral';
     };
 
     const filteredFund1 = useMemo(() => 
@@ -253,73 +351,109 @@ export default function StudentRankingView() {
         ), [fundamental2, filtersFund2]);
 
     return (
-        <Tabs defaultValue="fund1" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="fund1">3º ao 5º Ano</TabsTrigger>
-                <TabsTrigger value="fund2">6º ao 9º Ano</TabsTrigger>
-            </TabsList>
-            <TabsContent value="fund1" className="mt-6 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    <Select value={filtersFund1.serie} onValueChange={v => setFiltersFund1({ serie: v, classe: 'all', turno: 'all' })}>
-                        <SelectTrigger><SelectValue placeholder="Série..." /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todas as Séries (3º ao 5º)</SelectItem>
-                            {filterOptionsFund1.series.map(serie => <SelectItem key={serie} value={serie}>{serie}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                    <Select value={filtersFund1.classe} onValueChange={v => setFiltersFund1(f => ({...f, classe: v, turno: 'all'}))} disabled={filtersFund1.serie === 'all'}>
-                        <SelectTrigger><SelectValue placeholder="Turma..." /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todas as Turmas</SelectItem>
-                            {filterOptionsFund1.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                    <Select value={filtersFund1.turno} onValueChange={v => setFiltersFund1(f => ({...f, turno: v}))} disabled={filtersFund1.classe === 'all'}>
-                        <SelectTrigger><SelectValue placeholder="Turno..." /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todos os Turnos</SelectItem>
-                             {filterOptionsFund1.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <RankingTable 
-                    title="Ranking Fundamental I" 
-                    students={filteredFund1} 
-                    isLoading={isLoading} 
-                    onExport={() => handleExportPDF("Ranking Fundamental I", filteredFund1, getFilterText(filtersFund1))}
-                />
-            </TabsContent>
-            <TabsContent value="fund2" className="mt-6 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    <Select value={filtersFund2.serie} onValueChange={v => setFiltersFund2({ serie: v, classe: 'all', turno: 'all' })}>
-                        <SelectTrigger><SelectValue placeholder="Série..." /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todas as Séries (6º ao 9º)</SelectItem>
-                            {filterOptionsFund2.series.map(serie => <SelectItem key={serie} value={serie}>{serie}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                     <Select value={filtersFund2.classe} onValueChange={v => setFiltersFund2(f => ({...f, classe: v, turno: 'all'}))} disabled={filtersFund2.serie === 'all'}>
-                        <SelectTrigger><SelectValue placeholder="Turma..." /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todas as Turmas</SelectItem>
-                            {filterOptionsFund2.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                    <Select value={filtersFund2.turno} onValueChange={v => setFiltersFund2(f => ({...f, turno: v}))} disabled={filtersFund2.classe === 'all'}>
-                        <SelectTrigger><SelectValue placeholder="Turno..." /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todos os Turnos</SelectItem>
-                             {filterOptionsFund2.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <RankingTable 
-                    title="Ranking Fundamental II" 
-                    students={filteredFund2} 
-                    isLoading={isLoading} 
-                    onExport={() => handleExportPDF("Ranking Fundamental II", filteredFund2, getFilterText(filtersFund2))}
-                />
-            </TabsContent>
-        </Tabs>
+        <div className="space-y-8">
+            <Tabs defaultValue="fund1" className="w-full">
+                <TabsList className="grid w-full grid-cols-2 max-w-md mx-auto h-12 bg-muted/50 p-1 mb-8">
+                    <TabsTrigger value="fund1" className="data-[state=active]:bg-primary data-[state=active]:text-white font-black uppercase text-[10px] tracking-widest">
+                        Ensino Fundamental I
+                    </TabsTrigger>
+                    <TabsTrigger value="fund2" className="data-[state=active]:bg-primary data-[state=active]:text-white font-black uppercase text-[10px] tracking-widest">
+                        Ensino Fundamental II
+                    </TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="fund1" className="space-y-6">
+                    <Card className="border-primary/5 shadow-none bg-muted/10">
+                        <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                            <div className="space-y-1.5">
+                                <label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Filtrar por Série</label>
+                                <Select value={filtersFund1.serie} onValueChange={v => setFiltersFund1({ serie: v, classe: 'all', turno: 'all' })}>
+                                    <SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Série..." /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todas as Séries</SelectItem>
+                                        {filterOptionsFund1.series.map(serie => <SelectItem key={serie} value={serie}>{serie}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Filtrar por Turma</label>
+                                <Select value={filtersFund1.classe} onValueChange={v => setFiltersFund1(f => ({...f, classe: v, turno: 'all'}))} disabled={filtersFund1.serie === 'all'}>
+                                    <SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Turma..." /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todas as Turmas</SelectItem>
+                                        {filterOptionsFund1.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Filtrar por Turno</label>
+                                <Select value={filtersFund1.turno} onValueChange={v => setFiltersFund1(f => ({...f, turno: v}))} disabled={filtersFund1.classe === 'all'}>
+                                    <SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Turno..." /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todos os Turnos</SelectItem>
+                                         {filterOptionsFund1.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <Button variant="ghost" onClick={() => setFiltersFund1({ serie: 'all', classe: 'all', turno: 'all' })} className="h-10 text-[9px] font-black uppercase">
+                                <Medal className="h-4 w-4 mr-2" /> Redefinir Ranking
+                            </Button>
+                        </CardContent>
+                    </Card>
+                    <RankingTable 
+                        title="Ranking Fundamental I (3º ao 5º Ano)" 
+                        students={filteredFund1} 
+                        isLoading={isLoading} 
+                        onExport={() => handleExportPDF("Ranking Fundamental I", filteredFund1, getFilterText(filtersFund1))}
+                    />
+                </TabsContent>
+
+                <TabsContent value="fund2" className="space-y-6">
+                    <Card className="border-primary/5 shadow-none bg-muted/10">
+                        <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                            <div className="space-y-1.5">
+                                <label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Filtrar por Série</label>
+                                <Select value={filtersFund2.serie} onValueChange={v => setFiltersFund2({ serie: v, classe: 'all', turno: 'all' })}>
+                                    <SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Série..." /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todas as Séries</SelectItem>
+                                        {filterOptionsFund2.series.map(serie => <SelectItem key={serie} value={serie}>{serie}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                             <div className="space-y-1.5">
+                                <label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Filtrar por Turma</label>
+                                <Select value={filtersFund2.classe} onValueChange={v => setFiltersFund2(f => ({...f, classe: v, turno: 'all'}))} disabled={filtersFund2.serie === 'all'}>
+                                    <SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Turma..." /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todas as Turmas</SelectItem>
+                                        {filterOptionsFund2.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Filtrar por Turno</label>
+                                <Select value={filtersFund2.turno} onValueChange={v => setFiltersFund2(f => ({...f, turno: v}))} disabled={filtersFund2.classe === 'all'}>
+                                    <SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Turno..." /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todos os Turnos</SelectItem>
+                                         {filterOptionsFund2.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <Button variant="ghost" onClick={() => setFiltersFund2({ serie: 'all', classe: 'all', turno: 'all' })} className="h-10 text-[9px] font-black uppercase">
+                                <Medal className="h-4 w-4 mr-2" /> Redefinir Ranking
+                            </Button>
+                        </CardContent>
+                    </Card>
+                    <RankingTable 
+                        title="Ranking Fundamental II (6º ao 9º Ano)" 
+                        students={filteredFund2} 
+                        isLoading={isLoading} 
+                        onExport={() => handleExportPDF("Ranking Fundamental II", filteredFund2, getFilterText(filtersFund2))}
+                    />
+                </TabsContent>
+            </Tabs>
+        </div>
     );
 }
