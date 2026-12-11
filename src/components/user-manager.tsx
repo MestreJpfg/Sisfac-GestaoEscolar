@@ -11,7 +11,7 @@ import { Input } from './ui/input';
 import { Card, CardContent } from './ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Button } from './ui/button';
-import { X, Search, Loader2, Filter, UserCog, UserPlus } from 'lucide-react';
+import { X, Search, Loader2, Filter, UserCog, UserPlus, Trash2 } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-debounce';
 import type { SortConfig } from './user-table';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
