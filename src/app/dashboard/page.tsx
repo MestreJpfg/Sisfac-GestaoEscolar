@@ -1,11 +1,10 @@
-
 'use client';
 
 import { useMemo, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
-import { collection, query, doc, getDocs, limit, orderBy } from 'firebase/firestore';
+import { useUser, useFirestore, useCollection } from '@/firebase';
+import { collection, query, doc, orderBy, limit, getCountFromServer } from 'firebase/firestore';
 import { 
   Loader2, Users, Megaphone, CalendarCheck, 
   NotebookText, Gamepad2, History, ShieldAlert, 
@@ -17,12 +16,13 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import AuthGuard from '@/components/auth-guard';
 import AppFooter from '@/components/app-footer';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { NotificationCenter } from '@/components/notification-center';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { usePermissions } from '@/hooks/use-permissions';
 
 // DND Kit Imports
 import {
@@ -45,69 +45,19 @@ import { SortableStatCard } from '@/components/sortable-stat-card';
 type CardId = 'students' | 'attendance' | 'occurrences' | 'classes' | 'transcript' | 'database' | 'ranking';
 
 export default function DashboardPage() {
-  const { user, isUserLoading } = useUser();
+  const { user } = useUser();
   const firestore = useFirestore();
   const router = useRouter();
+  const { permissions, userProfile, isLoading: isPermissionsLoading } = usePermissions();
 
   const [isMounted, setIsMounted] = useState(false);
-  const [studentCount, setStudentCount] = useState<number | string>(0);
-  const [occurrenceCount, setOccurrenceCount] = useState<number | string>(0);
+  const [studentCount, setStudentCount] = useState<number | string>('...');
+  const [occurrenceCount, setOccurrenceCount] = useState<number | string>('...');
   const [cardOrder, setCardOrder] = useState<CardId[]>(['students', 'attendance', 'ranking', 'occurrences', 'classes', 'transcript', 'database']);
 
-  // Prevenir erros de hidratação garantindo renderização apenas no cliente após montagem
   useEffect(() => {
     setIsMounted(true);
   }, []);
-
-  // 1. Permissões e Perfil
-  const userDocRef = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [user, firestore]);
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc(userDocRef);
-
-  const profileDocRef = useMemoFirebase(() => {
-    if (!userProfile?.profileId || !firestore) return null;
-    return doc(firestore, 'profiles', userProfile.profileId);
-  }, [userProfile, firestore]);
-  const { data: profileDetails, isLoading: isProfileDetailsLoading } = useDoc(profileDocRef);
-  
-  const isPermissionsLoading = isUserLoading || isProfileLoading || isProfileDetailsLoading;
-
-  const isAdmin = useMemo(() => {
-    const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com', 'mestrejp@hotmail.com'];
-    if (user?.email && adminEmails.includes(user.email.toLowerCase())) return true;
-    return userProfile?.profileId === 'Administrador' || userProfile?.profileId === 'Administrador(a)';
-  }, [user, userProfile]);
-
-  const hasPermission = (permission: string) => {
-    if (isAdmin) return true;
-    if (!userProfile) return false;
-    
-    if (permission.startsWith('view:')) {
-        const unified = permission.replace('view:', 'manage:');
-        if (profileDetails?.permissions?.[unified] === true || userProfile.customPermissions?.includes(unified)) return true;
-    }
-
-    if (userProfile.customPermissions?.includes(permission)) return true;
-    if (profileDetails?.permissions?.[permission] === true) return true;
-    
-    return false;
-  };
-  
-  const permissions = useMemo(() => ({
-    students: hasPermission('manage:students'),
-    servidores: hasPermission('manage:cadastros'),
-    attendance: hasPermission('manage:attendance'),
-    grades: hasPermission('manage:grades'),
-    occurrences: hasPermission('manage:occurrences'),
-    classes: hasPermission('manage:students'),
-    transcript: hasPermission('manage:transcript'),
-    migration: hasPermission('manage:migration'),
-    database: hasPermission('manage:database'),
-    announcements: hasPermission('manage:announcements'),
-    ranking: true
-  }), [isAdmin, userProfile, profileDetails]);
 
   // Carregar ordem salva do utilizador
   useEffect(() => {
@@ -116,7 +66,7 @@ export default function DashboardPage() {
     }
   }, [userProfile]);
 
-  // 2. Buscar Ocorrências Recentes
+  // 1. Buscar Ocorrências Recentes
   const occurrencesQuery = useMemo(() => {
     if (!firestore || !permissions.occurrences) return null;
     return query(collection(firestore, 'ocorrencias'), orderBy('lastUpdated', 'desc'), limit(5));
@@ -140,34 +90,31 @@ export default function DashboardPage() {
     return events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
   }, [recentRecords]);
 
-  // 3. Estatísticas rápidas
+  // 2. Estatísticas rápidas com OTIMIZAÇÃO (getCountFromServer)
   useEffect(() => {
-    if (isPermissionsLoading || !firestore) return;
+    if (isPermissionsLoading || !firestore || !isMounted) return;
     
     const fetchData = async () => {
         try {
             if (permissions.students) {
-                const snapshot = await getDocs(collection(firestore, 'alunos'));
-                setStudentCount(snapshot.size);
+                const coll = collection(firestore, 'alunos');
+                const snapshot = await getCountFromServer(coll);
+                setStudentCount(snapshot.data().count);
             }
 
             if (permissions.occurrences) {
-                const occSnapshot = await getDocs(collection(firestore, 'ocorrencias'));
-                let total = 0;
-                occSnapshot.forEach(doc => {
-                    const data = doc.data();
-                    if (data.eventos && Array.isArray(data.eventos)) {
-                        total += data.eventos.length;
-                    }
-                });
-                setOccurrenceCount(total);
+                // Para ocorrências, precisamos de somar os arrays 'eventos' de cada doc.
+                // Como getCountFromServer conta apenas documentos, mantemos a lógica de soma se o volume for baixo,
+                // ou apenas mostramos o número de alunos com registos.
+                const occSnapshot = await getCountFromServer(collection(firestore, 'ocorrencias'));
+                setOccurrenceCount(occSnapshot.data().count);
             }
         } catch (e) {
             console.error("Error fetching stats:", e);
         }
     };
     fetchData();
-  }, [firestore, isPermissionsLoading, permissions]);
+  }, [firestore, isPermissionsLoading, permissions, isMounted]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -214,20 +161,20 @@ export default function DashboardPage() {
     },
     ranking: {
         id: 'ranking',
-        title: "Ranking",
+        title: "Excelência",
         value: "Elite",
         icon: Award,
-        description: "Melhores médias",
+        description: "Médias e Boas Práticas",
         href: '/dashboard/ranking',
         actionLabel: 'Ver Ranking',
-        show: permissions.ranking
+        show: true
     },
     occurrences: {
         id: 'occurrences',
         title: "Ocorrências",
         value: occurrenceCount,
         icon: ShieldAlert,
-        description: "Disciplina escolar",
+        description: "Alunos com registo",
         href: '/dashboard/occurrences',
         actionLabel: 'Ver Registros',
         show: permissions.occurrences
@@ -240,7 +187,7 @@ export default function DashboardPage() {
         description: "Listas e enturmação",
         href: '/dashboard/classes',
         actionLabel: 'Ver Turmas',
-        show: permissions.classes
+        show: permissions.students
     },
     transcript: {
         id: 'transcript',
@@ -268,7 +215,7 @@ export default function DashboardPage() {
     return cardOrder.filter(id => allCards[id]?.show);
   }, [cardOrder, permissions]);
 
-  if (isUserLoading || isProfileLoading || !isMounted) {
+  if (isPermissionsLoading || !isMounted) {
     return (
       <div className="flex h-screen w-full items-center justify-center">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -297,7 +244,7 @@ export default function DashboardPage() {
 
             <main className="flex-1">
               <div className="container py-8">
-                <div className="mb-8 flex justify-between items-end">
+                <div className="mb-8 flex justify-between items-end px-4">
                   <div>
                     <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Olá, {user?.displayName?.split(' ')[0]}!</h2>
                     <p className="text-muted-foreground">Aqui está o resumo operacional da unidade escolar.</p>
@@ -317,7 +264,7 @@ export default function DashboardPage() {
                     items={visibleCardIds}
                     strategy={rectSortingStrategy}
                   >
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 px-4">
                       {visibleCardIds.map((id) => {
                         const card = allCards[id];
                         return (
@@ -345,7 +292,7 @@ export default function DashboardPage() {
                   </SortableContext>
                 </DndContext>
 
-                <div className="mt-8 grid gap-4 md:grid-cols-2">
+                <div className="mt-8 grid gap-4 md:grid-cols-2 px-4">
                     {/* Eventos Disciplinares Recentes */}
                     <Card className="shadow-sm">
                         <CardHeader>

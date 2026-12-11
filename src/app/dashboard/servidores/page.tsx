@@ -1,6 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import AuthGuard from "@/components/auth-guard";
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -11,40 +10,11 @@ import AppFooter from '@/components/app-footer';
 import ServidorForm from '@/components/servidor-form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ServidorDataView from '@/components/servidor-data-view';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { usePermissions } from '@/hooks/use-permissions';
 
 export default function ServidoresPage() {
     const router = useRouter();
-    const { user, isUserLoading } = useUser();
-    const firestore = useFirestore();
-
-    const userDocRef = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
-        return doc(firestore, 'users', user.uid);
-    }, [user, firestore]);
-    const { data: userProfile, isLoading: isProfileLoading } = useDoc(userDocRef);
-
-    const profileDocRef = useMemoFirebase(() => {
-        if (!userProfile?.profileId || !firestore) return null;
-        return doc(firestore, 'profiles', userProfile.profileId);
-    }, [userProfile, firestore]);
-    const { data: profileDetails, isLoading: isProfileDetailsLoading } = useDoc(profileDocRef);
-
-    const isPermissionsLoading = isUserLoading || isProfileLoading || isProfileDetailsLoading;
-
-    const canManageCadastros = useMemo(() => {
-        if (isPermissionsLoading || !userProfile || !firestore) return false;
-        
-        if (userProfile.profileId === 'Administrador' || userProfile.profileId === 'Administrador(a)') {
-            return true;
-        }
-        
-        const hasCustomPermission = userProfile.customPermissions?.includes('manage:cadastros');
-        const hasProfilePermission = profileDetails?.permissions?.['manage:cadastros'] === true;
-        
-        return hasCustomPermission || hasProfilePermission;
-    }, [userProfile, profileDetails, isPermissionsLoading, firestore]);
+    const { permissions, isLoading } = usePermissions();
 
     return (
         <AuthGuard>
@@ -71,12 +41,12 @@ export default function ServidoresPage() {
 
                 <main className="flex-1 py-8">
                     <div className="container">
-                       {isPermissionsLoading ? (
+                       {isLoading ? (
                            <div className="flex h-64 flex-col items-center justify-center space-y-4">
                                <Loader2 className="h-12 w-12 animate-spin text-primary" />
                                <p className="text-muted-foreground">A verificar permissões...</p>
                            </div>
-                       ) : canManageCadastros ? (
+                       ) : permissions.servidores ? (
                            <Tabs defaultValue="visualizar" className="w-full">
                               <TabsList className="grid w-full grid-cols-2 max-w-lg mx-auto">
                                 <TabsTrigger value="visualizar">Visualizar Servidores</TabsTrigger>

@@ -1,10 +1,8 @@
 'use client';
 
-import { useMemo } from 'react';
-import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { signOut } from 'firebase/auth';
-import { doc } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,26 +16,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { LogOut, User as UserIcon, Database } from "lucide-react";
 import Link from 'next/link';
+import { usePermissions } from '@/hooks/use-permissions';
 
 export function UserNav() {
-  const { user } = useUser();
   const auth = useAuth();
-  const firestore = useFirestore();
   const router = useRouter();
-
-  const userDocRef = useMemoFirebase(() => {
-      if (!user || !firestore) return null;
-      return doc(firestore, 'users', user.uid);
-  }, [user, firestore]);
-
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc(userDocRef);
-
-  const profileDocRef = useMemoFirebase(() => {
-    if (!userProfile?.profileId || !firestore) return null;
-    return doc(firestore, 'profiles', userProfile.profileId);
-  }, [userProfile, firestore]);
-
-  const { data: profileDetails, isLoading: isProfileDetailsLoading } = useDoc(profileDocRef);
+  const { user, permissions, isLoading } = usePermissions();
 
   const handleLogout = async () => {
     if (auth) {
@@ -45,28 +29,6 @@ export function UserNav() {
     }
     router.push('/login');
   };
-
-  const isPermissionsLoading = isProfileLoading || isProfileDetailsLoading;
-  
-  const hasPermission = (permission: string) => {
-    if (isPermissionsLoading || !userProfile || !firestore) return false;
-    
-    if (userProfile.profileId === 'Administrador' || userProfile.profileId === 'Administrador(a)') {
-      return true;
-    }
-    
-    if (profileDetails?.permissions?.[permission]) {
-      return true;
-    }
-    
-    if (userProfile.customPermissions?.includes(permission)) {
-      return true;
-    }
-
-    return false;
-  };
-  
-  const canManageDatabase = useMemo(() => hasPermission('manage:database'), [userProfile, profileDetails, isPermissionsLoading]);
 
   if (!user) {
     return null;
@@ -103,14 +65,14 @@ export function UserNav() {
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <Link href="/profile" passHref>
-            <DropdownMenuItem>
+            <DropdownMenuItem className="cursor-pointer">
               <UserIcon className="mr-2 h-4 w-4" />
               <span>Perfil</span>
             </DropdownMenuItem>
           </Link>
-          {canManageDatabase && (
+          {!isLoading && permissions.database && (
             <Link href="/dashboard/database" passHref>
-              <DropdownMenuItem>
+              <DropdownMenuItem className="cursor-pointer">
                 <Database className="mr-2 h-4 w-4" />
                 <span>Administração</span>
               </DropdownMenuItem>
@@ -118,7 +80,7 @@ export function UserNav() {
           )}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={handleLogout}>
+        <DropdownMenuItem onClick={handleLogout} className="cursor-pointer">
           <LogOut className="mr-2 h-4 w-4" />
           <span>Sair</span>
         </DropdownMenuItem>
