@@ -10,7 +10,7 @@ import {
   Loader2, Users, Megaphone, CalendarCheck, 
   NotebookText, Gamepad2, History, ShieldAlert, 
   Briefcase, LayoutGrid, FileText, GitBranch, Database, GripVertical,
-  Award, UserCog, LayoutTemplate, LayoutList, Layout
+  Award, UserCog, LayoutTemplate, LayoutList, Layout, Zap, Star
 } from 'lucide-react';
 import { UserNav } from '@/components/user-nav';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -50,6 +50,7 @@ import {
   rectSortingStrategy,
 } from '@dnd-kit/sortable';
 import { SortableStatCard } from '@/components/sortable-stat-card';
+import { cn } from '@/lib/utils';
 
 type CardId = 'students' | 'attendance' | 'occurrences' | 'classes' | 'transcript' | 'database' | 'ranking';
 export type DashboardLayoutMode = 'compact' | 'default' | 'detailed';
@@ -174,7 +175,7 @@ export default function DashboardPage() {
         href: '/dashboard/students',
         actionLabel: 'Ver Alunos',
         show: permissions.students,
-        color: "from-blue-500/20 to-cyan-500/20"
+        color: "from-blue-600/20 to-cyan-600/10"
     },
     attendance: {
         id: 'attendance',
@@ -185,7 +186,7 @@ export default function DashboardPage() {
         href: '/dashboard/attendance',
         actionLabel: 'Abrir Chamada',
         show: permissions.attendance,
-        color: "from-green-500/20 to-emerald-500/20"
+        color: "from-green-600/20 to-emerald-600/10"
     },
     ranking: {
         id: 'ranking',
@@ -196,7 +197,7 @@ export default function DashboardPage() {
         href: '/dashboard/ranking',
         actionLabel: 'Ver Ranking',
         show: true,
-        color: "from-yellow-500/20 to-orange-500/20"
+        color: "from-yellow-600/20 to-orange-600/10"
     },
     occurrences: {
         id: 'occurrences',
@@ -207,7 +208,7 @@ export default function DashboardPage() {
         href: '/dashboard/occurrences',
         actionLabel: 'Ver Registros',
         show: permissions.occurrences,
-        color: "from-red-500/20 to-rose-500/20"
+        color: "from-red-600/20 to-rose-600/10"
     },
     classes: {
         id: 'classes',
@@ -218,7 +219,7 @@ export default function DashboardPage() {
         href: '/dashboard/classes',
         actionLabel: 'Ver Turmas',
         show: permissions.students,
-        color: "from-purple-500/20 to-indigo-500/20"
+        color: "from-purple-600/20 to-indigo-600/10"
     },
     transcript: {
         id: 'transcript',
@@ -229,7 +230,7 @@ export default function DashboardPage() {
         href: '/dashboard/transcript',
         actionLabel: 'Gerar Documento',
         show: permissions.transcript,
-        color: "from-slate-500/20 to-gray-500/20"
+        color: "from-slate-600/20 to-gray-600/10"
     },
     database: {
         id: 'database',
@@ -305,8 +306,8 @@ export default function DashboardPage() {
               <div className="container py-8">
                 <div className="mb-8 flex justify-between items-end px-4">
                   <div>
-                    <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Olá, {user?.displayName?.split(' ')[0]}!</h2>
-                    <p className="text-muted-foreground">Aqui está o resumo operacional da unidade escolar.</p>
+                    <h2 className={cn("font-bold tracking-tight", layoutMode === 'compact' ? 'text-xl' : 'text-2xl md:text-3xl')}>Olá, {user?.displayName?.split(' ')[0]}!</h2>
+                    <p className="text-muted-foreground text-sm">Aqui está o resumo operacional da unidade escolar.</p>
                   </div>
                   <Badge variant="outline" className="hidden md:flex gap-1 text-[10px] items-center text-muted-foreground uppercase tracking-widest px-2 py-1">
                     <GripVertical className="h-3 w-3" /> Arraste para organizar
@@ -341,7 +342,10 @@ export default function DashboardPage() {
                                     variant={layoutMode === 'detailed' ? 'default' : 'outline'}
                                     size="sm" 
                                     onClick={() => router.push(card.href)}
-                                    className="w-full mt-2 font-bold uppercase text-[10px] tracking-widest"
+                                    className={cn(
+                                        "w-full font-bold uppercase tracking-widest",
+                                        layoutMode === 'compact' ? "text-[8px] h-7 mt-1 px-1" : "text-[10px] mt-2 h-8"
+                                    )}
                                 >
                                     {card.actionLabel}
                                 </Button>
@@ -353,88 +357,107 @@ export default function DashboardPage() {
                   </SortableContext>
                 </DndContext>
 
-                <div className="mt-8 grid gap-4 md:grid-cols-2 px-4">
+                <div className={cn("mt-8 grid gap-4 px-4", layoutMode === 'compact' ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1 lg:grid-cols-2")}>
                     {/* Eventos Disciplinares Recentes */}
-                    <Card className="shadow-sm">
-                        <CardHeader>
+                    <Card className={cn(
+                        "shadow-sm transition-all duration-500",
+                        layoutMode === 'detailed' ? "bg-card border-primary/20 shadow-2xl shadow-primary/5" : "bg-card",
+                        layoutMode === 'compact' ? "p-0" : ""
+                    )}>
+                        <CardHeader className={cn(layoutMode === 'compact' ? 'p-4 pb-2' : 'p-6')}>
                             <div className="flex items-center gap-2">
-                                <History className="h-5 w-5 text-primary" />
-                                <CardTitle className="text-lg">Ocorrências Recentes</CardTitle>
+                                <div className={cn(
+                                    "p-2 rounded-lg",
+                                    layoutMode === 'detailed' ? "bg-red-500/10 text-red-500" : "bg-primary/10 text-primary"
+                                )}>
+                                    <History className="h-5 w-5" />
+                                </div>
+                                <CardTitle className={cn("font-bold tracking-tight", layoutMode === 'compact' ? 'text-sm' : 'text-lg')}>Ocorrências Recentes</CardTitle>
                             </div>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className={cn(layoutMode === 'compact' ? 'p-4 pt-0' : 'p-6 pt-0')}>
                             {isLoadingRecentOccurrences ? (
                                 <div className="flex py-10 justify-center">
-                                    <Loader2 className="h-8 w-8 animate-spin text-primary"/>
+                                    <Loader2 className="h-8 w-8 animate-spin text-primary opacity-20"/>
                                 </div>
                             ) : latestEvents.length > 0 ? (
-                                <div className="space-y-4">
+                                <div className="space-y-3">
                                     {latestEvents.map((ev, i) => (
-                                        <div key={i} className="flex flex-col gap-1 pb-3 border-b last:border-0">
+                                        <div key={i} className="flex flex-col gap-1 pb-3 border-b last:border-0 border-primary/5">
                                             <div className="flex justify-between items-start">
-                                                <span className="text-sm font-bold truncate max-w-[200px]">{ev.studentName}</span>
-                                                <Badge variant="outline" className="text-[9px] h-5 uppercase font-bold">{ev.type}</Badge>
+                                                <span className="text-sm font-bold truncate max-w-[200px] uppercase">{ev.studentName}</span>
+                                                <Badge variant="outline" className="text-[9px] h-5 uppercase font-black bg-muted/50">{ev.type}</Badge>
                                             </div>
                                             <p className="text-xs text-muted-foreground line-clamp-1 italic">"{ev.description}"</p>
-                                            <div className="flex justify-between text-[10px] text-muted-foreground mt-1 uppercase">
-                                                <span className="font-semibold">{ev.studentClass}</span>
+                                            <div className="flex justify-between text-[10px] text-muted-foreground mt-1 uppercase font-bold">
+                                                <span className="text-primary/70">{ev.studentClass}</span>
                                                 <span>{ev.date ? format(new Date(ev.date), 'dd/MM HH:mm', { locale: ptBR }) : '--/--'}</span>
                                             </div>
                                         </div>
                                     ))}
-                                    <Button variant="ghost" className="w-full text-xs" onClick={() => router.push('/dashboard/occurrences')}>Ver Histórico Completo</Button>
+                                    <Button variant="ghost" className="w-full text-[10px] font-black uppercase tracking-widest h-8" onClick={() => router.push('/dashboard/occurrences')}>Ver Histórico Completo</Button>
                                 </div>
                             ) : (
-                                <div className="text-center py-10 text-muted-foreground">
+                                <div className="text-center py-10 text-muted-foreground opacity-50">
                                     <ShieldAlert className="mx-auto h-8 w-8 mb-2 opacity-20"/>
-                                    <p className="text-xs">Nenhuma ocorrência registrada recentemente.</p>
+                                    <p className="text-xs font-bold uppercase tracking-widest">Nenhuma ocorrência registada recentemente.</p>
                                 </div>
                             )}
                         </CardContent>
                     </Card>
 
                     {/* Ferramentas de Gestão (Atalhos que não são cartões) */}
-                    <Card className="shadow-sm">
-                        <CardHeader>
+                    <Card className={cn(
+                        "shadow-sm transition-all duration-500",
+                        layoutMode === 'detailed' ? "bg-card border-primary/20 shadow-2xl shadow-primary/5" : "bg-card",
+                    )}>
+                        <CardHeader className={cn(layoutMode === 'compact' ? 'p-4 pb-2' : 'p-6')}>
                             <div className="flex items-center gap-2">
-                                <UserCog className="h-5 w-5 text-primary" />
-                                <CardTitle className="text-lg">Ferramentas & Atalhos</CardTitle>
+                                <div className={cn(
+                                    "p-2 rounded-lg",
+                                    layoutMode === 'detailed' ? "bg-blue-500/10 text-blue-500" : "bg-primary/10 text-primary"
+                                )}>
+                                    <UserCog className="h-5 w-5" />
+                                </div>
+                                <CardTitle className={cn("font-bold tracking-tight", layoutMode === 'compact' ? 'text-sm' : 'text-lg')}>Atalhos do Sistema</CardTitle>
                             </div>
                         </CardHeader>
-                        <CardContent className="space-y-4">
-                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <Button variant="secondary" className="justify-start h-11" onClick={() => router.push('/profile')}>
-                                    <UserCog className="mr-2 h-4 w-4" /> Meu Perfil
-                                </Button>
+                        <CardContent className={cn(layoutMode === 'compact' ? 'p-4 pt-0' : 'p-6 pt-0')}>
+                             <div className={cn(
+                                 "grid gap-2",
+                                 layoutMode === 'compact' ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-2"
+                             )}>
+                                <ShortcutButton icon={UserCog} label="Meu Perfil" onClick={() => router.push('/profile')} compact={layoutMode === 'compact'} />
                                 
                                 {permissions.servidores && (
-                                    <Button variant="secondary" className="justify-start h-11" onClick={() => router.push('/dashboard/servidores')}>
-                                        <Briefcase className="mr-2 h-4 w-4" /> Servidores (RH)
-                                    </Button>
+                                    <ShortcutButton icon={Briefcase} label="RH / Servidores" onClick={() => router.push('/dashboard/servidores')} compact={layoutMode === 'compact'} />
                                 )}
 
                                 {permissions.grades && (
-                                    <Button variant="secondary" className="justify-start h-11" onClick={() => router.push('/dashboard/grades')}>
-                                        <NotebookText className="mr-2 h-4 w-4" /> Lançar Notas
-                                    </Button>
+                                    <ShortcutButton icon={NotebookText} label="Lançar Notas" onClick={() => router.push('/dashboard/grades')} compact={layoutMode === 'compact'} />
                                 )}
 
                                 {permissions.migration && (
-                                    <Button variant="secondary" className="justify-start h-11" onClick={() => router.push('/dashboard/migration')}>
-                                        <GitBranch className="mr-2 h-4 w-4" /> Anos Letivos
-                                    </Button>
+                                    <ShortcutButton icon={GitBranch} label="Anos Letivos" onClick={() => router.push('/dashboard/migration')} compact={layoutMode === 'compact'} />
                                 )}
 
-                                <Button variant="secondary" className="justify-start h-11" onClick={() => router.push('/dashboard/games')}>
-                                    <Gamepad2 className="mr-2 h-4 w-4" /> Central de Jogos
-                                </Button>
+                                <ShortcutButton icon={Gamepad2} label="Jogos & Lazer" onClick={() => router.push('/dashboard/games')} compact={layoutMode === 'compact'} />
 
                                 {permissions.announcements && (
-                                    <Button variant="secondary" className="justify-start h-11" onClick={() => router.push('/dashboard/announcements')}>
-                                        <Megaphone className="mr-2 h-4 w-4" /> Comunicados
-                                    </Button>
+                                    <ShortcutButton icon={Megaphone} label="Comunicados" onClick={() => router.push('/dashboard/announcements')} compact={layoutMode === 'compact'} />
                                 )}
                              </div>
+                             {layoutMode === 'detailed' && (
+                                 <div className="mt-6 p-4 rounded-xl border border-dashed border-primary/20 bg-primary/5 flex items-center gap-4 animate-pulse">
+                                     <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                                         <Star className="h-5 w-5 text-primary" />
+                                     </div>
+                                     <div>
+                                         <p className="text-[10px] font-black uppercase text-primary tracking-widest">Dica Premium</p>
+                                         <p className="text-xs text-muted-foreground font-medium">Use os atalhos para navegar rapidamente entre as funções mais usadas.</p>
+                                     </div>
+                                 </div>
+                             )}
                         </CardContent>
                     </Card>
                 </div>
@@ -444,4 +467,20 @@ export default function DashboardPage() {
         </div>
     </AuthGuard>
   );
+}
+
+function ShortcutButton({ icon: Icon, label, onClick, compact }: { icon: any, label: string, onClick: () => void, compact?: boolean }) {
+    return (
+        <Button 
+            variant="secondary" 
+            className={cn(
+                "justify-start transition-all hover:bg-primary hover:text-primary-foreground group",
+                compact ? "h-9 text-[9px] px-2" : "h-11 text-xs"
+            )} 
+            onClick={onClick}
+        >
+            <Icon className={cn("mr-2 shrink-0 transition-transform group-hover:scale-110", compact ? "h-3.5 w-3.5" : "h-4 w-4")} /> 
+            <span className="font-bold uppercase tracking-tight truncate">{label}</span>
+        </Button>
+    )
 }
