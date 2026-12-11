@@ -1,20 +1,20 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { useFirestore } from '@/firebase';
-import { collection, query, getDocs, doc, getDoc } from 'firebase/firestore';
+import { useFirestore, useCollection } from '@/firebase';
+import { collection, query, doc, getDoc } from 'firebase/firestore';
 import { setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, Search, UserMinus, ArrowRightLeft, Users, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Loader2, Search, UserMinus, ArrowRightLeft, Users, CheckCircle2, AlertCircle, Info } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Badge } from './ui/badge';
 
 export default function ClassEditManager() {
     const firestore = useFirestore();
@@ -22,9 +22,17 @@ export default function ClassEditManager() {
 
     // Filtros de busca de turma
     const [filters, setFilters] = useState({ ensino: '', serie: '', classe: '', turno: '' });
-    const [allStudents, setAllStudents] = useState<any[]>([]);
-    const [isLoadingData, setIsLoadingData] = useState(true);
-    const [studentsInClass, setStudentsInClass] = useState<any[]>([]);
+    
+    const studentsQuery = useMemo(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, "alunos"));
+    }, [firestore]);
+
+    const { data: allStudents, isLoading: isLoadingData } = useCollection(studentsQuery);
+
+    const activeStudents = useMemo(() => {
+        return (allStudents || []).filter(s => !s.status || s.status === 'ATIVO');
+    }, [allStudents]);
 
     // Estados para diálogos
     const [transferringStudent, setTransferringStudent] = useState<any | null>(null);
@@ -32,57 +40,45 @@ export default function ClassEditManager() {
     const [newClassInfo, setNewClassInfo] = useState({ serie: '', classe: '', turno: '' });
     const [isSaving, setIsSaving] = useState(false);
 
-    useEffect(() => {
-        const fetchStudents = async () => {
-            if (!firestore) return;
-            setIsLoadingData(true);
-            try {
-                const q = query(collection(firestore, "alunos"));
-                const querySnapshot = await getDocs(q);
-                const studentsData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                setAllStudents(studentsData);
-            } catch (error) {
-                console.error("Erro ao carregar alunos:", error);
-                toast({ variant: "destructive", title: "Erro ao carregar dados" });
-            } finally {
-                setIsLoadingData(false);
-            }
-        };
-        fetchStudents();
-    }, [firestore, toast]);
+    const normalize = (val: any) => 
+        String(val || '')
+            .trim()
+            .toUpperCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
 
     const uniqueOptions = useMemo(() => {
-        if (!allStudents) return { ensinos: [], series: [], classes: [], turnos: [] };
+        if (!activeStudents) return { ensinos: [], series: [], classes: [], turnos: [] };
+        
         const getUniqueValues = (key: string, data: any[]) =>
-            [...new Set(data.map(s => s[key]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
+            [...new Set(data.map(s => normalize(s[key])).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
 
-        let filtered = allStudents;
+        let filtered = activeStudents;
         const ensinos = getUniqueValues('ensino', filtered);
-        if (filters.ensino) filtered = filtered.filter(s => s.ensino === filters.ensino);
+        
+        if (filters.ensino) filtered = filtered.filter(s => normalize(s.ensino) === normalize(filters.ensino));
         const series = getUniqueValues('serie', filtered);
-        if (filters.serie) filtered = filtered.filter(s => s.serie === filters.serie);
+        
+        if (filters.serie) filtered = filtered.filter(s => normalize(s.serie) === normalize(filters.serie));
         const classes = getUniqueValues('classe', filtered);
-        if (filters.classe) filtered = filtered.filter(s => s.classe === filters.classe);
+        
+        if (filters.classe) filtered = filtered.filter(s => normalize(s.classe) === normalize(filters.classe));
         const turnos = getUniqueValues('turno', filtered);
 
         return { ensinos, series, classes, turnos };
-    }, [allStudents, filters]);
+    }, [activeStudents, filters]);
 
     const isClassSelected = filters.ensino && filters.serie && filters.classe && filters.turno;
 
-    useEffect(() => {
-        if (isClassSelected) {
-            const filtered = allStudents.filter(s => 
-                s.ensino === filters.ensino &&
-                s.serie === filters.serie &&
-                s.classe === filters.classe &&
-                s.turno === filters.turno
-            ).sort((a, b) => a.nome.localeCompare(b.nome));
-            setStudentsInClass(filtered);
-        } else {
-            setStudentsInClass([]);
-        }
-    }, [isClassSelected, filters, allStudents]);
+    const studentsInClass = useMemo(() => {
+        if (!isClassSelected) return [];
+        return activeStudents.filter(s => 
+            normalize(s.ensino) === normalize(filters.ensino) &&
+            normalize(s.serie) === normalize(filters.serie) &&
+            normalize(s.classe) === normalize(filters.classe) &&
+            normalize(s.turno) === normalize(filters.turno)
+        ).sort((a, b) => a.nome.localeCompare(b.nome));
+    }, [isClassSelected, filters, activeStudents]);
 
     const handleTransfer = async () => {
         if (!firestore || !transferringStudent) return;
@@ -99,7 +95,6 @@ export default function ClassEditManager() {
                 setDocumentNonBlocking(exRef, { ...data, status: 'TRANSFERIDO', updatedAt: new Date().toISOString() }, { merge: true });
                 deleteDocumentNonBlocking(studentRef);
 
-                setAllStudents(prev => prev.filter(s => s.id !== studentId));
                 toast({ title: "Aluno Transferido", description: `${transferringStudent.nome} foi movido para a base de ex-alunos.` });
             }
         } catch (error) {
@@ -124,8 +119,6 @@ export default function ClassEditManager() {
             };
 
             setDocumentNonBlocking(studentRef, updatedData, { merge: true });
-            
-            setAllStudents(prev => prev.map(s => s.id === movingStudent.id ? { ...s, ...updatedData } : s));
             toast({ title: "Turma Atualizada", description: `${movingStudent.nome} foi remanejado com sucesso.` });
         } catch (error) {
             toast({ variant: 'destructive', title: "Erro ao mover aluno" });
@@ -142,135 +135,169 @@ export default function ClassEditManager() {
 
     return (
         <div className="space-y-6">
-            <Card>
+            <Card className="border-primary/10 shadow-sm">
                 <CardHeader>
-                    <CardTitle>Selecionar Turma para Edição</CardTitle>
-                    <CardDescription>Escolha uma turma para listar os alunos e realizar remanejamentos ou transferências.</CardDescription>
+                    <CardTitle className="flex items-center gap-2">
+                        <Search className="h-5 w-5 text-primary" />
+                        Seleção de Turma para Edição
+                    </CardTitle>
+                    <CardDescription>Escolha a turma para listar os alunos e realizar remanejamentos ou transferências.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    {isLoadingData ? (
-                        <div className="flex justify-center py-4"><Loader2 className="animate-spin h-6 w-6 text-primary" /></div>
-                    ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Segmento</Label>
                             <Select value={filters.ensino} onValueChange={v => setFilters({ ...filters, ensino: v, serie: '', classe: '', turno: '' })}>
-                                <SelectTrigger><SelectValue placeholder="Ensino..." /></SelectTrigger>
+                                <SelectTrigger className="bg-background"><SelectValue placeholder="Ensino..." /></SelectTrigger>
                                 <SelectContent>{uniqueOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                             </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Série</Label>
                             <Select value={filters.serie} onValueChange={v => setFilters({ ...filters, serie: v, classe: '', turno: '' })} disabled={!filters.ensino}>
-                                <SelectTrigger><SelectValue placeholder="Série..." /></SelectTrigger>
+                                <SelectTrigger className="bg-background"><SelectValue placeholder="Série..." /></SelectTrigger>
                                 <SelectContent>{uniqueOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                             </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Classe</Label>
                             <Select value={filters.classe} onValueChange={v => setFilters({ ...filters, classe: v, turno: '' })} disabled={!filters.serie}>
-                                <SelectTrigger><SelectValue placeholder="Classe..." /></SelectTrigger>
+                                <SelectTrigger className="bg-background"><SelectValue placeholder="Classe..." /></SelectTrigger>
                                 <SelectContent>{uniqueOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                             </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Turno</Label>
                             <Select value={filters.turno} onValueChange={v => setFilters({ ...filters, turno: v })} disabled={!filters.classe}>
-                                <SelectTrigger><SelectValue placeholder="Turno..." /></SelectTrigger>
+                                <SelectTrigger className="bg-background"><SelectValue placeholder="Turno..." /></SelectTrigger>
                                 <SelectContent>{uniqueOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                             </Select>
                         </div>
-                    )}
+                    </div>
                 </CardContent>
             </Card>
 
             {isClassSelected ? (
-                <Card className="animate-in fade-in slide-in-from-bottom-2">
-                    <CardHeader className="flex flex-row items-center justify-between">
-                        <div>
-                            <CardTitle>Alunos da Turma</CardTitle>
-                            <CardDescription>{studentsInClass.length} alunos encontrados em {filters.serie} {filters.classe} ({filters.turno})</CardDescription>
-                        </div>
-                        <Users className="h-8 w-8 text-muted-foreground opacity-20" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="border rounded-md">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Nome do Aluno</TableHead>
-                                        <TableHead className="hidden sm:table-cell">RM</TableHead>
-                                        <TableHead className="text-right">Ações</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {studentsInClass.map(student => (
-                                        <TableRow key={student.id}>
-                                            <TableCell className="font-medium">{student.nome}</TableCell>
-                                            <TableCell className="hidden sm:table-cell text-muted-foreground">{student.rm}</TableCell>
-                                            <TableCell className="text-right">
-                                                <div className="flex justify-end gap-2">
-                                                    <Button variant="outline" size="sm" onClick={() => openMoveDialog(student)}>
-                                                        <ArrowRightLeft className="h-4 w-4 mr-2" />
-                                                        Remanejar
-                                                    </Button>
-                                                    <Button variant="destructive" size="sm" onClick={() => setTransferringStudent(student)}>
-                                                        <UserMinus className="h-4 w-4 mr-2" />
-                                                        Transferir
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
+                isLoadingData ? (
+                    <div className="flex justify-center py-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>
+                ) : studentsInClass.length > 0 ? (
+                    <Card className="animate-in fade-in slide-in-from-bottom-2 border-primary/10 shadow-md">
+                        <CardHeader className="flex flex-row items-center justify-between bg-muted/10 border-b">
+                            <div>
+                                <CardTitle className="text-lg">Alunos da Turma</CardTitle>
+                                <CardDescription className="font-bold text-xs uppercase text-primary">
+                                    {filters.serie} {filters.classe} • {filters.turno} ({studentsInClass.length} alunos)
+                                </CardDescription>
+                            </div>
+                            <Users className="h-8 w-8 text-primary/20" />
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <div className="border rounded-md m-4">
+                                <Table>
+                                    <TableHeader className="bg-muted/50">
+                                        <TableRow>
+                                            <TableHead className="font-bold uppercase text-[10px]">Nome do Aluno</TableHead>
+                                            <TableHead className="hidden sm:table-cell text-center font-bold uppercase text-[10px]">RM</TableHead>
+                                            <TableHead className="text-right pr-6 font-bold uppercase text-[10px]">Ações de Gestão</TableHead>
                                         </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    </CardContent>
-                </Card>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {studentsInClass.map(student => (
+                                            <TableRow key={student.id} className="hover:bg-primary/5 transition-colors group">
+                                                <TableCell className="py-4">
+                                                    <div className="flex flex-col">
+                                                        <span className="font-bold text-sm uppercase group-hover:text-primary transition-colors">{student.nome}</span>
+                                                        {student.nee && <div className="mt-0.5"><Badge variant="destructive" className="h-4 text-[8px] px-1 font-black">AEE</Badge></div>}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="hidden sm:table-cell text-center font-mono text-xs text-muted-foreground">{student.rm}</TableCell>
+                                                <TableCell className="text-right pr-4">
+                                                    <div className="flex justify-end gap-2">
+                                                        <Button variant="outline" size="sm" onClick={() => openMoveDialog(student)} className="h-8 text-[10px] font-bold uppercase hover:bg-primary/10 hover:text-primary">
+                                                            <ArrowRightLeft className="h-3.5 w-3.5 mr-1.5" />
+                                                            Remanejar
+                                                        </Button>
+                                                        <Button variant="outline" size="sm" onClick={() => setTransferringStudent(student)} className="h-8 text-[10px] font-bold uppercase text-destructive hover:bg-destructive/10 hover:text-destructive">
+                                                            <UserMinus className="h-3.5 w-3.5 mr-1.5" />
+                                                            Transferir
+                                                        </Button>
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        </CardContent>
+                    </Card>
+                ) : (
+                    <div className="flex flex-col items-center justify-center py-20 text-muted-foreground border-2 border-dashed rounded-lg bg-card/30">
+                        <Info className="h-12 w-12 mb-4 opacity-20" />
+                        <p className="font-bold uppercase text-xs tracking-widest">Nenhum aluno ativo nesta turma.</p>
+                    </div>
+                )
             ) : (
-                <div className="flex flex-col items-center justify-center py-20 text-muted-foreground border-2 border-dashed rounded-lg">
-                    <Search className="h-12 w-12 mb-4 opacity-20" />
-                    <p>Selecione uma turma para começar a editar os alunos.</p>
+                <div className="flex flex-col items-center justify-center py-24 text-muted-foreground border-2 border-dashed rounded-lg bg-card/20 group hover:bg-card/30 transition-colors">
+                    <Users className="h-20 w-20 text-primary/10 group-hover:scale-110 transition-transform duration-300" />
+                    <h3 className="mt-4 text-xl font-bold tracking-tight">Aguardando Seleção</h3>
+                    <p className="text-sm mt-1 max-w-xs text-center">Filtre por segmento e série para gerir a movimentação de alunos.</p>
                 </div>
             )}
 
             {/* Diálogo de Remanejamento */}
             <Dialog open={!!movingStudent} onOpenChange={() => !isSaving && setMovingStudent(null)}>
-                <DialogContent>
+                <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle>Alterar Turma do Aluno</DialogTitle>
-                        <DialogDescription>Mude a série, classe ou turno de <strong>{movingStudent?.nome}</strong>.</DialogDescription>
+                        <DialogTitle className="flex items-center gap-2 text-primary uppercase">
+                            <ArrowRightLeft className="h-5 w-5" />
+                            Remanejar Aluno
+                        </DialogTitle>
+                        <DialogDescription>Mude a série, classe ou turno de <strong className="text-foreground">{movingStudent?.nome}</strong>.</DialogDescription>
                     </DialogHeader>
-                    <div className="grid gap-4 py-4">
+                    <div className="grid gap-6 py-4">
                         <div className="grid gap-2">
-                            <Label>Série / Ano</Label>
-                            <Input value={newClassInfo.serie} onChange={e => setNewClassInfo({...newClassInfo, serie: e.target.value})} placeholder="Ex: 5º ANO" />
+                            <Label className="text-[10px] uppercase font-bold">Série / Ano de Destino</Label>
+                            <Input value={newClassInfo.serie} onChange={e => setNewClassInfo({...newClassInfo, serie: e.target.value})} placeholder="Ex: 5º ANO" className="uppercase font-bold" />
                         </div>
-                        <div className="grid gap-2">
-                            <Label>Classe / Turma</Label>
-                            <Input value={newClassInfo.classe} onChange={e => setNewClassInfo({...newClassInfo, classe: e.target.value})} placeholder="Ex: A" />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label>Turno</Label>
-                            <Input value={newClassInfo.turno} onChange={e => setNewClassInfo({...newClassInfo, turno: e.target.value})} placeholder="Ex: MANHÃ" />
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="grid gap-2">
+                                <Label className="text-[10px] uppercase font-bold">Classe / Turma</Label>
+                                <Input value={newClassInfo.classe} onChange={e => setNewClassInfo({...newClassInfo, classe: e.target.value})} placeholder="Ex: A" className="uppercase font-bold" />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label className="text-[10px] uppercase font-bold">Turno</Label>
+                                <Input value={newClassInfo.turno} onChange={e => setNewClassInfo({...newClassInfo, turno: e.target.value})} placeholder="Ex: MANHÃ" className="uppercase font-bold" />
+                            </div>
                         </div>
                     </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setMovingStudent(null)} disabled={isSaving}>Cancelar</Button>
-                        <Button onClick={handleMove} disabled={isSaving}>
+                    <DialogFooter className="bg-muted/30 p-4 -mx-6 -mb-6 border-t mt-4">
+                        <Button variant="outline" onClick={() => setMovingStudent(null)} disabled={isSaving} className="h-10 px-6 font-bold uppercase text-xs">Cancelar</Button>
+                        <Button onClick={handleMove} disabled={isSaving} className="h-10 px-8 shadow-lg shadow-primary/20 font-bold uppercase text-xs">
                             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
-                            Salvar Alteração
+                            Confirmar Mudança
                         </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
 
             {/* Alerta de Transferência */}
-            <AlertDialog open={!!transferringStudent} onOpenChange={() => setTransferringStudent(null)}>
+            <AlertDialog open={!!transferringStudent} onOpenChange={setTransferringStudent}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle className="flex items-center gap-2">
-                            <AlertCircle className="h-5 w-5 text-destructive" />
+                        <AlertDialogTitle className="flex items-center gap-2 text-destructive uppercase">
+                            <AlertCircle className="h-5 w-5" />
                             Confirmar Transferência?
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                            Deseja marcar <strong>{transferringStudent?.nome}</strong> como transferido(a)? 
-                            Ele(a) será movido para a base de dados de ex-alunos e deixará de aparecer nas chamadas e listagens ativas.
+                            Deseja marcar <strong className="text-foreground uppercase">{transferringStudent?.nome}</strong> como transferido(a)? 
+                            <br/><br/>
+                            Ele(a) será movido para a base de dados de **Ex-Alunos** e deixará de aparecer nas chamadas e listagens ativas.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel disabled={isSaving}>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleTransfer} className="bg-destructive hover:bg-destructive/90" disabled={isSaving}>
-                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Confirmar Transferência"}
+                        <AlertDialogCancel disabled={isSaving}>Voltar</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleTransfer} className="bg-destructive hover:bg-destructive/90 font-bold uppercase text-xs h-10 px-6" disabled={isSaving}>
+                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Sim, Transferir Aluno"}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

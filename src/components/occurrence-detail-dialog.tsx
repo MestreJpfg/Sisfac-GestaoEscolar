@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { CalendarDays, Clock, User, ShieldAlert, FileText, Users, Printer, Loader2, Share2, ClipboardList } from 'lucide-react';
+import { CalendarDays, Clock, User, ShieldAlert, FileText, Users, Printer, Loader2 } from 'lucide-react';
 import { ScrollArea } from "./ui/scroll-area";
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import OccurrenceParentCommunication from './occurrence-parent-communication';
+import { cn } from '@/lib/utils';
 
 interface OccurrenceDetailDialogProps {
   isOpen: boolean;

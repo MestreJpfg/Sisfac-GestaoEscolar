@@ -1,11 +1,10 @@
-
 "use client";
 
 import { useState, useMemo, useEffect } from 'react';
 import jsPDF from "jspdf";
 import autoTable from 'jspdf-autotable';
 import html2canvas from 'html2canvas';
-import { ClipboardList, X, Loader2, Download, Filter, BookCheck, Columns, Grid3x3, Heading, Palette, TrendingUp, Award } from 'lucide-react';
+import { ClipboardList, X, Loader2, Download, Filter, BookCheck, Columns, Grid3x3, Heading, Palette, TrendingUp, Award, LayoutGrid, CheckCircle2 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
@@ -19,6 +18,7 @@ import { collection, query } from 'firebase/firestore';
 import { Label } from './ui/label';
 import { Input } from './ui/input';
 import { Switch } from './ui/switch';
+import { cn } from '@/lib/utils';
 
 
 const hexToRgb = (hex: string): { r: number, g: number, b: number } | null => {
@@ -149,12 +149,19 @@ export default function ClassListGenerator() {
 
   const uniqueOptions = useMemo(() => {
       const getUniqueValues = (key: string, data: any[]) =>
-        [...new Set(data.map(s => String(s[key] || '').trim().toUpperCase()).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
+        [...new Set(data.map(s => normalize(s[key])).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
 
       const ensinos = getUniqueValues('ensino', allStudents);
-      const series = getUniqueValues('serie', filters.ensino ? allStudents.filter(s => normalize(s.ensino) === normalize(filters.ensino)) : allStudents);
-      const turnos = getUniqueValues('turno', filters.serie ? allStudents.filter(s => normalize(s.serie) === normalize(filters.serie)) : allStudents);
-      const classes = getUniqueValues('classe', filters.turno ? allStudents.filter(s => normalize(s.turno) === normalize(filters.turno)) : allStudents);
+      
+      let filtered = allStudents;
+      if (filters.ensino) filtered = filtered.filter(s => normalize(s.ensino) === normalize(filters.ensino));
+      const series = getUniqueValues('serie', filtered);
+      
+      if (filters.serie) filtered = filtered.filter(s => normalize(s.serie) === normalize(filters.serie));
+      const turnos = getUniqueValues('turno', filtered);
+      
+      if (filters.turno) filtered = filtered.filter(s => normalize(s.turno) === normalize(filters.turno));
+      const classes = getUniqueValues('classe', filtered);
 
       return { ensinos, series, turnos, classes };
   }, [allStudents, filters]);
@@ -183,12 +190,13 @@ export default function ClassListGenerator() {
     
     await new Promise(resolve => setTimeout(resolve, 300));
 
-    let studentsData = [...allStudents];
-
-    if (filters.ensino) studentsData = studentsData.filter(s => normalize(s.ensino) === normalize(filters.ensino));
-    if (filters.serie) studentsData = studentsData.filter(s => normalize(s.serie) === normalize(filters.serie));
-    if (filters.turno) studentsData = studentsData.filter(s => normalize(s.turno) === normalize(filters.turno));
-    if (filters.classe) studentsData = studentsData.filter(s => normalize(s.classe) === normalize(filters.classe));
+    let studentsData = allStudents.filter(student => {
+        if (filters.ensino && normalize(student.ensino) !== normalize(filters.ensino)) return false;
+        if (filters.serie && normalize(student.serie) !== normalize(filters.serie)) return false;
+        if (filters.turno && normalize(student.turno) !== normalize(filters.turno)) return false;
+        if (filters.classe && normalize(student.classe) !== normalize(filters.classe)) return false;
+        return true;
+    });
 
     studentsData.sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR'));
     setStudents(studentsData);
@@ -384,7 +392,7 @@ export default function ClassListGenerator() {
             }));
             await new Promise<void>(resolve => {
                 reactRoot.render(<ReportCardGrid students={studentsWithBoletim} />);
-                setTimeout(resolve, 500); 
+                setTimeout(resolve, 800); // Maior tempo para garantir renderização de múltiplos cards
             });
             const canvas = await html2canvas(elementToRender, { scale: 2, useCORS: true });
             const imgData = canvas.toDataURL('image/jpeg', 0.95);
@@ -516,60 +524,80 @@ export default function ClassListGenerator() {
   };
 
   return (
-    <Card className="w-full">
-        <CardHeader>
-            <CardTitle>Gerador de Listas de Turmas</CardTitle>
-            <CardDescription>
-                Selecione os filtros para gerar uma lista de alunos para impressão.
-            </CardDescription>
+    <Card className="w-full border-primary/10 shadow-sm">
+        <CardHeader className="bg-muted/10 border-b">
+            <div className="flex items-center gap-3">
+                <div className="bg-primary/10 p-2 rounded-lg">
+                    <ClipboardList className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                    <CardTitle className="text-lg">Gerador de Listas e Mapas</CardTitle>
+                    <CardDescription>
+                        Filtre os alunos para gerar documentos de chamada, rankings ou boletins em massa.
+                    </CardDescription>
+                </div>
+            </div>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-6 pt-6">
             <Accordion type="single" collapsible value={activeAccordion} onValueChange={setActiveAccordion} className="w-full">
-                <AccordionItem value="item-1">
-                    <AccordionTrigger>
+                <AccordionItem value="item-1" className="border-none">
+                    <AccordionTrigger className="hover:no-underline p-4 bg-muted/20 rounded-lg border font-bold uppercase text-[10px] tracking-widest text-primary">
                         <div className="flex items-center gap-2">
                             <Filter className="h-4 w-4" />
-                            <span>Filtros de Seleção</span>
+                            <span>1. Filtros de Seleção de Turma</span>
                         </div>
                     </AccordionTrigger>
-                    <AccordionContent>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-4">
-                            <Select value={filters.ensino} onValueChange={(value) => handleFilterChange('ensino', value)} disabled={isLoadingAllStudents}>
-                                <SelectTrigger><SelectValue placeholder={isLoadingAllStudents ? "A carregar..." : "Filtrar por Ensino..."} /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">Todos os Segmentos</SelectItem>
-                                    {uniqueOptions.ensinos.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                            <Select value={filters.serie} onValueChange={(value) => handleFilterChange('serie', value)} disabled={isLoadingAllStudents}>
-                                <SelectTrigger><SelectValue placeholder={isLoadingAllStudents ? "A carregar..." : "Filtrar por Série..."} /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">Todas as Séries</SelectItem>
-                                    {uniqueOptions.series.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                            <Select value={filters.turno} onValueChange={(value) => handleFilterChange('turno', value)} disabled={isLoadingAllStudents}>
-                                <SelectTrigger><SelectValue placeholder={isLoadingAllStudents ? "A carregar..." : "Filtrar por Turno..."} /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">Todos os Turnos</SelectItem>
-                                    {uniqueOptions.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                            <Select value={filters.classe} onValueChange={(value) => handleFilterChange('classe', value)} disabled={isLoadingAllStudents}>
-                                <SelectTrigger><SelectValue placeholder={isLoadingAllStudents ? "A carregar..." : "Filtrar por Classe..."} /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">Todas as Classes</SelectItem>
-                                    {uniqueOptions.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
+                    <AccordionContent className="pt-6">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Segmento</Label>
+                                <Select value={filters.ensino} onValueChange={(value) => handleFilterChange('ensino', value)} disabled={isLoadingAllStudents}>
+                                    <SelectTrigger className="bg-background"><SelectValue placeholder="Escolha..." /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todos</SelectItem>
+                                        {uniqueOptions.ensinos.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Série</Label>
+                                <Select value={filters.serie} onValueChange={(value) => handleFilterChange('serie', value)} disabled={isLoadingAllStudents || !filters.ensino}>
+                                    <SelectTrigger className="bg-background"><SelectValue placeholder="Escolha..." /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todas</SelectItem>
+                                        {uniqueOptions.series.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Turno</Label>
+                                <Select value={filters.turno} onValueChange={(value) => handleFilterChange('turno', value)} disabled={isLoadingAllStudents || !filters.serie}>
+                                    <SelectTrigger className="bg-background"><SelectValue placeholder="Escolha..." /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todos</SelectItem>
+                                        {uniqueOptions.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Classe / Turma</Label>
+                                <Select value={filters.classe} onValueChange={(value) => handleFilterChange('classe', value)} disabled={isLoadingAllStudents || !filters.turno}>
+                                    <SelectTrigger className="bg-background"><SelectValue placeholder="Escolha..." /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todas</SelectItem>
+                                        {uniqueOptions.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
                         </div>
-                         <div className="flex items-center gap-2 pt-2">
-                            <Button onClick={handleGenerateList} disabled={isGenerating || isLoadingAllStudents} className="flex-1">
-                                {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Gerar Lista'}
+                         <div className="flex items-center gap-3 pt-6 border-t mt-6">
+                            <Button onClick={handleGenerateList} disabled={isGenerating || isLoadingAllStudents} className="flex-1 h-11 font-bold uppercase text-xs shadow-lg shadow-primary/10">
+                                {isGenerating ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <LayoutGrid className="h-4 w-4 mr-2" />}
+                                Carregar Lista de Alunos
                             </Button>
                             {(filters.ensino || filters.serie || filters.turno || filters.classe) && (
-                            <Button variant="ghost" size="icon" onClick={clearFiltersAndResults}>
-                                <X className="h-4 w-4" />
+                            <Button variant="ghost" size="icon" onClick={clearFiltersAndResults} className="h-11 w-11 text-destructive">
+                                <X className="h-5 w-5" />
                             </Button>
                             )}
                         </div>
@@ -577,184 +605,183 @@ export default function ClassListGenerator() {
                 </AccordionItem>
             </Accordion>
             
-            <div className="mt-4 border rounded-lg min-h-[200px] flex flex-col">
+            <div className="mt-4 border rounded-lg min-h-[300px] flex flex-col bg-muted/5">
                 {isGenerating ? (
-                    <div className="flex-1 flex items-center justify-center text-center text-sm text-muted-foreground">
-                       <Loader2 className="h-6 w-6 animate-spin" />
+                    <div className="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-4">
+                       <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                       <p className="text-sm font-bold uppercase tracking-widest text-muted-foreground">A sincronizar dados da turma...</p>
                     </div>
                 ) : students.length > 0 ? (
-                     <div className='flex flex-col h-full'>
-                        <div className="p-4 border-b">
-                            <h3 className="font-semibold text-center">{`Resultado da Filtragem`}</h3>
-                            <p className="text-sm text-muted-foreground text-center">{`${students.length} alunos encontrados`}</p>
-                        </div>
-                        <div className="space-y-4 p-4">
-                           <div className="space-y-2">
-                                <Label htmlFor="custom-title">Título Personalizado (Opcional)</Label>
+                     <div className='flex flex-col h-full animate-in fade-in slide-in-from-bottom-2 duration-300'>
+                        <div className="p-6 bg-primary/5 border-b flex flex-col sm:flex-row justify-between items-center gap-4">
+                            <div>
+                                <h3 className="font-black text-sm uppercase tracking-tight">Resultado da Filtragem</h3>
+                                <p className="text-xs text-muted-foreground">{students.length} alunos prontos para exportação</p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Label htmlFor="custom-title" className="hidden lg:block text-[10px] font-bold uppercase">Título:</Label>
                                 <Input 
                                     id="custom-title" 
-                                    placeholder="Ex: Frequência de Prova, Lista de Atividades..."
+                                    placeholder="Ex: Frequência de Prova..."
                                     value={customTitle}
                                     onChange={(e) => setCustomTitle(e.target.value)}
+                                    className="h-9 w-64 bg-background"
                                 />
                             </div>
-                             <Accordion type="single" collapsible className="w-full">
-                                <AccordionItem value="styling">
-                                    <AccordionTrigger>
-                                        <div className="flex items-center gap-2">
-                                            <Palette className="h-4 w-4" />
-                                            <span>Estilo do PDF</span>
-                                        </div>
-                                    </AccordionTrigger>
-                                    <AccordionContent className="pt-4 space-y-4">
-                                        <div className="flex items-center gap-4">
-                                            <Label htmlFor="header-color">Cor do Cabeçalho</Label>
-                                            <Input 
-                                                id="header-color" 
-                                                type="color" 
-                                                value={headerColor}
-                                                onChange={(e) => setHeaderColor(e.target.value)}
-                                                className="w-14 h-10 p-1 cursor-pointer"
-                                            />
-                                        </div>
-                                        <div className="flex items-center space-x-2">
-                                            <Switch 
-                                                id="alternate-rows" 
-                                                checked={useAlternateRowColors}
-                                                onCheckedChange={setUseAlternateRowColors}
-                                            />
-                                            <Label htmlFor="alternate-rows">Cores de linha alternadas</Label>
-                                        </div>
-                                         <div className="flex items-center space-x-2">
-                                            <Switch 
-                                                id="one-class-per-page" 
-                                                checked={oneClassPerPage}
-                                                onCheckedChange={setOneClassPerPage}
-                                            />
-                                            <Label htmlFor="one-class-per-page">Uma turma por página (apenas para lista com médias)</Label>
-                                        </div>
-                                    </AccordionContent>
-                                </AccordionItem>
-                            </Accordion>
                         </div>
-                        <ScrollArea className="flex-1" style={{ maxHeight: '500px' }}>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead className="w-16 text-center">Nº</TableHead>
-                                        <TableHead>Nome do Aluno</TableHead>
-                                        <TableHead>Turma</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {students.map((student, index) => (
-                                    <TableRow key={student.id}>
-                                        <TableCell className="text-center font-medium">{index + 1}</TableCell>
-                                        <TableCell>{student.nome}</TableCell>
-                                        <TableCell className="text-xs text-muted-foreground">{student.serie} {student.classe}</TableCell>
-                                    </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </ScrollArea>
-                        <div className="p-4 border-t mt-auto grid grid-cols-1 md:grid-cols-2 gap-2">
-                             <Accordion type="single" collapsible className="w-full md:col-span-2">
-                                <AccordionItem value="exports">
-                                    <AccordionTrigger>
-                                        <div className="flex items-center gap-2">
-                                            <Download className="h-4 w-4" />
-                                            <span>Opções de Download</span>
+
+                        <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                             <div className="lg:col-span-1 space-y-4">
+                                <Card className="border-primary/5 shadow-none bg-background">
+                                    <CardHeader className="p-4 border-b">
+                                        <CardTitle className="text-xs font-black uppercase tracking-widest flex items-center gap-2">
+                                            <Palette className="h-3.5 w-3.5" /> Estilo & Configurações
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="p-4 space-y-4">
+                                        <div className="flex items-center justify-between gap-4">
+                                            <Label htmlFor="header-color" className="text-[10px] font-bold uppercase">Cor Destaque</Label>
+                                            <div className="flex items-center gap-2">
+                                                <Input id="header-color" type="color" value={headerColor} onChange={(e) => setHeaderColor(e.target.value)} className="w-10 h-8 p-1 cursor-pointer border-none" />
+                                                <span className="text-[10px] font-mono">{headerColor}</span>
+                                            </div>
                                         </div>
-                                    </AccordionTrigger>
-                                    <AccordionContent className="pt-4 space-y-4">
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                             <Button onClick={handleDownload} disabled={isDownloading} variant="secondary">
-                                                {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ClipboardList className="mr-2 h-4 w-4" />}
-                                                Lista Simples
-                                            </Button>
+                                        <div className="flex items-center justify-between">
+                                            <Label htmlFor="alternate-rows" className="text-[10px] font-bold uppercase">Linhas Zebradas</Label>
+                                            <Switch id="alternate-rows" checked={useAlternateRowColors} onCheckedChange={setUseAlternateRowColors} />
+                                        </div>
+                                         <div className="flex items-center justify-between">
+                                            <Label htmlFor="one-class-per-page" className="text-[10px] font-bold uppercase">1 Turma p/ Página</Label>
+                                            <Switch id="one-class-per-page" checked={oneClassPerPage} onCheckedChange={setOneClassPerPage} />
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                <Accordion type="single" collapsible className="w-full">
+                                    <AccordionItem value="custom-list" className="border-none">
+                                        <AccordionTrigger className="p-4 bg-background rounded-lg border hover:no-underline font-black text-[10px] uppercase tracking-widest">
+                                            <div className="flex items-center gap-2">
+                                                <Columns className="h-4 w-4" />
+                                                <span>Colunas Personalizadas</span>
+                                            </div>
+                                        </AccordionTrigger>
+                                        <AccordionContent className="pt-4 space-y-4 px-1">
                                             <div className="space-y-2">
+                                                <Label className="text-[10px] font-bold uppercase">Qtd. de Colunas Vazias</Label>
+                                                <Select value={customColumnCount} onValueChange={setCustomColumnCount}>
+                                                    <SelectTrigger className="h-9 bg-background"><SelectValue /></SelectTrigger>
+                                                    <SelectContent>
+                                                        {Array.from({ length: 15 }, (_, i) => i + 1).map(num => (
+                                                            <SelectItem key={num} value={String(num)}>{num} Col.</SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                             <div className="space-y-2">
+                                                <Label className="text-[10px] font-bold uppercase">Cabeçalhos (Títulos)</Label>
+                                                 <div className="grid grid-cols-1 gap-2 max-h-40 overflow-y-auto pr-1">
+                                                    {customHeaders.map((header, index) => (
+                                                        <Input 
+                                                            key={index} 
+                                                            placeholder={`Coluna ${index + 1}`}
+                                                            value={header}
+                                                            onChange={(e) => {
+                                                                const newHeaders = [...customHeaders];
+                                                                newHeaders[index] = e.target.value.toUpperCase();
+                                                                setCustomHeaders(newHeaders);
+                                                            }}
+                                                            className="h-8 text-[10px] uppercase font-bold"
+                                                        />
+                                                    ))}
+                                                </div>
+                                             </div>
+                                            <Button onClick={handleDownloadCustomColumns} disabled={isDownloadingCustom} className="w-full h-9 text-[10px] font-bold uppercase" variant="secondary">
+                                                {isDownloadingCustom ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <Download className="mr-2 h-3 w-3" />}
+                                                Gerar PDF Personalizado
+                                            </Button>
+                                        </AccordionContent>
+                                    </AccordionItem>
+                                </Accordion>
+                             </div>
+
+                             <div className="lg:col-span-2 space-y-4">
+                                <div className="border rounded-xl bg-background overflow-hidden">
+                                    <Table>
+                                        <TableHeader className="bg-muted/50">
+                                            <TableRow>
+                                                <TableHead className="w-12 text-center font-bold uppercase text-[9px]">Nº</TableHead>
+                                                <TableHead className="font-bold uppercase text-[9px]">Nome do Aluno</TableHead>
+                                                <TableHead className="font-bold uppercase text-[9px]">Série / Turma</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {students.slice(0, 30).map((student, index) => (
+                                            <TableRow key={student.id} className="h-9">
+                                                <TableCell className="text-center font-mono text-[10px] text-muted-foreground">{index + 1}</TableCell>
+                                                <TableCell className="font-bold text-xs uppercase">{student.nome}</TableCell>
+                                                <TableCell className="text-[10px] text-muted-foreground uppercase">{student.serie} {student.classe}</TableCell>
+                                            </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                    {students.length > 30 && (
+                                        <div className="p-3 bg-muted/20 text-center text-[10px] font-bold uppercase text-muted-foreground italic border-t">
+                                            + {students.length - 30} alunos ocultos na pré-visualização (todos serão incluídos no PDF)
+                                        </div>
+                                    )}
+                                </div>
+                                
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <Card className="border-primary/10 shadow-lg">
+                                        <CardHeader className="p-4 border-b bg-primary/5">
+                                            <CardTitle className="text-xs font-black uppercase tracking-widest flex items-center gap-2">
+                                                <Download className="h-3.5 w-3.5" /> Downloads Principais
+                                            </CardTitle>
+                                        </CardHeader>
+                                        <CardContent className="p-4 space-y-2">
+                                            <Button onClick={handleDownload} disabled={isDownloading} variant="default" className="w-full h-10 font-bold uppercase text-[10px] justify-start shadow-md shadow-primary/10">
+                                                {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ClipboardList className="mr-2 h-4 w-4" />}
+                                                Lista de Chamada Simples
+                                            </Button>
+                                            <Button onClick={handleDownloadSubjectGrid} disabled={isDownloadingSubjects} className="w-full h-10 font-bold uppercase text-[10px] justify-start" variant="outline">
+                                                {isDownloadingSubjects ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Grid3x3 className="mr-2 h-4 w-4" />}
+                                                Grelha de Avaliação (Disciplinas)
+                                            </Button>
+                                        </CardContent>
+                                    </Card>
+
+                                    <Card className="border-primary/10 shadow-lg">
+                                        <CardHeader className="p-4 border-b bg-orange-500/5">
+                                            <CardTitle className="text-xs font-black uppercase tracking-widest flex items-center gap-2 text-orange-600">
+                                                <Award className="h-3.5 w-3.5" /> Desempenho e Notas
+                                            </CardTitle>
+                                        </CardHeader>
+                                        <CardContent className="p-4 space-y-2">
+                                            <div className="flex gap-2 mb-2">
                                               <Select value={selectedYear} onValueChange={setSelectedYear} disabled={isLoadingAllStudents || availableYears.length === 0}>
-                                                  <SelectTrigger>
-                                                      <SelectValue placeholder="Selecione o ano da média" />
-                                                  </SelectTrigger>
-                                                  <SelectContent>
-                                                      {availableYears.map(y => <SelectItem key={y} value={y}>Usar médias de {y}</SelectItem>)}
-                                                  </SelectContent>
+                                                  <SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Ano" /></SelectTrigger>
+                                                  <SelectContent>{availableYears.map(y => <SelectItem key={y} value={y}>Ciclo {y}</SelectItem>)}</SelectContent>
                                               </Select>
-                                              <Button onClick={handleDownloadWithAverages} disabled={isDownloadingAverages || !selectedYear} variant="secondary" className="w-full">
+                                              <Button onClick={handleDownloadWithAverages} disabled={isDownloadingAverages || !selectedYear} variant="secondary" className="flex-1 h-10 font-bold uppercase text-[10px]">
                                                   {isDownloadingAverages ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TrendingUp className="mr-2 h-4 w-4" />}
-                                                  Lista com Média Final
+                                                  Lista c/ Médias
                                               </Button>
                                             </div>
-                                            <Button onClick={handleDownloadGrid} disabled={isDownloadingGrid} variant="secondary">
+                                            <Button onClick={handleDownloadGrid} disabled={isDownloadingGrid} variant="outline" className="w-full h-10 font-bold uppercase text-[10px] justify-start text-orange-600 border-orange-200 hover:bg-orange-50">
                                                 {isDownloadingGrid ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <BookCheck className="mr-2 h-4 w-4" />}
-                                                Boletins em Grade
+                                                Boletins em Grade (Coletivo)
                                             </Button>
-                                        </div>
-                                        
-                                        <Accordion type="single" collapsible className="w-full">
-                                            <AccordionItem value="custom-list">
-                                                <AccordionTrigger>
-                                                    <div className="flex items-center gap-2">
-                                                        <Columns className="h-4 w-4" />
-                                                        <span>Lista Personalizada</span>
-                                                    </div>
-                                                </AccordionTrigger>
-                                                <AccordionContent className="pt-4 space-y-4">
-                                                    <div className="space-y-2">
-                                                        <Label htmlFor="custom-cols">Quantidade de Colunas Vazias</Label>
-                                                        <Select value={customColumnCount} onValueChange={setCustomColumnCount}>
-                                                            <SelectTrigger id="custom-cols">
-                                                                <SelectValue placeholder="Nº de colunas" />
-                                                            </SelectTrigger>
-                                                            <SelectContent>
-                                                                {Array.from({ length: 20 }, (_, i) => i + 1).map(num => (
-                                                                    <SelectItem key={num} value={String(num)}>{num} {num > 1 ? 'Colunas' : 'Coluna'}</SelectItem>
-                                                                ))}
-                                                            </SelectContent>
-                                                        </Select>
-                                                    </div>
-                                                     <div className="space-y-2">
-                                                        <Label>Cabeçalhos das Colunas</Label>
-                                                         <div className="grid grid-cols-2 gap-2">
-                                                            {customHeaders.map((header, index) => (
-                                                                <Input 
-                                                                    key={index} 
-                                                                    placeholder={`Coluna ${index + 1}`}
-                                                                    value={header}
-                                                                    onChange={(e) => {
-                                                                        const newHeaders = [...customHeaders];
-                                                                        newHeaders[index] = e.target.value;
-                                                                        setCustomHeaders(newHeaders);
-                                                                    }}
-                                                                />
-                                                            ))}
-                                                        </div>
-                                                     </div>
-                                                    <Button onClick={handleDownloadCustomColumns} disabled={isDownloadingCustom} className="w-full">
-                                                        {isDownloadingCustom ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-                                                        Gerar PDF Personalizado
-                                                    </Button>
-                                                </AccordionContent>
-                                            </AccordionItem>
-                                        </Accordion>
-
-                                         <Card className="p-4 space-y-3">
-                                            <Label>Grelha de Disciplinas</Label>
-                                            <p className="text-xs text-muted-foreground">Gera uma lista com colunas para as principais disciplinas.</p>
-                                            <Button onClick={handleDownloadSubjectGrid} disabled={isDownloadingSubjects} className="w-full">
-                                                {isDownloadingSubjects ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Grid3x3 className="mr-2 h-4 w-4" />}
-                                                Gerar Grelha de Disciplinas
-                                            </Button>
-                                        </Card>
-                                    </AccordionContent>
-                                </AccordionItem>
-                            </Accordion>
+                                        </CardContent>
+                                    </Card>
+                                </div>
+                             </div>
                         </div>
                     </div>
                 ) : (
-                    <div className="flex-1 flex items-center justify-center text-center text-sm text-muted-foreground p-4">
-                        <p>{isLoadingAllStudents ? "A carregar dados..." : "Aguardando busca. Selecione os filtros (ou deixe em branco para todos) e clique em 'Gerar Lista'."}</p>
+                    <div className="flex-1 flex flex-col items-center justify-center text-center p-12 space-y-4">
+                        <LayoutGrid className="h-16 w-16 text-primary/10" />
+                        <h3 className="text-lg font-bold uppercase tracking-widest text-muted-foreground">Pronto para Gerar</h3>
+                        <p className="text-sm text-muted-foreground/60 max-w-sm">Selecione uma turma nos filtros acima e clique em "Carregar Lista" para começar a personalizar os seus documentos.</p>
                     </div>
                 )}
             </div>
