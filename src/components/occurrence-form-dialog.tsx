@@ -16,6 +16,7 @@ import { User, Calendar as CalendarIcon, Clock, Users, ShieldAlert, Loader2, X, 
 import { format } from 'date-fns';
 import { Badge } from './ui/badge';
 import { Card, CardContent } from './ui/card';
+import { Label } from "./ui/label";
 
 const occurrenceSchema = z.object({
   studentId: z.string().min(1, "Selecione um aluno."),

@@ -44,23 +44,19 @@ export default function OccurrenceDetailDialog({ isOpen, onClose, occurrence }: 
                 setTimeout(resolve, 1000); 
             });
 
-            // Configurações otimizadas para evitar cortes e garantir alinhamento
             const canvas = await html2canvas(elementToRender, { 
                 scale: 2, 
                 useCORS: true,
                 backgroundColor: '#ffffff',
                 logging: false,
-                windowWidth: 794, // Largura padrão A4 (210mm) em pixels a 96dpi
-                windowHeight: 1123 // Altura padrão A4 (297mm) em pixels a 96dpi
+                windowWidth: 794, // 210mm
+                windowHeight: 1123 // 297mm
             });
 
             const imgData = canvas.toDataURL('image/jpeg', 0.98);
             const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
             
-            const pdfWidth = pdf.internal.pageSize.getWidth();
-            const pdfHeight = pdf.internal.pageSize.getHeight();
-            
-            pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+            pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
             pdf.save(`Convocatoria_${occurrence.studentName.replace(/\s+/g, '_')}.pdf`);
             
             reactRoot.unmount();
