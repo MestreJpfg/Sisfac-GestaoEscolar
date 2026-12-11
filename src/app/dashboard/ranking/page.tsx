@@ -5,6 +5,7 @@ import AuthGuard from "@/components/auth-guard";
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UserNav } from '@/components/user-nav';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, Award, Medal, Trophy } from 'lucide-react';
 import AppFooter from '@/components/app-footer';
 import StudentRankingView from '@/components/student-ranking-view';
