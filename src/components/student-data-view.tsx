@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -5,7 +6,7 @@ import { useFirestore, useCollection } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
 
 import StudentTable from './student-table';
-import { Filter, X, ChevronDown, Loader2 } from 'lucide-react';
+import { Filter, X, ChevronDown, Search, Info } from 'lucide-react';
 import StudentDetailSheet from './student-detail-sheet';
 import { Input } from './ui/input';
 import { Card, CardContent } from './ui/card';
@@ -18,10 +19,9 @@ import type { SortConfig } from './student-table';
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';
 import StudentReportCardDialog from './student-report-card-dialog';
-import { useToast } from '@/hooks/use-toast';
+import { Badge } from './ui/badge';
 
 export default function StudentDataView() {
-  const { toast } = useToast();
   const firestore = useFirestore();
   const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
   const [reportCardStudent, setReportCardStudent] = useState<any | null>(null);
@@ -50,7 +50,6 @@ export default function StudentDataView() {
     return (allStudentsData || []).filter(s => !s.status || s.status === 'ATIVO');
   }, [allStudentsData]);
 
-  // Normalização agressiva incluindo remoção de acentos para matching perfeito
   const normalize = (val: any) => 
     String(val || '')
         .trim()
@@ -91,12 +90,19 @@ export default function StudentDataView() {
 
   
   const isAnyFilterActive = useMemo(() => {
-    return debouncedNome.trim().length >= 3 || filters.ensino || filters.serie || filters.classe || filters.turno || filters.nee;
+    return debouncedNome.trim().length >= 1 || filters.ensino || filters.serie || filters.classe || filters.turno || filters.nee;
   }, [debouncedNome, filters]);
+
+  const isSearchValid = useMemo(() => {
+      // Se não houver nome, os outros filtros podem ser usados.
+      // Se houver nome, precisa de pelo menos 3 chars para uma busca de qualidade.
+      if (debouncedNome.trim().length > 0 && debouncedNome.trim().length < 3) return false;
+      return true;
+  }, [debouncedNome]);
 
   
   const filteredAndSortedStudents = useMemo(() => {
-    if (!isAnyFilterActive) return [];
+    if (!isAnyFilterActive || !isSearchValid) return [];
     
     const searchLower = normalize(debouncedNome);
 
@@ -118,7 +124,7 @@ export default function StudentDataView() {
       return 0;
     });
 
-  }, [allStudents, isAnyFilterActive, debouncedNome, filters, sortConfig]);
+  }, [allStudents, isAnyFilterActive, isSearchValid, debouncedNome, filters, sortConfig]);
 
   const handleSort = (key: string) => {
     setSortConfig(prevConfig => ({
@@ -162,104 +168,134 @@ export default function StudentDataView() {
   const handleOpenReportCard = (student: any) => {
     setReportCardStudent(student);
   };
-
-  const handleCloseSheet = () => {
-    setSelectedStudent(null);
-  };
-
-  const handleStudentUpdate = (updatedStudentData: any) => {
-    // A sincronização em tempo real cuida disso automaticamente via useCollection
-  };
     
   return (
     <div className="space-y-6">
-      <Card>
-        <CardContent className="p-4 space-y-4">
-          <Input
-            name="nome"
-            placeholder="Buscar por nome do aluno (mínimo 3 caracteres)..."
-            value={filters.nome}
-            onChange={(e) => handleFilterChange('nome', e.target.value)}
-          />
-
-          <Collapsible open={isAdvancedSearchOpen} onOpenChange={setIsAdvancedSearchOpen}>
-            <CollapsibleTrigger asChild>
-              <Button variant="ghost" className="w-full justify-start px-0 text-sm font-semibold text-primary">
-                 <Filter className="w-4 h-4 mr-2" />
-                 Filtros Avançados
-                <ChevronDown className={cn("ml-auto h-4 w-4 transition-transform", isAdvancedSearchOpen && "rotate-180")} />
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="space-y-4 pt-4 data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <Select value={filters.ensino || ''} onValueChange={(value) => handleFilterChange('ensino', value)} disabled={isLoadingAllStudents}>
-                    <SelectTrigger>
-                      <SelectValue placeholder={isLoadingAllStudents ? "A carregar..." : "Filtrar por ensino..."} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Todos os ensinos</SelectItem>
-                      {uniqueFilterOptions.ensinos.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <Select value={filters.serie || ''} onValueChange={(value) => handleFilterChange('serie', value)} disabled={isLoadingAllStudents || !filters.ensino}>
-                    <SelectTrigger>
-                       <SelectValue placeholder={isLoadingAllStudents ? "A carregar..." : "Filtrar por série..."} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Todas as séries</SelectItem>
-                      {uniqueFilterOptions.series.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <Select value={filters.classe || ''} onValueChange={(value) => handleFilterChange('classe', value)} disabled={isLoadingAllStudents || !filters.serie}>
-                    <SelectTrigger>
-                       <SelectValue placeholder={isLoadingAllStudents ? "A carregar..." : "Filtrar por classe..."} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Todas as classes</SelectItem>
-                      {uniqueFilterOptions.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <Select value={filters.turno || ''} onValueChange={(value) => handleFilterChange('turno', value)} disabled={isLoadingAllStudents || !filters.classe}>
-                    <SelectTrigger>
-                       <SelectValue placeholder={isLoadingAllStudents ? "A carregar..." : "Filtrar por turno..."} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Todos os turnos</SelectItem>
-                      {uniqueFilterOptions.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-              </div>
-
-               <div className="flex items-center space-x-2 rounded-md border p-3 mt-4">
-                <Switch 
-                  id="nee-filter" 
-                  checked={filters.nee}
-                  onCheckedChange={(checked) => handleFilterChange('nee', checked)}
+      <Card className="border-primary/10 shadow-sm overflow-hidden">
+        <CardContent className="p-0">
+          <div className="p-4 bg-muted/30 border-b flex flex-col sm:flex-row gap-4 items-center">
+            <div className="relative flex-1 group">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                <Input
+                    name="nome"
+                    placeholder="Pesquisar por nome do aluno..."
+                    value={filters.nome}
+                    onChange={(e) => handleFilterChange('nome', e.target.value)}
+                    className="pl-10 h-11 bg-background"
                 />
-                <Label htmlFor="nee-filter" className="flex items-center cursor-pointer">
-                  Mostrar apenas alunos com NEE
-                </Label>
-              </div>
-              
-              {isAnyFilterActive && (
-                <div className="flex items-center justify-end mt-4">
-                  <Button variant="ghost" size="sm" onClick={clearFilters} className="text-destructive hover:text-destructive">
-                    <X className="w-4 h-4 mr-2" />
-                    Limpar Todos os Filtros
-                  </Button>
-                </div>
-              )}
+            </div>
+            
+            <Collapsible open={isAdvancedSearchOpen} onOpenChange={setIsAdvancedSearchOpen}>
+                <CollapsibleTrigger asChild>
+                    <Button variant="outline" className={cn("h-11 px-4 gap-2", isAdvancedSearchOpen && "bg-muted")}>
+                        <Filter className="w-4 h-4" />
+                        <span>Filtros</span>
+                        <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", isAdvancedSearchOpen && "rotate-180")} />
+                    </Button>
+                </CollapsibleTrigger>
+            </Collapsible>
+          </div>
 
+          <Collapsible open={isAdvancedSearchOpen}>
+            <CollapsibleContent className="animate-in fade-in duration-200">
+                <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 bg-muted/10 border-b">
+                    <div className="space-y-2">
+                        <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Ensino</Label>
+                        <Select value={filters.ensino || 'all'} onValueChange={(value) => handleFilterChange('ensino', value)}>
+                            <SelectTrigger className="bg-background">
+                            <SelectValue placeholder="Todos" />
+                            </SelectTrigger>
+                            <SelectContent>
+                            <SelectItem value="all">Todos os ensinos</SelectItem>
+                            {uniqueFilterOptions.ensinos.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Série</Label>
+                        <Select value={filters.serie || 'all'} onValueChange={(value) => handleFilterChange('serie', value)} disabled={!filters.ensino}>
+                            <SelectTrigger className="bg-background">
+                            <SelectValue placeholder="Todas" />
+                            </SelectTrigger>
+                            <SelectContent>
+                            <SelectItem value="all">Todas as séries</SelectItem>
+                            {uniqueFilterOptions.series.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Classe</Label>
+                        <Select value={filters.classe || 'all'} onValueChange={(value) => handleFilterChange('classe', value)} disabled={!filters.serie}>
+                            <SelectTrigger className="bg-background">
+                            <SelectValue placeholder="Todas" />
+                            </SelectTrigger>
+                            <SelectContent>
+                            <SelectItem value="all">Todas as classes</SelectItem>
+                            {uniqueFilterOptions.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Turno</Label>
+                        <Select value={filters.turno || 'all'} onValueChange={(value) => handleFilterChange('turno', value)} disabled={!filters.classe}>
+                            <SelectTrigger className="bg-background">
+                            <SelectValue placeholder="Todos" />
+                            </SelectTrigger>
+                            <SelectContent>
+                            <SelectItem value="all">Todos os turnos</SelectItem>
+                            {uniqueFilterOptions.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="lg:col-span-4 flex items-center justify-between pt-2">
+                        <div className="flex items-center space-x-3 bg-background px-4 py-2 rounded-full border">
+                            <Switch 
+                                id="nee-filter" 
+                                checked={filters.nee}
+                                onCheckedChange={(checked) => handleFilterChange('nee', checked)}
+                            />
+                            <Label htmlFor="nee-filter" className="text-sm font-medium cursor-pointer">
+                                Apenas alunos com NEE
+                            </Label>
+                        </div>
+                        
+                        {isAnyFilterActive && (
+                            <Button variant="ghost" size="sm" onClick={clearFilters} className="text-destructive hover:text-destructive hover:bg-destructive/5 rounded-full">
+                                <X className="w-4 h-4 mr-2" />
+                                Limpar Todos
+                            </Button>
+                        )}
+                    </div>
+                </div>
             </CollapsibleContent>
           </Collapsible>
         </CardContent>
       </Card>
       
-      <div className="text-sm text-muted-foreground h-5">
-         {isAnyFilterActive && !isLoadingAllStudents && (
-          `A exibir ${filteredAndSortedStudents.length} de ${allStudents.length} aluno(s) ativos.`
-        )}
+      <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-3">
+            <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Resultados</h2>
+            {!isLoadingAllStudents && isAnyFilterActive && isSearchValid && (
+                <Badge variant="secondary" className="bg-primary/10 text-primary border-none font-bold">
+                    {filteredAndSortedStudents.length} Alunos
+                </Badge>
+            )}
+          </div>
+          <div className="text-[11px] text-muted-foreground italic">
+            Total na base: {allStudents.length}
+          </div>
       </div>
+
+      {!isSearchValid && filters.nome.length > 0 && (
+          <div className="flex items-center gap-3 p-4 bg-primary/5 border border-primary/20 rounded-lg text-sm text-primary animate-pulse">
+              <Info className="h-4 w-4 shrink-0" />
+              <p>Continue a digitar... A pesquisa por nome requer pelo menos <strong>3 caracteres</strong> para obter resultados.</p>
+          </div>
+      )}
       
       <StudentTable
           students={filteredAndSortedStudents}
@@ -267,17 +303,19 @@ export default function StudentDataView() {
           onReportCardClick={handleOpenReportCard}
           onSort={handleSort}
           sortConfig={sortConfig}
-          isLoading={isLoadingAllStudents && isAnyFilterActive}
+          isLoading={isLoadingAllStudents}
           isSearchActive={isAnyFilterActive}
       />
       
-      <StudentDetailSheet
-        student={selectedStudent}
-        allStudents={allStudents}
-        isOpen={!!selectedStudent}
-        onClose={handleCloseSheet}
-        onUpdate={() => {}}
-      />
+      {selectedStudent && (
+        <StudentDetailSheet
+            student={selectedStudent}
+            allStudents={allStudents}
+            isOpen={!!selectedStudent}
+            onClose={() => setSelectedStudent(null)}
+            onUpdate={() => {}}
+        />
+      )}
 
       {reportCardStudent && (
         <StudentReportCardDialog
