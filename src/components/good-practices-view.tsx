@@ -9,15 +9,16 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, Heart, TrendingUp, CheckCircle2, X, FileStack, Layers } from 'lucide-react';
+import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, Heart, TrendingUp, CheckCircle2, X, FileStack, Layers, Users } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Label } from './ui/label';
 import { useDebounce } from '@/hooks/use-debounce';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import GoodPracticesCertificate from './good-practices-certificate';
 import { cn } from '@/lib/utils';
+import { ScrollArea } from './ui/scroll-area';
 
 const SLOT_TYPES = [1, 2, 3];
 const SERIES_FUND1 = ["3º ANO", "4º ANO", "5º ANO"];
@@ -103,11 +104,16 @@ export default function GoodPracticesView() {
     }, [allStudents]);
 
     const studentSuggestions = useMemo(() => {
-        if (debouncedSearch.length < 3) return [];
-        const lower = debouncedSearch.toLowerCase();
-        return allStudents
-            .filter(s => s.nome.toLowerCase().includes(lower) && s.serie === selectedSerie)
-            .slice(0, 5);
+        if (!selectedSerie) return [];
+        
+        let filtered = allStudents.filter(s => s.serie === selectedSerie);
+        
+        if (debouncedSearch.trim().length > 0) {
+            const lower = debouncedSearch.toLowerCase();
+            filtered = filtered.filter(s => s.nome.toLowerCase().includes(lower));
+        }
+        
+        return filtered.sort((a, b) => a.nome.localeCompare(b.nome));
     }, [debouncedSearch, allStudents, selectedSerie]);
 
     const handleOpenSearch = (slot: number) => {
@@ -191,7 +197,7 @@ export default function GoodPracticesView() {
                 
                 await new Promise<void>(resolve => {
                     reactRoot.render(<GoodPracticesCertificate selection={selections[i]} />);
-                    setTimeout(resolve, 800); // Tempo para renderização CSS
+                    setTimeout(resolve, 800);
                 });
 
                 const canvas = await html2canvas(container, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
@@ -421,39 +427,50 @@ export default function GoodPracticesView() {
             )}
 
             <Dialog open={isSearchOpen} onOpenChange={setIsSearchOpen}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
+                <DialogContent className="sm:max-w-md h-[80vh] flex flex-col p-0 overflow-hidden">
+                    <DialogHeader className="p-6 bg-muted/30 border-b">
                         <DialogTitle className="uppercase font-black text-primary flex items-center gap-2">
-                            <Search className="h-5 w-5" /> Buscar Aluno do {selectedSerie}
+                            <Users className="h-5 w-5" /> Alunos do {selectedSerie}
                         </DialogTitle>
-                        <DialogDescription>Apenas alunos ativos desta série serão listados para seleção.</DialogDescription>
+                        <DialogDescription className="text-xs font-bold uppercase">Escolha um estudante da lista abaixo para o Slot {activeSlot}.</DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-4 py-4">
-                        <Input 
-                            placeholder="Digite o nome (mínimo 3 letras)..." 
-                            value={searchTerm} 
-                            onChange={(e) => setSearchTerm(e.target.value)} 
-                            className="h-12"
-                        />
-                        <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
-                            {studentSuggestions.map(s => (
-                                <div 
-                                    key={s.id} 
-                                    className="p-3 border rounded-xl hover:bg-primary/5 cursor-pointer flex justify-between items-center group transition-colors"
-                                    onClick={() => handleAddStudent(s)}
-                                >
-                                    <div>
-                                        <p className="font-black text-sm uppercase group-hover:text-primary">{s.nome}</p>
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase">{s.classe} • {s.turno}</p>
-                                    </div>
-                                    <CheckCircle2 className="h-5 w-5 text-muted-foreground/20 group-hover:text-primary transition-colors" />
-                                </div>
-                            ))}
-                            {searchTerm.length >= 3 && studentSuggestions.length === 0 && (
-                                <p className="text-center py-10 text-xs text-muted-foreground font-bold uppercase italic">Nenhum aluno encontrado.</p>
-                            )}
+                    
+                    <div className="px-6 py-4 border-b bg-background">
+                        <div className="relative group">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                            <Input 
+                                placeholder="Filtrar aluno por nome..." 
+                                value={searchTerm} 
+                                onChange={(e) => setSearchTerm(e.target.value)} 
+                                className="h-10 pl-10"
+                            />
                         </div>
                     </div>
+
+                    <ScrollArea className="flex-1 px-6">
+                        <div className="py-4 space-y-2">
+                            {studentSuggestions.length > 0 ? (
+                                studentSuggestions.map(s => (
+                                    <div 
+                                        key={s.id} 
+                                        className="p-3 border rounded-xl hover:bg-primary/5 cursor-pointer flex justify-between items-center group transition-colors bg-card shadow-sm"
+                                        onClick={() => handleAddStudent(s)}
+                                    >
+                                        <div>
+                                            <p className="font-black text-sm uppercase group-hover:text-primary">{s.nome}</p>
+                                            <p className="text-[10px] font-bold text-muted-foreground uppercase">{s.classe} • {s.turno}</p>
+                                        </div>
+                                        <CheckCircle2 className="h-5 w-5 text-muted-foreground/20 group-hover:text-primary transition-colors" />
+                                    </div>
+                                ))
+                            ) : (
+                                <div className="text-center py-20 text-muted-foreground opacity-30 flex flex-col items-center">
+                                    <Search className="h-12 w-12 mb-2" />
+                                    <p className="text-xs font-black uppercase tracking-widest">Nenhum aluno encontrado</p>
+                                </div>
+                            )}
+                        </div>
+                    </ScrollArea>
                 </DialogContent>
             </Dialog>
         </div>
