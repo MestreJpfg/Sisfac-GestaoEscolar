@@ -105,48 +105,48 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
     }, [student, disciplinasBase, anosSeries]);
 
     return (
-        <div className="space-y-3">
+        <div className="space-y-2">
             {isEditing && (
-                <div className="flex items-center gap-3 mb-2 p-3 bg-blue-50 border border-blue-200 rounded-lg shadow-sm">
-                    <span className="text-[10px] font-black text-blue-800 uppercase flex items-center gap-1.5">
-                        <Wand2 className="h-4 w-4 text-blue-600" /> Preenchimento Inteligente:
+                <div className="flex items-center gap-2 mb-2 p-2 bg-blue-50 border border-blue-200 rounded-lg shadow-sm">
+                    <span className="text-[9px] font-black text-blue-800 uppercase flex items-center gap-1">
+                        <Wand2 className="h-3 w-3 text-blue-600" /> IA:
                     </span>
                     <TooltipProvider>
-                        <div className="flex gap-1.5">
+                        <div className="flex gap-1">
                             <Tooltip>
                                 <TooltipTrigger asChild>
-                                    <Button size="sm" variant="outline" className="h-8 text-[9px] font-bold uppercase gap-1.5 bg-white border-orange-200 text-orange-700 hover:bg-orange-50" onClick={() => onSmartFill?.('weak')}>
-                                        <TrendingDown className="h-3.5 w-3.5" /> Básico (6,0-7,5)
+                                    <Button size="sm" variant="outline" className="h-7 text-[8px] font-bold uppercase px-2 bg-white border-orange-200 text-orange-700 hover:bg-orange-50" onClick={() => onSmartFill?.('weak')}>
+                                        <TrendingDown className="h-3 w-3" /> Básico
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Sugere notas entre 6,0 e 7,5 para campos vazios.</p></TooltipContent>
+                                <TooltipContent><p>Notas 6,0-7,5</p></TooltipContent>
                             </Tooltip>
 
                             <Tooltip>
                                 <TooltipTrigger asChild>
-                                    <Button size="sm" variant="outline" className="h-8 text-[9px] font-bold uppercase gap-1.5 bg-white border-green-200 text-green-700 hover:bg-green-50" onClick={() => onSmartFill?.('average')}>
-                                        <TrendingUp className="h-3.5 w-3.5" /> Superior (8,0-10,0)
+                                    <Button size="sm" variant="outline" className="h-7 text-[8px] font-bold uppercase px-2 bg-white border-green-200 text-green-700 hover:bg-green-50" onClick={() => onSmartFill?.('average')}>
+                                        <TrendingUp className="h-3 w-3" /> Superior
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Sugere notas entre 8,0 e 10,0 para campos vazios.</p></TooltipContent>
+                                <TooltipContent><p>Notas 8,0-10,0</p></TooltipContent>
                             </Tooltip>
 
                             <Tooltip>
                                 <TooltipTrigger asChild>
-                                    <Button size="sm" variant="outline" className="h-8 text-[9px] font-bold uppercase gap-1.5 bg-white border-purple-200 text-purple-700 hover:bg-purple-50" onClick={() => onSmartFill?.('random')}>
-                                        <Shuffle className="h-3.5 w-3.5" /> Variado (6,0-10,0)
+                                    <Button size="sm" variant="outline" className="h-7 text-[8px] font-bold uppercase px-2 bg-white border-purple-200 text-purple-700 hover:bg-purple-50" onClick={() => onSmartFill?.('random')}>
+                                        <Shuffle className="h-3 w-3" /> Aleatório
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Sugere notas aleatórias em todo o espetro de aprovação.</p></TooltipContent>
+                                <TooltipContent><p>Notas 6,0-10,0</p></TooltipContent>
                             </Tooltip>
 
                             <Tooltip>
                                 <TooltipTrigger asChild>
-                                    <Button size="sm" variant="outline" className="h-8 text-[9px] font-bold uppercase gap-1.5 bg-blue-600 text-white hover:bg-blue-700 border-none" onClick={() => onSmartFill?.('smart')}>
-                                        <Zap className="h-3.5 w-3.5" /> Sugestão Contextual
+                                    <Button size="sm" variant="outline" className="h-7 text-[8px] font-bold uppercase px-2 bg-blue-600 text-white hover:bg-blue-700 border-none" onClick={() => onSmartFill?.('smart')}>
+                                        <Zap className="h-3 w-3" /> Smart
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Calcula sugestões baseadas na média histórica do próprio aluno.</p></TooltipContent>
+                                <TooltipContent><p>Baseado no histórico</p></TooltipContent>
                             </Tooltip>
                         </div>
                     </TooltipProvider>
@@ -154,28 +154,28 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
             )}
             <table className="w-full text-[9px] border-collapse" style={{ border: '1px solid black' }}>
                 <thead>
-                    <tr className="bg-gray-100">
-                        <th className="border border-black p-1.5 font-black w-[25%] align-middle text-left uppercase">Componente Curricular</th>
-                        {anosSeries.map(serie => <th key={serie} className="border border-black p-1 font-black align-middle text-center text-[8px]">{serie}</th>)}
+                    <tr className="bg-gray-100 h-6">
+                        <th className="border border-black p-1 font-black w-[25%] align-middle text-left uppercase text-[8px]">Componente Curricular</th>
+                        {anosSeries.map(serie => <th key={serie} className="border border-black p-0.5 font-black align-middle text-center text-[7px]">{serie}</th>)}
                     </tr>
                 </thead>
                 <tbody>
                     {disciplinasBase.map(disciplina => (
-                        <tr key={disciplina} className="hover:bg-gray-50/50">
-                            <td className="border border-black p-1.5 font-bold align-middle uppercase text-[8px] bg-gray-50/30">{disciplina}</td>
+                        <tr key={disciplina} className="h-6">
+                            <td className="border border-black px-1.5 font-bold align-middle uppercase text-[7px] bg-gray-50/30">{disciplina}</td>
                             {anosSeries.map(serie => (
-                                <td key={`${disciplina}-${serie}`} className="border border-black p-0 text-center align-middle h-7">
+                                <td key={`${disciplina}-${serie}`} className="border border-black p-0 text-center align-middle">
                                     {isEditing ? (
                                         <Input
                                             className={cn(
-                                                "h-full w-full text-[11px] p-1 text-center border-none rounded-none focus:ring-0 font-bold",
+                                                "h-full w-full text-[10px] p-0.5 text-center border-none rounded-none focus:ring-0 font-bold",
                                                 "bg-white text-black"
                                             )}
                                             value={gradeData[disciplina]?.[serie] || ''}
                                             onChange={(e) => onGradeChange?.(serie, disciplina, e.target.value)}
                                         />
                                     ) : ( 
-                                        <div className="p-1 text-center w-full font-bold">{gradeData[disciplina]?.[serie] || '-'}</div> 
+                                        <div className="p-0.5 text-center w-full font-bold text-[9px]">{gradeData[disciplina]?.[serie] || '-'}</div> 
                                     )}
                                 </td>
                             ))}
@@ -227,24 +227,24 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
     return (
         <table className="w-full text-[9px] border-collapse" style={{ border: '1px solid black' }}>
             <thead>
-                <tr className="bg-gray-100">
-                    <th className="border border-black p-1.5 font-black align-middle text-center uppercase">Ano/Série</th>
-                    <th className="border border-black p-1.5 font-black align-middle text-center uppercase">Ano Civil</th>
-                    <th className="border border-black p-1.5 font-black align-middle text-left uppercase">Estabelecimento de Ensino</th>
-                    <th className="border border-black p-1.5 font-black align-middle text-left uppercase">Município/UF</th>
-                    <th className="border border-black p-1.5 font-black align-middle text-center uppercase">Resultado</th>
+                <tr className="bg-gray-100 h-6">
+                    <th className="border border-black p-1 font-black align-middle text-center uppercase text-[8px]">Ano/Série</th>
+                    <th className="border border-black p-1 font-black align-middle text-center uppercase text-[8px]">Ano Civil</th>
+                    <th className="border border-black p-1 font-black align-middle text-left uppercase text-[8px]">Estabelecimento de Ensino</th>
+                    <th className="border border-black p-1 font-black align-middle text-left uppercase text-[8px]">Município/UF</th>
+                    <th className="border border-black p-1 font-black align-middle text-center uppercase text-[8px]">Resultado</th>
                 </tr>
             </thead>
             <tbody>
                 {rows.map((row: any, index: number) => (
-                    <tr key={index} className="hover:bg-gray-50/50">
+                    <tr key={index} className="h-6">
                         {['anoSerie', 'anoCivil', 'estabelecimento', 'municipioUF', 'resultado'].map(field => (
-                             <td key={field} className="border border-black p-0 text-center align-middle relative h-7">
+                             <td key={field} className="border border-black p-0 text-center align-middle relative">
                                 {isEditing ? (
                                     <>
                                         <Input
                                             className={cn(
-                                                "h-full w-full text-[10px] p-1 border-none rounded-none focus:ring-0 uppercase font-bold", 
+                                                "h-full w-full text-[9px] p-0.5 border-none rounded-none focus:ring-0 uppercase font-bold", 
                                                 "bg-white text-black",
                                                 (field === 'estabelecimento' || field === 'municipioUF') ? 'text-left' : 'text-center'
                                             )}
@@ -286,8 +286,8 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
                                     </>
                                 ) : ( 
                                     <div className={cn(
-                                        "p-1.5 font-bold uppercase text-[9px]",
-                                        (field === 'estabelecimento' || field === 'municipioUF') ? 'text-left' : 'text-center'
+                                        "p-0.5 font-bold uppercase text-[8px] leading-tight",
+                                        (field === 'estabelecimento' || field === 'municipioUF') ? 'text-left px-1.5' : 'text-center'
                                     )}>
                                         {row[field as keyof typeof row] || '-'}
                                     </div> 
@@ -442,24 +442,24 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
 
     return (
         <div className="flex flex-col gap-6">
-            <div id="transcript-page" className="bg-white text-black font-sans shadow-md" style={{ width: '210mm', minHeight: '297mm', padding: '15mm' }}>
-                <div className="flex flex-col h-full space-y-3">
-                    <header className="flex flex-col items-center text-center text-[9px] font-bold mb-2">
-                        <div className="flex items-center gap-4 mb-2">
-                            <img src="/logoyuri.png" alt="Logo" width="55" height="55" crossOrigin="anonymous" />
-                            <div className="h-10 border-l border-gray-400"></div>
-                            <span className="text-xl font-semibold">EDUCAÇÃO</span>
+            <div id="transcript-page" className="bg-white text-black font-sans shadow-md" style={{ width: '210mm', height: '297mm', padding: '10mm 15mm', boxSizing: 'border-box' }}>
+                <div className="flex flex-col h-full space-y-2">
+                    <header className="flex flex-col items-center text-center text-[9px] font-bold mb-1">
+                        <div className="flex items-center gap-4 mb-1">
+                            <img src="/logoyuri.png" alt="Logo" width="45" height="45" crossOrigin="anonymous" />
+                            <div className="h-8 border-l border-gray-400"></div>
+                            <span className="text-lg font-semibold">EDUCAÇÃO</span>
                         </div>
-                        <p className="text-[11px] font-black uppercase text-gray-900">ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES - EI / EF</p>
-                        <p className="text-[8px] font-bold">Ato de Criação: Portaria Nº 105/2021 de 31/12/2021 | INEP: 23070188</p>
-                        <p className="text-[8px] text-gray-500 uppercase">AVENIDA PROFESSOR JOSE ARTHUR DE CARVALHO, Nº 1540, LAGOA REDONDA - FORTALEZA/CE</p>
+                        <p className="text-[10px] font-black uppercase text-gray-900">ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES - EI / EF</p>
+                        <p className="text-[7px] font-bold">Ato de Criação: Portaria Nº 105/2021 de 31/12/2021 | INEP: 23070188</p>
+                        <p className="text-[7px] text-gray-500 uppercase">AVENIDA PROFESSOR JOSE ARTHUR DE CARVALHO, Nº 1540, LAGOA REDONDA - FORTALEZA/CE</p>
                     </header>
 
-                    <div className="text-center bg-gray-100 py-1.5 border-y border-black">
-                        <h1 className="text-[12px] font-black tracking-[0.1em] uppercase">HISTÓRICO ESCOLAR DO ENSINO FUNDAMENTAL (9 ANOS)</h1>
+                    <div className="text-center bg-gray-100 py-1 border-y border-black">
+                        <h1 className="text-[10px] font-black tracking-[0.05em] uppercase">HISTÓRICO ESCOLAR DO ENSINO FUNDAMENTAL (9 ANOS)</h1>
                     </div>
 
-                    <section className="grid grid-cols-2 gap-x-8 gap-y-2 border-b border-black pb-3 pt-2">
+                    <section className="grid grid-cols-2 gap-x-6 gap-y-1.5 border-b border-black pb-2 pt-1">
                         <DetailItem label="Nome do Aluno(a)" value={student.nome} isEditing={isEditing} field="nome" onUpdate={handleUpdateField} />
                         <DetailItem label="Registro Acadêmico (RM)" value={student.rm} isEditing={isEditing} field="rm" onUpdate={handleUpdateField} />
                         <DetailItem label="Data de Nascimento" value={student.data_nascimento} isEditing={isEditing} field="data_nascimento" onUpdate={handleUpdateField} />
@@ -468,8 +468,8 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         <DetailItem label="Filiação 2" value={student.filiacao_2} isEditing={isEditing} field="filiacao_2" onUpdate={handleUpdateField} />
                     </section>
                     
-                    <section className="space-y-1.5">
-                        <h2 className="text-[10px] font-black uppercase flex items-center gap-2"><CheckCircle2 className="h-3 w-3 text-primary" /> Histórico de Unidades Escolares</h2>
+                    <section className="space-y-1">
+                        <h2 className="text-[8px] font-black uppercase flex items-center gap-1"><CheckCircle2 className="h-2.5 w-2.5 text-primary" /> Histórico de Unidades Escolares</h2>
                         <TrajectoryTable 
                             student={student} 
                             isEditing={isEditing} 
@@ -477,8 +477,8 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         />
                     </section>
                     
-                    <section className="space-y-1.5">
-                        <h2 className="text-[10px] font-black uppercase flex items-center gap-2"><CheckCircle2 className="h-3 w-3 text-primary" /> Matriz Curricular e Rendimento Académico</h2>
+                    <section className="space-y-1">
+                        <h2 className="text-[8px] font-black uppercase flex items-center gap-1"><CheckCircle2 className="h-2.5 w-2.5 text-primary" /> Matriz Curricular e Rendimento Académico</h2>
                         <GradeMatrix 
                             student={student} 
                             isEditing={isEditing} 
@@ -488,25 +488,25 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     </section>
 
                     {isNinthGradeApproved && (
-                        <div className="my-2 p-3 bg-gray-50 border-2 border-dashed border-gray-300 text-center rounded-lg">
-                            <p className="text-[10px] font-black uppercase tracking-tight text-primary">
+                        <div className="my-1 p-2 bg-gray-50 border border-dashed border-gray-300 text-center rounded-md">
+                            <p className="text-[8px] font-black uppercase tracking-tight text-primary leading-tight">
                                 Certificamos que o(a) aluno(a) acima qualificado(a) concluiu o Ensino Fundamental e está apto(a) a cursar o Ensino Médio.
                             </p>
                         </div>
                     )}
 
-                    <footer className="flex flex-col items-center justify-center text-center pt-2 mt-auto text-[9px]">
-                        <div className="text-center w-full mb-4 px-10">
-                            <p className="text-[8px] leading-relaxed text-gray-500 italic"><span className="font-bold">Base Legal:</span> Curso de Ensino Fundamental de 9 (nove) anos, com base na Lei Federal 9.394/96. Escala de Avaliação: Notas de 0 a 10, com média para aprovação 6.0. No 1º e 2º ANO, utiliza-se Relatório Pedagógico de Avaliação Descritiva.</p>
+                    <footer className="flex flex-col items-center justify-center text-center pt-1 mt-auto text-[8px]">
+                        <div className="text-center w-full mb-2 px-6">
+                            <p className="text-[7px] leading-tight text-gray-500 italic"><span className="font-bold">Base Legal:</span> Curso de Ensino Fundamental de 9 (nove) anos, com base na Lei Federal 9.394/96. Escala de Avaliação: Notas de 0 a 10, com média para aprovação 6.0. No 1º e 2º ANO, utiliza-se Relatório Pedagógico de Avaliação Descritiva.</p>
                         </div>
-                        <p className="text-[10px] font-bold mb-8">Fortaleza, {formattedDate}.</p>
-                        <div className="flex justify-center w-full items-end mb-4">
-                            <div className="w-full max-w-[220px] mx-auto text-center">
-                                <div className="relative h-16 w-full mb-1">
+                        <p className="text-[9px] font-bold mb-4">Fortaleza, {formattedDate}.</p>
+                        <div className="flex justify-center w-full items-end mb-2">
+                            <div className="w-full max-w-[180px] mx-auto text-center">
+                                <div className="relative h-12 w-full mb-1">
                                     <img src="/assinatura.png" alt="Assinatura" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
                                 </div>
-                                <div className="border-t border-black w-full pt-1">
-                                    <p className="font-bold text-xs">DIRETOR(A) / SECRETÁRIO(A)</p>
+                                <div className="border-t border-black w-full pt-0.5">
+                                    <p className="font-bold text-[8px]">DIRETOR(A) / SECRETÁRIO(A)</p>
                                 </div>
                             </div>
                         </div>

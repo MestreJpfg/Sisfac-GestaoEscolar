@@ -266,14 +266,41 @@ export default function TranscriptGenerator() {
             return;
         }
         try {
-            const transcriptCanvas = await html2canvas(transcriptElement, { scale: 2, useCORS: true });
+            // Captura do Histórico com alta qualidade
+            const transcriptCanvas = await html2canvas(transcriptElement, { 
+                scale: 2, 
+                useCORS: true,
+                logging: false,
+                windowWidth: 794, // Aproximadamente 210mm em 96dpi
+                windowHeight: 1123 // Aproximadamente 297mm em 96dpi
+            });
+            
             const transcriptImgData = transcriptCanvas.toDataURL('image/jpeg', 0.98);
             const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
-            const pdfWidth = pdf.internal.pageSize.getWidth();
-            const transcriptImgProps = pdf.getImageProperties(transcriptImgData);
-            const transcriptImgHeight = (transcriptImgProps.height * pdfWidth) / transcriptImgProps.width;
-            pdf.addImage(transcriptImgData, 'JPEG', 0, 0, pdfWidth, transcriptImgHeight);
             
+            const pdfWidth = pdf.internal.pageSize.getWidth(); // 210
+            const pdfHeight = pdf.internal.pageSize.getHeight(); // 297
+            
+            const transcriptImgProps = pdf.getImageProperties(transcriptImgData);
+            const imgWidth = transcriptImgProps.width;
+            const imgHeight = transcriptImgProps.height;
+            
+            // Cálculo de proporção para garantir que cabe numa única página
+            // Priorizamos a escala que atinge o limite primeiro
+            const widthRatio = pdfWidth / imgWidth;
+            const heightRatio = pdfHeight / imgHeight;
+            const ratio = Math.min(widthRatio, heightRatio);
+            
+            const finalWidth = imgWidth * ratio;
+            const finalHeight = imgHeight * ratio;
+            
+            // Centralização (caso o conteúdo seja menor que a página)
+            const marginX = (pdfWidth - finalWidth) / 2;
+            const marginY = (pdfHeight - finalHeight) / 2;
+
+            pdf.addImage(transcriptImgData, 'JPEG', marginX, marginY, finalWidth, finalHeight);
+            
+            // Certificado de Conclusão (se aplicável, em nova página)
             const certificateElement = document.getElementById('certificate-page-wrapper');
             if (certificateElement) {
                 const certificateCanvas = await html2canvas(certificateElement, { scale: 2, useCORS: true });
@@ -360,7 +387,7 @@ export default function TranscriptGenerator() {
                                 <div className="bg-primary/10 p-3 rounded-xl">
                                     <FileText className="h-6 w-6 text-primary" />
                                 </div>
-                                <div>
+                                hide-scrollbar                                <div>
                                     <div className="flex items-center gap-2">
                                         <CardTitle className="text-xl font-black uppercase tracking-tight">{selectedStudent.nome || 'Documento em Branco'}</CardTitle>
                                         <Badge variant={selectedStudent.id?.startsWith('AVULSO_') ? 'secondary' : 'default'} className="h-5 text-[9px] uppercase font-bold">
