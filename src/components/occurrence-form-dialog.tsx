@@ -12,10 +12,10 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ScrollArea } from './ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
-import { User, Calendar as CalendarIcon, Clock, Users, ShieldAlert, Loader2, X } from 'lucide-react';
+import { User, Calendar as CalendarIcon, Clock, Users, ShieldAlert, Loader2, X, Search, Info } from 'lucide-react';
 import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import { Badge } from './ui/badge';
+import { Card, CardContent } from './ui/card';
 
 const occurrenceSchema = z.object({
   studentId: z.string().min(1, "Selecione um aluno."),
@@ -116,13 +116,13 @@ export default function OccurrenceFormDialog({ isOpen, onClose, onSave, occurren
         setSelectedStudent(student);
         form.setValue('studentId', student.id, { shouldValidate: true });
         form.setValue('studentName', student.nome);
-        form.setValue('studentClass', `${student.serie || ''} ${student.classe || ''}`.trim());
+        form.setValue('studentClass', `${student.serie || ''} ${student.classe || ''} (${student.turno || ''})`.toUpperCase().trim());
         setSearchStudent('');
     };
 
     const handleAddInvolved = (student: any) => {
         const current = form.getValues('involvedStudents') || [];
-        const studentInfo = `${student.nome} (${student.serie || ''} ${student.classe || ''})`;
+        const studentInfo = `${student.nome} (${student.serie || ''} ${student.classe || ''})`.toUpperCase();
         if (!current.includes(studentInfo)) {
             form.setValue('involvedStudents', [...current, studentInfo]);
         }
@@ -148,189 +148,170 @@ export default function OccurrenceFormDialog({ isOpen, onClose, onSave, occurren
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="sm:max-w-2xl h-[90vh] flex flex-col">
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
-                        <ShieldAlert className="text-primary h-5 w-5" />
-                        {occurrence ? 'Editar Registro de Ocorrência' : 'Novo Registro de Ocorrência'}
+            <DialogContent className="sm:max-w-2xl h-[90vh] flex flex-col p-0 overflow-hidden">
+                <DialogHeader className="p-6 bg-muted/30 border-b">
+                    <DialogTitle className="flex items-center gap-2 uppercase text-primary">
+                        <ShieldAlert className="h-5 w-5" />
+                        {occurrence ? 'Editar Ficha Disciplinar' : 'Novo Registo Disciplinar'}
                     </DialogTitle>
-                    <DialogDescription>
-                        Preencha os detalhes do evento disciplinar ou administrativo.
-                    </DialogDescription>
+                    <DialogDescription>Preencha os detalhes do incidente para arquivamento e possível convocação de pais.</DialogDescription>
                 </DialogHeader>
 
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col min-h-0 space-y-4">
-                        <ScrollArea className="flex-1 pr-4">
-                            <div className="space-y-6 py-2">
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col min-h-0">
+                        <ScrollArea className="flex-1 px-6">
+                            <div className="space-y-6 py-6">
                                 {/* Busca de Aluno Principal */}
-                                <div className="space-y-4 rounded-lg border p-4 bg-muted/30">
-                                    <h3 className="font-semibold text-sm flex items-center gap-2">
+                                <div className="space-y-3 p-4 rounded-xl border-2 border-dashed bg-primary/5">
+                                    <Label className="font-bold text-xs uppercase tracking-widest text-primary flex items-center gap-2">
                                         <User className="h-4 w-4" /> Aluno Principal
-                                    </h3>
+                                    </Label>
                                     {!selectedStudent ? (
-                                        <div className="relative">
+                                        <div className="relative group">
+                                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                             <Input 
-                                                placeholder="Pesquisar aluno (mínimo 3 letras)..." 
+                                                placeholder="Digite o nome para pesquisar (mínimo 3 letras)..." 
                                                 value={searchStudent}
                                                 onChange={(e) => setSearchStudent(e.target.value)}
+                                                className="pl-10 bg-background"
                                             />
                                             {studentSuggestions.length > 0 && (
-                                                <div className="absolute z-50 w-full mt-1 bg-popover border rounded-md shadow-md">
-                                                    {studentSuggestions.map(s => (
-                                                        <div 
-                                                            key={s.id} 
-                                                            className="p-2 hover:bg-accent cursor-pointer text-sm border-b last:border-0"
-                                                            onMouseDown={() => handleSelectStudent(s)}
-                                                        >
-                                                            {s.nome} - <span className="text-muted-foreground">{s.serie} {s.classe}</span>
-                                                        </div>
-                                                    ))}
-                                                </div>
+                                                <Card className="absolute z-50 w-full mt-1 shadow-2xl border-primary/20">
+                                                    <CardContent className="p-1">
+                                                        {studentSuggestions.map(s => (
+                                                            <div 
+                                                                key={s.id} 
+                                                                className="p-3 hover:bg-primary/5 cursor-pointer border-b last:border-0 rounded-md transition-colors"
+                                                                onMouseDown={() => handleSelectStudent(s)}
+                                                            >
+                                                                <p className="font-bold text-sm uppercase">{s.nome}</p>
+                                                                <p className="text-[10px] text-muted-foreground uppercase font-semibold">{s.serie} {s.classe} • {s.turno}</p>
+                                                            </div>
+                                                        ))}
+                                                    </CardContent>
+                                                </Card>
                                             )}
                                         </div>
                                     ) : (
-                                        <div className="flex items-center justify-between p-2 bg-background border rounded-md">
-                                            <div>
-                                                <p className="font-bold text-sm">{selectedStudent.nome}</p>
-                                                <p className="text-xs text-muted-foreground">{form.getValues('studentClass')}</p>
+                                        <div className="flex items-center justify-between p-3 bg-background border rounded-lg shadow-sm">
+                                            <div className="flex items-center gap-3">
+                                                <div className="bg-primary/10 p-2 rounded-full"><User className="h-4 w-4 text-primary" /></div>
+                                                <div>
+                                                    <p className="font-black text-sm uppercase">{selectedStudent.nome}</p>
+                                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">{form.getValues('studentClass')}</p>
+                                                </div>
                                             </div>
                                             {!occurrence && (
-                                                <Button variant="ghost" size="sm" onClick={() => { setSelectedStudent(null); form.setValue('studentId', ''); }}>
-                                                    Alterar
+                                                <Button variant="ghost" size="sm" onClick={() => { setSelectedStudent(null); form.setValue('studentId', ''); }} className="text-[10px] font-bold uppercase h-7">
+                                                    Alterar Aluno
                                                 </Button>
                                             )}
                                         </div>
                                     )}
-                                    
-                                    <FormField
-                                        control={form.control}
-                                        name="studentId"
-                                        render={({ field }) => (
-                                            <FormItem className="hidden">
-                                                <FormControl>
-                                                    <Input {...field} type="hidden" />
-                                                </FormControl>
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <FormMessage>{form.formState.errors.studentId?.message}</FormMessage>
+                                    <FormField control={form.control} name="studentId" render={({ field }) => (<FormItem className="hidden"><FormControl><Input {...field} type="hidden" /></FormControl></FormItem>)} />
+                                    <FormMessage />
                                 </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <FormField
-                                        control={form.control}
-                                        name="type"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Tipo de Ocorrência</FormLabel>
-                                                <Select onValueChange={field.onChange} value={field.value}>
-                                                    <FormControl><SelectTrigger><SelectValue placeholder="Selecione..." /></SelectTrigger></FormControl>
-                                                    <SelectContent>
-                                                        <SelectItem value="Indisciplina">Indisciplina</SelectItem>
-                                                        <SelectItem value="Atraso">Atraso</SelectItem>
-                                                        <SelectItem value="Briga">Briga / Conflito</SelectItem>
-                                                        <SelectItem value="Ofensa">Ofensa Verbal</SelectItem>
-                                                        <SelectItem value="Falta">Falta Grave</SelectItem>
-                                                        <SelectItem value="Uso de Celular">Uso Indevido de Celular</SelectItem>
-                                                        <SelectItem value="Outros">Outros</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <FormField
-                                        control={form.control}
-                                        name="reportedBy"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Relatado por (Professor/Funcionário)</FormLabel>
-                                                <FormControl><Input {...field} placeholder="Ex: Prof. Silva" /></FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <FormField
-                                        control={form.control}
-                                        name="date"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Data do Ocorrido</FormLabel>
-                                                <FormControl><Input type="date" {...field} /></FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <FormField
-                                        control={form.control}
-                                        name="time"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Hora aproximada</FormLabel>
-                                                <FormControl><Input type="time" {...field} /></FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                </div>
-
-                                <FormField
-                                    control={form.control}
-                                    name="description"
-                                    render={({ field }) => (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <FormField control={form.control} name="type" render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Descrição Detalhada</FormLabel>
-                                            <FormControl>
-                                                <Textarea 
-                                                    {...field} 
-                                                    placeholder="Descreva o que aconteceu, o contexto e as ações tomadas no momento..." 
-                                                    className="min-h-[120px]"
-                                                />
-                                            </FormControl>
+                                            <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Classificação do Evento</FormLabel>
+                                            <Select onValueChange={field.onChange} value={field.value}>
+                                                <FormControl><SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Selecione..." /></SelectTrigger></FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="Indisciplina">Indisciplina em Sala</SelectItem>
+                                                    <SelectItem value="Atraso">Atraso Recorrente</SelectItem>
+                                                    <SelectItem value="Briga">Conflito Físico / Briga</SelectItem>
+                                                    <SelectItem value="Ofensa">Ofensa Verbal / Bullying</SelectItem>
+                                                    <SelectItem value="Falta">Falta Grave</SelectItem>
+                                                    <SelectItem value="Uso de Celular">Uso Indevido de Tecnologia</SelectItem>
+                                                    <SelectItem value="Patrimonial">Dano ao Património</SelectItem>
+                                                    <SelectItem value="Outros">Outros Incidentes</SelectItem>
+                                                </SelectContent>
+                                            </Select>
                                             <FormMessage />
                                         </FormItem>
-                                    )}
-                                />
+                                    )} />
+                                    <FormField control={form.control} name="reportedBy" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Responsável pelo Relato</FormLabel>
+                                            <FormControl><Input {...field} placeholder="Ex: Prof. Silva" className="bg-background h-10" /></FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )} />
+                                </div>
 
-                                {/* Outros Alunos Envolvidos com Busca */}
-                                <div className="space-y-3">
-                                    <FormLabel className="flex items-center gap-2">
-                                        <Users className="h-4 w-4" /> Outros Alunos Envolvidos (Opcional)
-                                    </FormLabel>
-                                    <div className="relative">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <FormField control={form.control} name="date" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Data da Ocorrência</FormLabel>
+                                            <FormControl><Input type="date" {...field} className="bg-background h-10" /></FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )} />
+                                    <FormField control={form.control} name="time" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Horário Aproximado</FormLabel>
+                                            <FormControl><Input type="time" {...field} className="bg-background h-10" /></FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )} />
+                                </div>
+
+                                <FormField control={form.control} name="description" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Relato Detalhado dos Factos</FormLabel>
+                                        <FormControl>
+                                            <Textarea 
+                                                {...field} 
+                                                placeholder="Descreva objetivamente o que aconteceu, as testemunhas e as primeiras providências tomadas..." 
+                                                className="min-h-[140px] bg-background text-sm leading-relaxed"
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )} />
+
+                                {/* Outros Alunos Envolvidos */}
+                                <div className="space-y-4 p-4 rounded-xl border bg-muted/20">
+                                    <Label className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-2">
+                                        <Users className="h-4 w-4" /> Coparticipantes ou Envolvidos (Opcional)
+                                    </Label>
+                                    <div className="relative group">
+                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                         <Input 
-                                            placeholder="Pesquisar outros envolvidos (mínimo 3 letras)..." 
+                                            placeholder="Pesquisar outros alunos envolvidos..." 
                                             value={searchInvolved}
                                             onChange={(e) => setSearchInvolved(e.target.value)}
+                                            className="pl-10 bg-background h-10"
                                         />
                                         {involvedSuggestions.length > 0 && (
-                                            <div className="absolute z-50 w-full mt-1 bg-popover border rounded-md shadow-md">
-                                                {involvedSuggestions.map(s => (
-                                                    <div 
-                                                        key={s.id} 
-                                                        className="p-2 hover:bg-accent cursor-pointer text-sm border-b last:border-0"
-                                                        onMouseDown={() => handleAddInvolved(s)}
-                                                    >
-                                                        {s.nome} - <span className="text-muted-foreground">{s.serie} {s.classe}</span>
-                                                    </div>
-                                                ))}
-                                            </div>
+                                            <Card className="absolute z-50 w-full mt-1 shadow-2xl border-primary/20">
+                                                <CardContent className="p-1">
+                                                    {involvedSuggestions.map(s => (
+                                                        <div 
+                                                            key={s.id} 
+                                                            className="p-3 hover:bg-primary/5 cursor-pointer border-b last:border-0 rounded-md transition-colors"
+                                                            onMouseDown={() => handleAddInvolved(s)}
+                                                        >
+                                                            <p className="font-bold text-sm uppercase">{s.nome}</p>
+                                                            <p className="text-[10px] text-muted-foreground uppercase">{s.serie} {s.classe}</p>
+                                                        </div>
+                                                    ))}
+                                                </CardContent>
+                                            </Card>
                                         )}
                                     </div>
                                     
-                                    <div className="flex flex-wrap gap-2 mt-2">
+                                    <div className="flex flex-wrap gap-2">
                                         {form.watch('involvedStudents')?.map((studentInfo, index) => (
-                                            <Badge key={index} variant="secondary" className="pl-3 pr-1 py-1 flex items-center gap-1">
-                                                <span className="text-xs">{studentInfo}</span>
+                                            <Badge key={index} variant="secondary" className="pl-3 pr-1 py-1.5 flex items-center gap-2 border-primary/20 bg-background group">
+                                                <span className="text-[10px] font-bold uppercase">{studentInfo}</span>
                                                 <Button 
                                                     type="button" 
                                                     variant="ghost" 
                                                     size="icon" 
-                                                    className="h-4 w-4 rounded-full" 
+                                                    className="h-5 w-5 rounded-full hover:bg-destructive hover:text-white" 
                                                     onClick={() => handleRemoveInvolved(studentInfo)}
                                                 >
                                                     <X className="h-3 w-3" />
@@ -338,59 +319,55 @@ export default function OccurrenceFormDialog({ isOpen, onClose, onSave, occurren
                                             </Badge>
                                         ))}
                                         {(!form.watch('involvedStudents') || form.watch('involvedStudents').length === 0) && (
-                                            <p className="text-xs text-muted-foreground italic">Nenhum outro aluno adicionado.</p>
+                                            <div className="flex items-center gap-2 text-[10px] text-muted-foreground italic pl-1">
+                                                <Info className="h-3 w-3" />
+                                                Nenhum outro aluno selecionado para este caso.
+                                            </div>
                                         )}
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <FormField
-                                        control={form.control}
-                                        name="penalty"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Medida / Penalidade</FormLabel>
-                                                <Select onValueChange={field.onChange} value={field.value}>
-                                                    <FormControl><SelectTrigger><SelectValue placeholder="Selecione..." /></SelectTrigger></FormControl>
-                                                    <SelectContent>
-                                                        <SelectItem value="Nenhuma">Nenhuma / Apenas Registro</SelectItem>
-                                                        <SelectItem value="Advertência Verbal">Advertência Verbal</SelectItem>
-                                                        <SelectItem value="Advertência Escrita">Advertência Escrita</SelectItem>
-                                                        <SelectItem value="Convocação de Responsáveis">Convocação de Responsáveis</SelectItem>
-                                                        <SelectItem value="Suspensão">Suspensão</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <FormField
-                                        control={form.control}
-                                        name="status"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Status do Caso</FormLabel>
-                                                <Select onValueChange={field.onChange} value={field.value}>
-                                                    <FormControl><SelectTrigger><SelectValue placeholder="Selecione..." /></SelectTrigger></FormControl>
-                                                    <SelectContent>
-                                                        <SelectItem value="Ativa">Ativa (Pendente)</SelectItem>
-                                                        <SelectItem value="Em Análise">Em Análise / Coordenação</SelectItem>
-                                                        <SelectItem value="Resolvida">Resolvida</SelectItem>
-                                                        <SelectItem value="Arquivada">Arquivada</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <FormField control={form.control} name="penalty" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Providência / Penalidade</FormLabel>
+                                            <Select onValueChange={field.onChange} value={field.value}>
+                                                <FormControl><SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Selecione..." /></SelectTrigger></FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="Nenhuma">Apenas Registo em Prontuário</SelectItem>
+                                                    <SelectItem value="Advertência Verbal">Advertência Verbal</SelectItem>
+                                                    <SelectItem value="Advertência Escrita">Advertência Escrita</SelectItem>
+                                                    <SelectItem value="Convocação de Responsáveis">Convocação de Pais / Responsáveis</SelectItem>
+                                                    <SelectItem value="Encaminhamento Conselho">Conselho Tutelar / Órgãos Externos</SelectItem>
+                                                    <SelectItem value="Suspensão">Suspensão de Atividades</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )} />
+                                    <FormField control={form.control} name="status" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[10px] font-bold uppercase text-muted-foreground">Situação Atual do Caso</FormLabel>
+                                            <Select onValueChange={field.onChange} value={field.value}>
+                                                <FormControl><SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Selecione..." /></SelectTrigger></FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="Ativa">Pendente (Ativa)</SelectItem>
+                                                    <SelectItem value="Em Análise">Em Análise / Coordenação</SelectItem>
+                                                    <SelectItem value="Resolvida">Resolvida</SelectItem>
+                                                    <SelectItem value="Arquivada">Arquivada (Sem Ação)</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )} />
                                 </div>
                             </div>
                         </ScrollArea>
 
-                        <DialogFooter className="pt-4 border-t">
-                            <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
-                            <Button type="submit" disabled={isSaving}>
-                                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : (occurrence ? 'Salvar Alterações' : 'Registrar Ocorrência')}
+                        <DialogFooter className="p-6 bg-muted/20 border-t mt-auto">
+                            <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>Cancelar</Button>
+                            <Button type="submit" disabled={isSaving} className="px-8 shadow-lg shadow-primary/20">
+                                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : (occurrence ? 'Guardar Alterações' : 'Finalizar Registo')}
                             </Button>
                         </DialogFooter>
                     </form>

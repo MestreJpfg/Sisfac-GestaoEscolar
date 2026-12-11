@@ -2,7 +2,7 @@
 
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ShieldAlert, FileText } from 'lucide-react';
+import { ShieldAlert, FileText, BadgeCheck } from 'lucide-react';
 import OfficialFooter from './official-footer';
 
 interface OccurrenceParentCommunicationProps {
@@ -17,89 +17,96 @@ export default function OccurrenceParentCommunication({ occurrence }: Occurrence
     const formattedToday = format(today, "dd 'de' MMMM 'de' yyyy", { locale: ptBR });
 
     return (
-        <div id={`occ-comm-${occurrence.id}`} className="bg-white text-black font-sans" style={{ width: '210mm', height: '297mm', padding: '20mm', boxSizing: 'border-box' }}>
-            <div className="flex flex-col h-full border-[1px] border-gray-200 p-8 relative">
-                {/* Marca d'água discreta */}
-                <div className="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none">
-                    <ShieldAlert size={400} />
+        <div id={`occ-comm-${occurrence.id}`} className="bg-white text-black font-sans shadow-sm" style={{ width: '210mm', height: '297mm', padding: '15mm', boxSizing: 'border-box' }}>
+            <div className="flex flex-col h-full border-[1.5px] border-gray-900 p-10 relative overflow-hidden">
+                {/* Marca d'água institucional */}
+                <div className="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none rotate-12">
+                    <ShieldAlert size={500} />
                 </div>
 
-                {/* Cabeçalho Oficial */}
-                <header className="flex flex-col items-center text-center mb-8 border-b pb-6">
-                    <div className="flex items-center gap-4 mb-4">
-                       <img src="/logoyuri.png" alt="Logo" width="60" height="60" crossOrigin="anonymous" />
-                       <div className="h-12 border-l-2 border-primary/20"></div>
+                {/* Cabeçalho Oficial Consolidado */}
+                <header className="flex flex-col items-center text-center mb-8 border-b-2 border-gray-900 pb-6 relative z-10">
+                    <div className="flex items-center gap-6 mb-4">
+                       <img src="/logoyuri.png" alt="Logo" width="65" height="65" crossOrigin="anonymous" />
+                       <div className="h-14 border-l-2 border-gray-400"></div>
                        <div className="text-left">
-                           <h2 className="text-lg font-bold leading-tight uppercase">SISTEMA DE GESTÃO ESCOLAR</h2>
-                           <p className="text-[10px] text-gray-500 uppercase tracking-tighter">Secretaria Municipal de Educação</p>
+                           <h2 className="text-xl font-black leading-tight uppercase tracking-tighter">SISTEMA DE GESTÃO ESCOLAR</h2>
+                           <p className="text-[11px] text-gray-600 font-bold uppercase tracking-widest">Secretaria Municipal de Educação</p>
                        </div>
                     </div>
-                    <p className="text-sm font-bold uppercase">Escola Municipal Professora Fernanda Maria de Alencar Colares</p>
-                    <p className="text-[10px] text-gray-600">Avenida Professor José Arthur de Carvalho, 1540 - Lagoa Redonda | INEP: 23070188</p>
+                    <p className="text-sm font-black uppercase text-gray-900">Escola Municipal Professora Fernanda Maria de Alencar Colares</p>
+                    <p className="text-[10px] font-bold text-gray-500 mt-1 uppercase">Ato de Criação: Portaria Nº 105/2021 | INEP: 23070188</p>
+                    <p className="text-[9px] text-gray-400 mt-0.5">AV. Professor José Arthur de Carvalho, 1540 - Lagoa Redonda - Fortaleza/CE</p>
                 </header>
 
-                {/* Título do Comunicado */}
-                <div className="text-center mb-10">
-                    <h1 className="text-2xl font-black tracking-[0.2em] uppercase border-y-2 border-black py-2 inline-block px-8">
-                        Comunicado Interno
+                {/* Título do Documento */}
+                <div className="text-center mb-10 relative z-10">
+                    <h1 className="text-2xl font-black tracking-[0.25em] uppercase border-y-2 border-black py-2.5 inline-block px-12 bg-gray-50">
+                        CONVOCATÓRIA OFICIAL
                     </h1>
-                    <p className="text-sm mt-2 font-semibold text-gray-600">Ref: Convocação de Pais ou Responsáveis</p>
+                    <p className="text-sm mt-3 font-black text-gray-800 uppercase tracking-widest">Ref: Incidente Disciplinar Interno</p>
+                    <div className="text-[10px] text-gray-500 font-mono mt-1">Registo Nº: {occurrence.id.toUpperCase()}</div>
                 </div>
 
-                {/* Corpo do Texto */}
-                <main className="flex-grow space-y-8 text-justify">
-                    <p className="indent-12 text-lg leading-relaxed">
-                        Prezados Pais ou Responsáveis do(a) aluno(a) <strong className="font-bold underline">{occurrence.studentName}</strong>, 
-                        matriculado(a) no <strong className="font-bold">{occurrence.studentClass}</strong> (RM: {occurrence.studentId}).
+                {/* Corpo do Texto Formal */}
+                <main className="flex-grow space-y-8 text-justify relative z-10">
+                    <p className="indent-12 text-lg leading-relaxed font-medium">
+                        Prezados Pais ou Responsáveis do(a) discente <strong className="font-black text-black underline underline-offset-4">{occurrence.studentName}</strong>, 
+                        matriculado(a) no <strong className="font-black">{occurrence.studentClass}</strong> (RM: {occurrence.studentId}).
                     </p>
 
                     <p className="indent-12 text-lg leading-relaxed">
-                        Vimos, por meio deste, informar que foi registrado em nosso Prontuário Disciplinar um evento de natureza 
-                        <span className="bg-gray-100 px-2 py-0.5 rounded font-bold"> {occurrence.type}</span> ocorrido em 
+                        Pelo presente instrumento, informamos que consta no Prontuário Disciplinar desta Unidade Escolar um registo de natureza 
+                        <span className="bg-gray-100 px-2 py-0.5 rounded font-black border border-gray-300"> {occurrence.type.toUpperCase()}</span> ocorrido na data de 
                         <strong> {format(dateObj, "dd/MM/yyyy")}</strong> às <strong>{format(dateObj, "HH:mm")}</strong>.
                     </p>
 
-                    <div className="bg-gray-50 border-l-4 border-primary p-6 rounded-r-lg italic shadow-sm">
-                        <h4 className="not-italic font-bold text-sm uppercase mb-2 flex items-center gap-2">
-                            <FileText className="h-4 w-4" /> Resumo do Registro:
+                    <div className="bg-gray-50 border-l-[6px] border-gray-900 p-8 rounded-r-2xl italic shadow-sm relative">
+                        <BadgeCheck className="absolute -top-3 -right-3 h-8 w-8 text-gray-900 bg-white rounded-full" />
+                        <h4 className="not-italic font-black text-xs uppercase mb-3 flex items-center gap-2 text-gray-900">
+                            <FileText className="h-4 w-4" /> Síntese do Acontecimento:
                         </h4>
-                        <p className="text-gray-700 leading-relaxed">"{occurrence.description}"</p>
+                        <p className="text-gray-800 leading-relaxed text-base">"{occurrence.description}"</p>
                     </div>
 
-                    <div className="space-y-4">
+                    <div className="space-y-6 pt-4">
                         <p className="indent-12 text-lg leading-relaxed">
-                            Pela importância de mantermos uma parceria sólida entre Família e Escola para o desenvolvimento integral 
-                            do(a) estudante, <strong className="text-primary font-black uppercase">solicitamos a sua presença</strong> nesta 
-                            instituição de ensino na data de amanhã, ou no próximo dia útil, para uma breve conversa com a Coordenação Pedagógica 
-                            visando esclarecimentos e alinhamento de conduta.
+                            Considerando os pilares de nossa proposta pedagógica e a necessária parceria <strong className="uppercase">Família-Escola</strong>, 
+                            <strong className="text-black font-black uppercase bg-yellow-100 px-1"> solicitamos o vosso comparecimento</strong> à Secretaria desta Escola na data de amanhã, ou no primeiro dia útil subsequente, para reunião com a Coordenação Pedagógica.
                         </p>
-                        <p className="text-sm font-bold text-gray-500 italic">
-                            * Medida/Penalidade aplicada no momento: {occurrence.penalty}
-                        </p>
+                        <div className="p-4 border-2 border-dashed border-gray-300 rounded-lg">
+                            <p className="text-sm font-black text-gray-700 uppercase mb-1">Deliberação Inicial da Unidade:</p>
+                            <p className="text-base font-bold text-gray-900">{occurrence.penalty}</p>
+                        </div>
                     </div>
 
-                    <p className="text-center text-lg mt-12">
-                        Fortaleza, {formattedToday}.
+                    <p className="text-center text-lg mt-12 font-medium">
+                        Fortaleza/CE, {formattedToday}.
                     </p>
                 </main>
 
-                {/* Área de Assinaturas */}
-                <footer className="mt-auto pt-10 border-t border-dashed grid grid-cols-2 gap-12">
+                {/* Bloco de Assinaturas Executivo */}
+                <footer className="mt-auto pt-10 border-t-2 border-gray-200 grid grid-cols-2 gap-16 relative z-10">
                     <div className="flex flex-col items-center text-center">
-                        <div className="w-full border-t border-black mb-1"></div>
-                        <p className="text-[10px] font-bold uppercase">Coordenação / Direção</p>
-                        <div className="relative h-12 w-full opacity-60">
+                        <div className="relative h-20 w-full mb-2">
                              <img src="/assinatura.png" alt="Assinatura" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
                         </div>
+                        <div className="w-full border-t-2 border-black pt-1.5">
+                            <p className="text-[11px] font-black uppercase text-gray-900">Coordenação Pedagógica / Direção</p>
+                            <p className="text-[9px] text-gray-500 uppercase tracking-tighter">Carimbo e Assinatura</p>
+                        </div>
                     </div>
-                    <div className="flex flex-col items-center text-center">
-                        <div className="w-full border-t border-black mb-1"></div>
-                        <p className="text-[10px] font-bold uppercase">Assinatura do Responsável</p>
-                        <p className="text-[8px] text-gray-400 mt-8 uppercase">Ciente em: ____/____/______</p>
+                    <div className="flex flex-col items-center text-center justify-end">
+                        <div className="w-full border-t-2 border-black pt-1.5">
+                            <p className="text-[11px] font-black uppercase text-gray-900">Assinatura do Responsável</p>
+                            <p className="text-[9px] text-gray-500 uppercase tracking-tighter">Ciente em: ____/____/______</p>
+                        </div>
                     </div>
                 </footer>
                 
-                <OfficialFooter />
+                <div className="mt-8">
+                    <OfficialFooter />
+                </div>
             </div>
         </div>
     );
