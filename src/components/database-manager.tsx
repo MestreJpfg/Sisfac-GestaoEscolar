@@ -277,7 +277,7 @@ export default function DatabaseManager() {
                                 </CardHeader>
                                 <CardFooter>
                                     <Button variant="destructive" onClick={() => setIsDeleteAlertOpen(true)} disabled={isDeleting} className="w-full shadow-lg shadow-destructive/20 font-black uppercase text-[10px] tracking-widest">
-                                        {isDeleting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Trash2 className="h-4 w-4 mr-2" />}
+                                        {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin mr-2" /> : <Trash2 className="h-4 w-4 mr-2" />}
                                         Apagar Base de Alunos
                                     </Button>
                                 </CardFooter>

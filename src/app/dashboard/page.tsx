@@ -4,7 +4,7 @@ import { useMemo, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, doc, orderBy, limit, getCountFromServer } from 'firebase/firestore';
+import { collection, query, doc, orderBy, limit, getCountFromServer, getDocs } from 'firebase/firestore';
 import { 
   Loader2, Users, Megaphone, CalendarCheck, 
   NotebookText, Gamepad2, History, ShieldAlert, 
@@ -90,7 +90,7 @@ export default function DashboardPage() {
     return events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
   }, [recentRecords]);
 
-  // 2. Estatísticas rápidas com OTIMIZAÇÃO (getCountFromServer)
+  // 2. Estatísticas rápidas com OTIMIZAÇÃO
   useEffect(() => {
     if (isPermissionsLoading || !firestore || !isMounted) return;
     
@@ -103,11 +103,16 @@ export default function DashboardPage() {
             }
 
             if (permissions.occurrences) {
-                // Para ocorrências, precisamos de somar os arrays 'eventos' de cada doc.
-                // Como getCountFromServer conta apenas documentos, mantemos a lógica de soma se o volume for baixo,
-                // ou apenas mostramos o número de alunos com registos.
-                const occSnapshot = await getCountFromServer(collection(firestore, 'ocorrencias'));
-                setOccurrenceCount(occSnapshot.data().count);
+                // Para ocorrências, somamos o total de eventos em todos os documentos
+                const occSnapshot = await getDocs(collection(firestore, 'ocorrencias'));
+                let totalEvents = 0;
+                occSnapshot.forEach(doc => {
+                    const data = doc.data();
+                    if (data.eventos && Array.isArray(data.eventos)) {
+                        totalEvents += data.eventos.length;
+                    }
+                });
+                setOccurrenceCount(totalEvents);
             }
         } catch (e) {
             console.error("Error fetching stats:", e);
@@ -174,7 +179,7 @@ export default function DashboardPage() {
         title: "Ocorrências",
         value: occurrenceCount,
         icon: ShieldAlert,
-        description: "Alunos com registo",
+        description: "Total de eventos",
         href: '/dashboard/occurrences',
         actionLabel: 'Ver Registros',
         show: permissions.occurrences

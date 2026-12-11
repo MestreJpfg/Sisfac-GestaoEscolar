@@ -2,8 +2,8 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useFirestore } from '@/firebase';
-import { collection, query, doc, getDoc, getDocs, orderBy } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { collection, query, doc, getDoc, getDocs, orderBy, deleteDoc } from 'firebase/firestore';
+import { setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { format } from 'date-fns';
 import OccurrenceFormDialog from './occurrence-form-dialog';
 import OccurrenceDetailDialog from './occurrence-detail-dialog';
 import { Badge } from './ui/badge';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 
 export default function OccurrenceManager() {
@@ -163,10 +163,16 @@ export default function OccurrenceManager() {
             if (docSnap.exists()) {
                 const currentData = docSnap.data();
                 const filteredEventos = (currentData.eventos || []).filter((ev: any) => ev.id !== deletingOccurrence.id);
-                const finalData = { ...currentData, eventos: filteredEventos, lastUpdated: new Date().toISOString() };
                 
-                setDocumentNonBlocking(docRef, finalData, { merge: true });
-                setStudentRecords(prev => prev.map(r => r.id === studentId ? finalData : r));
+                if (filteredEventos.length === 0) {
+                    // Se não houver mais eventos, removemos o documento do aluno
+                    await deleteDoc(docRef);
+                    setStudentRecords(prev => prev.filter(r => r.id !== studentId));
+                } else {
+                    const finalData = { ...currentData, eventos: filteredEventos, lastUpdated: new Date().toISOString() };
+                    setDocumentNonBlocking(docRef, finalData, { merge: true });
+                    setStudentRecords(prev => prev.map(r => r.id === studentId ? finalData : r));
+                }
                 
                 toast({ title: "Evento removido com sucesso." });
             }
