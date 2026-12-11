@@ -7,15 +7,15 @@ import AuthGuard from "@/components/auth-guard";
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UserNav } from '@/components/user-nav';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, BookOpen, Dices, Heart, Star, Sword, Wand2, Sparkles, Swords, Search, Space, Wind, Info, Droplet, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, BookOpen, Dices, Heart, Star, Sword, Wand2, Sparkles, Swords, Search, Rocket, Tornado, Info, Droplet, ShieldCheck, Play } from 'lucide-react';
 import AppFooter from '@/components/app-footer';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { gamebooks, type Gamebook, type StoryNode, type Choice } from '@/lib/gamebooks';
 import { Progress } from '@/components/ui/progress';
-import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 type GameState = 'setup' | 'playing' | 'end' | 'combat' | 'test_luck' | 'cast_spell';
@@ -74,11 +74,11 @@ export default function AventurasFantasticasPage() {
         if (node.staminaChange) {
             currentStamina += node.staminaChange;
             setPlayerStats(prev => ({...prev, stamina: Math.max(0, prev.stamina + node.staminaChange!)}));
-            toast({ title: `${book.player_stats.stamina_name} alterada em ${node.staminaChange}!` });
+            toast({ title: `${book.player_stats.stamina_name} alterada!` });
         }
         if (node.getItems) {
             setInventory(prev => [...new Set([...prev, ...node.getItems!])]);
-            toast({ title: "Itens Adicionados!", description: node.getItems?.join(', ') });
+            toast({ title: "Itens Adicionados!" });
         }
         
         if (currentStamina <= 0) {
@@ -144,27 +144,6 @@ export default function AventurasFantasticasPage() {
             processNode(choice.to);
         }
     }, [processNode, selectedBook, currentNodeId]);
-
-    const handleSpellCast = (spellName: string) => {
-        if (!spellContext) return;
-        const outcome = spellContext.spell_outcomes?.[spellName] || spellContext.default_spell_outcome;
-        
-        if (outcome) {
-            toast({ title: 'Feitiço Lançado!', description: outcome.text || `Você lança ${spellName}.` });
-            processNode(outcome.to);
-        } else {
-            toast({ variant: 'destructive', title: 'Falha Mágica', description: 'Nada acontece...' });
-            setGameState('playing');
-        }
-        setSpellContext(null);
-    }
-    
-    const handleFlee = () => {
-        if (!currentCombat || !currentCombat.fleeTo) return;
-        setCurrentCombat(null);
-        setCombatRoundResult(null);
-        processNode(currentCombat.fleeTo);
-    };
 
     const handleCombatRound = () => {
         if (!currentCombat) return;
@@ -244,16 +223,6 @@ export default function AventurasFantasticasPage() {
         }
     };
     
-    const performLuckTest = () => {
-        if (!luckTest) return;
-        const diceRoll = Math.floor(Math.random() * 6) + 1 + Math.floor(Math.random() * 6) + 1;
-        const isSuccess = diceRoll <= playerStats.luck;
-        setPlayerStats(prev => ({ ...prev, luck: Math.max(0, prev.luck - 1) }));
-        const resultNodeId = isSuccess ? luckTest.success.to : luckTest.failure.to;
-        setLuckTest(null);
-        processNode(resultNodeId);
-    };
-
     const restartGame = () => {
         setGameState('setup');
         setSelectedBook(null);
@@ -275,38 +244,42 @@ export default function AventurasFantasticasPage() {
         if (gameState === 'setup') {
             return (
                 <div className="text-center animate-fade-in space-y-12 py-10">
-                    <div className="space-y-4">
-                        <h2 className="text-4xl font-black uppercase tracking-tight text-white">Podemos iniciar a aventura agora?</h2>
-                        <p className="text-muted-foreground text-lg uppercase font-bold tracking-widest opacity-60">Qual dos temas você escolhe?</p>
+                    <div className="space-y-2">
+                        <h2 className="text-4xl font-black uppercase tracking-tighter text-white">Escolha sua Jornada</h2>
+                        <p className="text-muted-foreground font-bold uppercase text-[10px] tracking-widest opacity-60">Selecione uma aventura fantástica para começar</p>
                     </div>
                     
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto px-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-7xl mx-auto px-4">
                         <ThemeCard 
                             icon={Swords} 
-                            theme="Fantasia Medieval" 
-                            title={gamebooks.cidadelaDoCaos.title} 
-                            color="text-yellow-500" 
+                            badge="Fantasia"
+                            theme="CIDADELA DO CAOS" 
+                            description="Enfrente o poderoso feiticeiro Balthus Dire em sua cidadela."
+                            color="from-yellow-500/20 to-orange-500/20" 
                             onClick={() => startGame('cidadelaDoCaos')} 
                         />
                         <ThemeCard 
-                            icon={Space} 
-                            theme="Ficção Científica" 
-                            title={gamebooks.navePerdida.title} 
-                            color="text-orange-500" 
+                            icon={Rocket} 
+                            badge="Ficção"
+                            theme="NAVE PERDIDA" 
+                            description="Explore uma nave à deriva no espaço profundo e sobreviva."
+                            color="from-cyan-500/20 to-blue-500/20" 
                             onClick={() => startGame('navePerdida')} 
                         />
                         <ThemeCard 
                             icon={Search} 
-                            theme="Mistério/Noir" 
-                            title={gamebooks.detetiveNoir.title} 
-                            color="text-yellow-500" 
+                            badge="Mistério"
+                            theme="DETETIVE NOIR" 
+                            description="Investigue um assassinato misterioso na NY dos anos 40."
+                            color="from-purple-500/20 to-pink-500/20" 
                             onClick={() => startGame('detetiveNoir')} 
                         />
                         <ThemeCard 
-                            icon={Wind} 
-                            theme="Sobrevivência Pós-Apocalíptica" 
-                            title={gamebooks.desertoDeFerrugem.title} 
-                            color="text-orange-500" 
+                            icon={Tornado} 
+                            badge="Sobrevivência"
+                            theme="DESERTO FERRUGEM" 
+                            description="Sobreviva ao calor inclemente e mutantes no deserto."
+                            color="from-red-500/20 to-orange-500/20" 
                             onClick={() => startGame('desertoDeFerrugem')} 
                         />
                     </div>
@@ -323,14 +296,14 @@ export default function AventurasFantasticasPage() {
                             <CardHeader className="text-center pb-2"><CardTitle className="text-xs uppercase font-black text-white/40">Você</CardTitle></CardHeader>
                             <CardContent className="text-center space-y-1">
                                 <p className="text-3xl font-black text-white">{playerStats.stamina}</p>
-                                <p className="text-[10px] uppercase font-bold text-muted-foreground">Energia Atual</p>
+                                <p className="text-[10px] uppercase font-bold text-muted-foreground">Energia</p>
                             </CardContent>
                         </Card>
                          <Card className="bg-red-500/10 border-red-500/20">
                             <CardHeader className="text-center pb-2"><CardTitle className="text-xs uppercase font-black text-red-500/60">{currentCombat.enemyName}</CardTitle></CardHeader>
                             <CardContent className="text-center space-y-1">
                                 <p className="text-3xl font-black text-red-500">{currentCombat.enemy.stamina}</p>
-                                <p className="text-[10px] uppercase font-bold text-red-500/60">Energia Inimiga</p>
+                                <p className="text-[10px] uppercase font-bold text-red-500/60">Inimigo</p>
                             </CardContent>
                         </Card>
                     </div>
@@ -384,7 +357,7 @@ export default function AventurasFantasticasPage() {
                             <p className="text-5xl font-black text-primary uppercase tracking-widest animate-pulse">
                                 {playerStats.stamina <= 0 ? "Você Morreu" : "Fim da Jornada"}
                             </p>
-                            <Button onClick={restartGame} size="lg" className="px-12 h-14 font-black uppercase tracking-widest shadow-xl shadow-primary/20">Jogar Novamente</Button>
+                            <Button onClick={restartGame} size="lg" className="px-12 h-14 font-black uppercase tracking-widest shadow-xl shadow-primary/20 bg-yellow-500 text-black hover:bg-yellow-400">Jogar Novamente</Button>
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 gap-3">
@@ -410,8 +383,8 @@ export default function AventurasFantasticasPage() {
 
     return (
         <AuthGuard>
-            <div className="flex min-h-screen flex-col bg-[#020817] text-white">
-                <header className="sticky top-0 z-40 w-full border-b border-white/5 bg-[#020817]/80 backdrop-blur-md">
+            <div className="flex min-h-screen flex-col bg-[#020617] text-white">
+                <header className="sticky top-0 z-40 w-full border-b border-white/5 bg-[#020617]/80 backdrop-blur-md">
                     <div className="container flex h-16 items-center justify-between">
                         <div className="flex items-center gap-4">
                             <Button variant="ghost" size="icon" onClick={() => gameState === 'setup' ? router.push('/dashboard/games') : restartGame()} className="text-white/60 hover:text-white">
@@ -433,29 +406,29 @@ export default function AventurasFantasticasPage() {
 
                 <main className="flex-1 container py-8 px-4 flex flex-col md:flex-row gap-8">
                     {gameState !== 'setup' && selectedBook && (
-                        <Card className="w-full md:w-80 flex-shrink-0 bg-white/5 border-white/10 shadow-2xl backdrop-blur-xl animate-fade-in-left">
+                        <Card className="w-full md:w-80 flex-shrink-0 bg-white/5 border-white/10 shadow-2xl backdrop-blur-xl animate-fade-in-left h-fit">
                             <CardHeader className="border-b border-white/5 bg-white/5">
-                                <CardTitle className="text-xs font-black uppercase tracking-widest text-white/60">Ficha do Personagem</CardTitle>
+                                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/40 text-center">Ficha de Personagem</CardTitle>
                             </CardHeader>
                             <CardContent className="p-6">
                                 <Tabs defaultValue="stats" className="w-full">
-                                    <TabsList className="grid w-full grid-cols-2 bg-black/40 border border-white/10">
+                                    <TabsList className="grid w-full grid-cols-2 bg-black/40 border border-white/10 mb-6">
                                         <TabsTrigger value="stats" className="data-[state=active]:bg-primary data-[state=active]:text-black"><Info className="h-4 w-4" /></TabsTrigger>
                                         <TabsTrigger value="inventory" className="data-[state=active]:bg-primary data-[state=active]:text-black"><Sword className="h-4 w-4" /></TabsTrigger>
                                     </TabsList>
-                                    <TabsContent value="stats" className="mt-8 space-y-8">
+                                    <TabsContent value="stats" className="space-y-8">
                                         <StatItem icon={Sword} label={selectedBook.player_stats.skill_name} value={playerStats.skill} maxValue={initialPlayerStats.skill} color="text-red-500" />
                                         <StatItem icon={selectedBook.id === 'desertoDeFerrugem' ? Droplet : Heart} label={selectedBook.player_stats.stamina_name} value={playerStats.stamina} maxValue={initialPlayerStats.stamina} color="text-green-500" />
                                         <StatItem icon={Star} label={selectedBook.player_stats.luck_name} value={playerStats.luck} maxValue={initialPlayerStats.luck} color="text-yellow-500" />
                                     </TabsContent>
-                                    <TabsContent value="inventory" className="mt-8">
+                                    <TabsContent value="inventory">
                                         <ScrollArea className="h-64">
                                           <div className="space-y-2">
                                             {inventory.length > 0 ? inventory.map(item => (
-                                                <div key={item} className="p-3 bg-black/40 border border-white/5 rounded-xl text-xs font-black uppercase tracking-tight text-white/80">
+                                                <div key={item} className="p-3 bg-black/40 border border-white/5 rounded-xl text-[10px] font-black uppercase tracking-tight text-white/80">
                                                     {item}
                                                 </div>
-                                            )) : <p className="text-center text-xs font-bold text-muted-foreground uppercase py-10 opacity-30">Equipamento Vazio</p>}
+                                            )) : <p className="text-center text-[10px] font-bold text-muted-foreground uppercase py-10 opacity-30 tracking-widest">Equipamento Vazio</p>}
                                           </div>
                                         </ScrollArea>
                                     </TabsContent>
@@ -464,7 +437,7 @@ export default function AventurasFantasticasPage() {
                         </Card>
                     )}
 
-                    <div className="flex-grow flex flex-col bg-white/5 border border-white/10 rounded-[2rem] p-6 sm:p-10 shadow-2xl relative overflow-hidden">
+                    <div className="flex-grow flex flex-col bg-white/5 border border-white/10 rounded-[2.5rem] p-6 sm:p-10 shadow-2xl relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-[100px] -mr-32 -mt-32"></div>
                         <div className="relative z-10 flex-grow flex flex-col h-full">
                            {renderGameContent()}
@@ -477,19 +450,27 @@ export default function AventurasFantasticasPage() {
     );
 }
 
-function ThemeCard({ icon: Icon, theme, title, color, onClick }: { icon: any, theme: string, title: string, color: string, onClick: () => void }) {
+function ThemeCard({ icon: Icon, theme, description, badge, color, onClick }: { icon: any, theme: string, description: string, badge: string, color: string, onClick: () => void }) {
     return (
-        <Card className="bg-white/5 border-white/10 hover:border-primary/50 transition-all hover:scale-[1.02] group cursor-pointer flex flex-col h-full overflow-hidden">
-            <CardContent className="p-8 flex flex-col items-center justify-center text-center flex-grow space-y-6">
-                <div className={cn("p-4 bg-white/5 rounded-2xl group-hover:rotate-6 transition-transform", color)}>
-                    <Icon className="w-12 h-12" />
+        <Card className="group relative flex flex-col overflow-hidden border-white/10 hover:border-primary/30 transition-all hover:shadow-2xl hover:shadow-primary/5 bg-[#0a0a0a]">
+            <div className={cn("aspect-[16/10] bg-gradient-to-br flex items-center justify-center transition-transform duration-500 group-hover:scale-105", color)}>
+                <div className="p-6 bg-background/80 rounded-2xl shadow-xl backdrop-blur-sm group-hover:rotate-6 transition-transform">
+                <Icon className="w-12 h-12 text-primary" />
                 </div>
-                <div className="space-y-2">
-                    <h3 className="font-black text-xl text-white uppercase tracking-tight">{theme}</h3>
-                    <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest opacity-60">{title}</p>
-                </div>
-                <Button onClick={onClick} className="bg-[#f3a607] hover:bg-[#ffb526] text-black font-black uppercase px-8 h-12 shadow-lg shadow-yellow-600/20">Escolher</Button>
-            </CardContent>
+                <Badge className="absolute top-4 right-4 bg-background/50 backdrop-blur-md text-foreground font-black text-[10px] uppercase border-none">
+                {badge}
+                </Badge>
+            </div>
+            <CardHeader className="space-y-1">
+                <CardTitle className="text-xl font-black uppercase tracking-tight group-hover:text-primary transition-colors">{theme}</CardTitle>
+                <CardDescription className="text-xs leading-relaxed font-medium">{description}</CardDescription>
+            </CardHeader>
+            <CardFooter className="mt-auto pt-0">
+                <Button className="w-full h-11 font-black uppercase text-xs tracking-widest shadow-lg shadow-primary/20 bg-white text-black hover:bg-gray-200" onClick={onClick}>
+                    <Play className="mr-2 h-4 w-4 fill-current" />
+                    Iniciar Aventura
+                </Button>
+            </CardFooter>
         </Card>
     );
 }

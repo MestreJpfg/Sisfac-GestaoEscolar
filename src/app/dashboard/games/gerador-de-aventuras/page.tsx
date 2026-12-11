@@ -12,7 +12,6 @@ import AppFooter from '@/components/app-footer';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -167,9 +166,9 @@ export default function GeneratedAdventurePage() {
 
                 <main className="flex-1 container py-8 px-4 flex flex-col md:flex-row gap-8">
                     {gameState !== 'setup' && (
-                        <Card className="w-full md:w-80 flex-shrink-0 bg-white/5 border-white/10 shadow-2xl animate-fade-in-left">
+                        <Card className="w-full md:w-80 flex-shrink-0 bg-white/5 border-white/10 shadow-2xl animate-fade-in-left h-fit">
                             <CardHeader className="border-b border-white/5 bg-white/5 p-4">
-                                <CardTitle className="text-xs font-black uppercase tracking-widest text-white/40">Ficha do Aventureiro</CardTitle>
+                                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/40 text-center">Ficha do Aventureiro</CardTitle>
                             </CardHeader>
                             <CardContent className="p-6 space-y-8">
                                 <StatItem icon={Sword} label="Habilidade" value={playerState.skill} maxValue={initialPlayerState.skill} color="text-red-500" />
@@ -177,10 +176,10 @@ export default function GeneratedAdventurePage() {
                                 <StatItem icon={Star} label="Sorte" value={playerState.luck} maxValue={initialPlayerState.luck} color="text-yellow-500" />
                                 
                                 <div className="space-y-3">
-                                    <span className="text-[10px] font-black uppercase text-white/40 tracking-widest block">Inventário</span>
+                                    <span className="text-[10px] font-black uppercase text-white/40 tracking-widest block text-center">Inventário</span>
                                     <div className="grid grid-cols-1 gap-2">
                                         {playerState.inventory.map(item => (
-                                            <div key={item} className="p-2.5 bg-black/40 border border-white/5 rounded-lg text-[11px] font-bold uppercase tracking-tight text-white/70">{item}</div>
+                                            <div key={item} className="p-2.5 bg-black/40 border border-white/5 rounded-lg text-[10px] font-bold uppercase tracking-tight text-white/70">{item}</div>
                                         ))}
                                     </div>
                                 </div>
@@ -193,40 +192,40 @@ export default function GeneratedAdventurePage() {
                         <div className="relative z-10 flex-grow flex flex-col h-full p-6 sm:p-10">
                             {gameState === 'setup' ? (
                                 <div className="flex flex-col h-full max-w-2xl mx-auto items-center justify-center space-y-10">
-                                    <div className="text-center space-y-4">
-                                        <h2 className="text-4xl font-black uppercase tracking-tight">O que vamos forjar hoje?</h2>
-                                        <p className="text-muted-foreground font-bold uppercase text-xs tracking-widest opacity-60">Crie o seu mundo através do poder da IA</p>
+                                    <div className="text-center space-y-2">
+                                        <h2 className="text-5xl font-black uppercase tracking-tighter">O que vamos forjar?</h2>
+                                        <p className="text-yellow-500/60 font-bold uppercase text-[10px] tracking-[0.3em]">IA Storytelling Engine</p>
                                     </div>
                                     
                                     <div className="w-full space-y-4">
                                         <div className="relative group">
-                                            <div className="absolute -inset-1 bg-gradient-to-r from-yellow-600 to-orange-600 rounded-2xl blur opacity-25 group-focus-within:opacity-50 transition duration-1000 group-focus-within:duration-200"></div>
+                                            <div className="absolute -inset-1 bg-gradient-to-r from-yellow-600 to-orange-600 rounded-3xl blur opacity-25 group-focus-within:opacity-50 transition duration-1000 group-focus-within:duration-200"></div>
                                             <Textarea
                                                 id="adventure-prompt"
                                                 value={adventurePrompt}
                                                 onChange={(e) => setAdventurePrompt(e.target.value)}
                                                 placeholder="Ex: Fantasia sombria numa cidade flutuante..."
-                                                className="relative bg-[#020617] border-white/10 text-lg min-h-[250px] p-6 rounded-2xl focus:ring-yellow-500/50"
+                                                className="relative bg-[#020617] border-white/10 text-lg min-h-[300px] p-8 rounded-3xl focus:ring-yellow-500/50 resize-none font-medium leading-relaxed"
                                             />
                                         </div>
                                     </div>
 
                                     <div className="flex flex-col sm:flex-row gap-4 w-full">
-                                        <Button onClick={() => startGame(adventurePrompt)} size="lg" className="flex-1 h-14 bg-yellow-500 hover:bg-yellow-400 text-black font-black uppercase tracking-widest shadow-xl shadow-yellow-500/20">
-                                            <Sparkles className="mr-2 h-5 w-5" /> Iniciar Geração
+                                        <Button onClick={() => startGame(adventurePrompt)} size="lg" className="flex-1 h-16 bg-yellow-500 hover:bg-yellow-400 text-black font-black uppercase tracking-widest shadow-2xl shadow-yellow-500/20 text-sm">
+                                            <Sparkles className="mr-2 h-6 w-6" /> Iniciar Geração
                                         </Button>
-                                        <Button variant="outline" size="lg" onClick={() => fileInputRef.current?.click()} className="h-14 border-white/10 bg-white/5 hover:bg-white/10 font-bold uppercase tracking-widest">
+                                        <Button variant="outline" size="lg" onClick={() => fileInputRef.current?.click()} className="h-16 border-white/10 bg-white/5 hover:bg-white/10 font-bold uppercase tracking-widest text-sm px-8">
                                            <Upload className="mr-2 h-5 w-5" /> Importar
                                         </Button>
                                         <input type="file" ref={fileInputRef} onChange={handleFileUpload} className="hidden" accept=".txt,.md,.pdf" />
                                     </div>
                                 </div>
                             ) : gameState === 'loading' ? (
-                                <div className="flex flex-col items-center justify-center h-full space-y-6 text-center animate-pulse">
-                                    <Loader2 className="h-20 w-20 animate-spin text-yellow-400" />
+                                <div className="flex flex-col items-center justify-center h-full space-y-8 text-center animate-pulse">
+                                    <Loader2 className="h-24 w-24 animate-spin text-yellow-400 opacity-20" />
                                     <div>
-                                        <p className="text-2xl font-black uppercase tracking-widest text-white">Forjando Destino...</p>
-                                        <p className="text-xs font-bold text-yellow-500/60 uppercase tracking-widest mt-2">A inteligência artificial está a narrar a sua jornada</p>
+                                        <p className="text-3xl font-black uppercase tracking-tighter text-white">Forjando Destino...</p>
+                                        <p className="text-[10px] font-bold text-yellow-500/60 uppercase tracking-[0.4em] mt-3">Sincronizando com a Inteligência Artificial</p>
                                     </div>
                                 </div>
                             ) : !currentStep ? (

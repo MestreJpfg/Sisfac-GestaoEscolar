@@ -12,7 +12,6 @@ import AppFooter from '@/components/app-footer';
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 const PLAYER_SIZE = 30;
 const ENEMY_SIZE = 50;
@@ -293,11 +292,11 @@ export default function BolaMalucaPage() {
                     <div className="w-full max-w-sm flex justify-between items-center mb-4 font-mono px-2">
                          <div className="flex items-center gap-2 text-lg">
                             <Trophy className="h-5 w-5 text-yellow-400" />
-                            <span className="text-xs font-black uppercase text-white/40">Score:</span>
+                            <span className="text-[10px] font-black uppercase text-white/40">Score:</span>
                             <span className="font-bold text-xl text-yellow-400">{score}</span>
                         </div>
                          <div className="flex items-center gap-2 text-lg">
-                            <span className="text-xs font-black uppercase text-white/40">Time:</span>
+                            <span className="text-[10px] font-black uppercase text-white/40">Time:</span>
                             <span className="font-bold text-xl text-white">{time}s</span>
                         </div>
                     </div>
@@ -322,7 +321,7 @@ export default function BolaMalucaPage() {
                                 {status === 'permissions' && (
                                      <div className="text-center space-y-8 p-6">
                                         <h2 className="text-4xl font-black text-cyan-400 uppercase tracking-tighter">Sensores de Movimento</h2>
-                                        <p className="text-white/60 font-bold uppercase text-xs tracking-widest leading-loose">O jogo utiliza o giroscópio para controlar a esfera. Permita o acesso para continuar.</p>
+                                        <p className="text-white/60 font-bold uppercase text-[10px] tracking-widest leading-loose">O jogo utiliza o giroscópio para controlar a esfera. Permita o acesso para continuar.</p>
                                         <Button onClick={requestPermissions} size="lg" className="h-14 bg-cyan-500 hover:bg-cyan-400 text-black font-black uppercase tracking-widest w-full">Conceder Acesso</Button>
                                     </div>
                                 )}
