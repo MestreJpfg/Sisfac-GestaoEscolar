@@ -28,7 +28,11 @@ export default function GoodPracticesView() {
     const firestore = useFirestore();
     const { toast } = useToast();
     
+    // Filtros de seleção de turma
     const [selectedSerie, setSelectedSerie] = useState<string>('');
+    const [selectedClasse, setSelectedClasse] = useState<string>('');
+    const [selectedTurno, setSelectedTurno] = useState<string>('');
+
     const [savedSelections, setSavedSelections] = useState<any[]>([]);
     const [allSelections, setAllSelections] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -44,7 +48,7 @@ export default function GoodPracticesView() {
 
     const currentYear = new Date().getFullYear().toString();
 
-    // Carregar os alunos ativos para a pesquisa
+    // Carregar os alunos ativos para a pesquisa e geração de filtros
     useEffect(() => {
         const fetchStudents = async () => {
             if (!firestore) return;
@@ -77,16 +81,21 @@ export default function GoodPracticesView() {
         fetchAllSelections();
     }, [firestore, currentYear]);
 
-    // Carregar seleções de boas práticas para a série escolhida (vista de edição)
+    // Carregar seleções de boas práticas para a turma específica (vista de edição)
     useEffect(() => {
         const fetchSelections = async () => {
-            if (!firestore || !selectedSerie) return;
+            if (!firestore || !selectedSerie || !selectedClasse || !selectedTurno) {
+                setSavedSelections([]);
+                return;
+            };
             setIsLoading(true);
             try {
                 const q = query(
                     collection(firestore, 'good_practices'),
                     where('year', '==', currentYear),
-                    where('serie', '==', selectedSerie)
+                    where('serie', '==', selectedSerie),
+                    where('classe', '==', selectedClasse),
+                    where('turno', '==', selectedTurno)
                 );
                 const snap = await getDocs(q);
                 setSavedSelections(snap.docs.map(d => ({ id: d.id, ...d.data() })));
@@ -97,16 +106,44 @@ export default function GoodPracticesView() {
             }
         };
         fetchSelections();
-    }, [firestore, selectedSerie, currentYear]);
+    }, [firestore, selectedSerie, selectedClasse, selectedTurno, currentYear]);
 
-    const seriesOptions = useMemo(() => {
-        return [...new Set(allStudents.map(s => s.serie))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
-    }, [allStudents]);
+    const normalize = (val: any) => 
+        String(val || '')
+            .trim()
+            .toUpperCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
+
+    const filterOptions = useMemo(() => {
+        const getUnique = (key: string, data: any[]) => 
+            [...new Set(data.map(s => normalize(s[key])).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
+
+        const series = getUnique('serie', allStudents);
+        
+        let filteredForClasses = allStudents;
+        if (selectedSerie) {
+            filteredForClasses = filteredForClasses.filter(s => normalize(s.serie) === normalize(selectedSerie));
+        }
+        const classes = getUnique('classe', filteredForClasses);
+
+        let filteredForTurnos = filteredForClasses;
+        if (selectedClasse) {
+            filteredForTurnos = filteredForTurnos.filter(s => normalize(s.classe) === normalize(selectedClasse));
+        }
+        const turnos = getUnique('turno', filteredForTurnos);
+
+        return { series, classes, turnos };
+    }, [allStudents, selectedSerie, selectedClasse]);
 
     const studentSuggestions = useMemo(() => {
-        if (!selectedSerie) return [];
+        if (!selectedSerie || !selectedClasse || !selectedTurno) return [];
         
-        let filtered = allStudents.filter(s => s.serie === selectedSerie);
+        let filtered = allStudents.filter(s => 
+            normalize(s.serie) === normalize(selectedSerie) &&
+            normalize(s.classe) === normalize(selectedClasse) &&
+            normalize(s.turno) === normalize(selectedTurno)
+        );
         
         if (debouncedSearch.trim().length > 0) {
             const lower = debouncedSearch.toLowerCase();
@@ -114,7 +151,7 @@ export default function GoodPracticesView() {
         }
         
         return filtered.sort((a, b) => a.nome.localeCompare(b.nome));
-    }, [debouncedSearch, allStudents, selectedSerie]);
+    }, [debouncedSearch, allStudents, selectedSerie, selectedClasse, selectedTurno]);
 
     const handleOpenSearch = (slot: number) => {
         setActiveSlot(slot);
@@ -125,7 +162,8 @@ export default function GoodPracticesView() {
     const handleAddStudent = async (student: any) => {
         if (!firestore || !activeSlot) return;
         
-        const selectionId = `${currentYear}_${selectedSerie.replace(/\s+/g, '_')}_${activeSlot}`;
+        const idPart = `${selectedSerie}_${selectedClasse}_${selectedTurno}`.replace(/\s+/g, '_');
+        const selectionId = `${currentYear}_${idPart}_${activeSlot}`;
         const docRef = doc(firestore, 'good_practices', selectionId);
         
         const newSelection = {
@@ -133,7 +171,8 @@ export default function GoodPracticesView() {
             studentId: student.id,
             studentName: student.nome,
             serie: selectedSerie,
-            classe: student.classe,
+            classe: selectedClasse,
+            turno: selectedTurno,
             year: currentYear,
             slot: activeSlot,
             reason: 'Destaque por Boas Práticas',
@@ -249,6 +288,8 @@ export default function GoodPracticesView() {
         }
     };
 
+    const isClassSelected = selectedSerie && selectedClasse && selectedTurno;
+
     return (
         <div className="space-y-8 max-w-5xl mx-auto">
             {/* Toolbar de Ações Coletivas */}
@@ -301,45 +342,67 @@ export default function GoodPracticesView() {
             </Card>
 
             <Card className="border-primary/10 shadow-none bg-muted/10">
-                <CardContent className="p-6 flex flex-col sm:flex-row items-center gap-6">
-                    <div className="flex-1 space-y-1">
-                        <h3 className="text-lg font-black uppercase tracking-tight flex items-center gap-2 text-primary">
+                <CardContent className="p-6 flex flex-col items-center gap-6">
+                    <div className="text-center space-y-1">
+                        <h3 className="text-lg font-black uppercase tracking-tight flex items-center justify-center gap-2 text-primary">
                             <Star className="h-5 w-5 fill-current" />
-                            Seleção de Mérito e Atitude
+                            Seleção de Mérito por Turma
                         </h3>
                         <p className="text-xs text-muted-foreground font-medium uppercase">
-                            Escolha até 3 alunos de cada série para receberem o certificado de honra.
+                            Cada turma ativa pode ter até 3 alunos destaque por ciclo letivo.
                         </p>
                     </div>
-                    <div className="flex flex-col sm:flex-row gap-4 items-end w-full sm:w-auto">
-                        <div className="w-full sm:w-64 space-y-1.5">
-                            <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Filtrar por Série</Label>
-                            <Select value={selectedSerie} onValueChange={setSelectedSerie}>
-                                <SelectTrigger className="h-12 bg-background border-primary/20">
-                                    <SelectValue placeholder="Escolha a série..." />
+                    
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
+                        <div className="space-y-1.5">
+                            <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Série</Label>
+                            <Select value={selectedSerie} onValueChange={(v) => { setSelectedSerie(v); setSelectedClasse(''); setSelectedTurno(''); }}>
+                                <SelectTrigger className="h-11 bg-background border-primary/20">
+                                    <SelectValue placeholder="Escolha..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {seriesOptions.map(serie => (
-                                        <SelectItem key={serie} value={serie}>{serie}</SelectItem>
-                                    ))}
+                                    {filterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
                                 </SelectContent>
                             </Select>
                         </div>
-                        {selectedSerie && savedSelections.length > 0 && (
-                            <Button 
-                                variant="secondary" 
-                                className="h-12 px-6 font-black uppercase text-[10px] gap-2 shadow-sm"
-                                disabled={!!isGenerating}
-                                onClick={() => generateBatchPDF(savedSelections, `Certificados_${selectedSerie.replace(/\s+/g, '_')}`)}
-                            >
-                                <Printer className="h-4 w-4" /> Imprimir Série
-                            </Button>
-                        )}
+                        <div className="space-y-1.5">
+                            <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Turma</Label>
+                            <Select value={selectedClasse} onValueChange={(v) => { setSelectedClasse(v); setSelectedTurno(''); }} disabled={!selectedSerie}>
+                                <SelectTrigger className="h-11 bg-background border-primary/20">
+                                    <SelectValue placeholder="Escolha..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {filterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Turno</Label>
+                            <Select value={selectedTurno} onValueChange={setSelectedTurno} disabled={!selectedClasse}>
+                                <SelectTrigger className="h-11 bg-background border-primary/20">
+                                    <SelectValue placeholder="Escolha..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {filterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
+
+                    {isClassSelected && savedSelections.length > 0 && (
+                        <Button 
+                            variant="secondary" 
+                            className="w-full h-11 font-black uppercase text-[10px] gap-2 shadow-sm"
+                            disabled={!!isGenerating}
+                            onClick={() => generateBatchPDF(savedSelections, `Certificados_${selectedSerie}_${selectedClasse}`)}
+                        >
+                            <Printer className="h-4 w-4" /> Imprimir 3 Destaques desta Turma
+                        </Button>
+                    )}
                 </CardContent>
             </Card>
 
-            {selectedSerie ? (
+            {isClassSelected ? (
                 isLoading ? (
                     <div className="flex flex-col items-center justify-center py-20">
                         <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
@@ -355,7 +418,7 @@ export default function GoodPracticesView() {
                                 )}>
                                     <div className="absolute -top-3 left-4">
                                         <Badge className="bg-primary font-black uppercase text-[9px] tracking-widest h-6 px-3">
-                                            Slot {slot}
+                                            Vaga {slot}
                                         </Badge>
                                     </div>
                                     
@@ -367,11 +430,11 @@ export default function GoodPracticesView() {
                                                         <Award className="h-8 w-8 text-primary" />
                                                     </div>
                                                     <h4 className="font-black text-sm uppercase leading-tight">{selection.studentName}</h4>
-                                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">{selection.classe}</p>
+                                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">{selection.serie} {selection.classe} • {selection.turno}</p>
                                                 </div>
 
                                                 <div className="space-y-2">
-                                                    <Label className="text-[9px] font-black uppercase text-muted-foreground">Motivo do Destaque</Label>
+                                                    <Label className="text-[9px] font-black uppercase text-muted-foreground">Motivo do Reconhecimento</Label>
                                                     <Input 
                                                         value={selection.reason} 
                                                         onChange={(e) => handleUpdateReason(slot, e.target.value)}
@@ -405,9 +468,9 @@ export default function GoodPracticesView() {
                                                     <UserPlus className="h-6 w-6 text-muted-foreground/40" />
                                                 </div>
                                                 <div className="text-center">
-                                                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest mb-4">Lugar Disponível</p>
+                                                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest mb-4">Slot Disponível</p>
                                                     <Button onClick={() => handleOpenSearch(slot)} variant="outline" size="sm" className="font-bold uppercase text-[10px] h-8 px-6">
-                                                        Selecionar Aluno
+                                                        Escolher Aluno
                                                     </Button>
                                                 </div>
                                             </div>
@@ -420,9 +483,9 @@ export default function GoodPracticesView() {
                 )
             ) : (
                 <div className="text-center py-32 bg-muted/5 border-2 border-dashed rounded-2xl">
-                    <Heart className="h-16 w-16 mx-auto mb-4 text-muted-foreground/10" />
-                    <h3 className="text-lg font-bold uppercase tracking-widest text-muted-foreground/40">Selecione uma Série para começar</h3>
-                    <p className="text-sm text-muted-foreground/30">O reconhecimento por boas práticas é feito manualmente para cada série.</p>
+                    <Users className="h-16 w-16 mx-auto mb-4 text-muted-foreground/10" />
+                    <h3 className="text-lg font-bold uppercase tracking-widest text-muted-foreground/40">Selecione uma Turma Completa</h3>
+                    <p className="text-sm text-muted-foreground/30">Filtre por Série, Turma e Turno para gerir os destaques individuais.</p>
                 </div>
             )}
 
@@ -430,16 +493,18 @@ export default function GoodPracticesView() {
                 <DialogContent className="sm:max-w-md h-[80vh] flex flex-col p-0 overflow-hidden">
                     <DialogHeader className="p-6 bg-muted/30 border-b">
                         <DialogTitle className="uppercase font-black text-primary flex items-center gap-2">
-                            <Users className="h-5 w-5" /> Alunos do {selectedSerie}
+                            <Users className="h-5 w-5" /> Alunos da Turma
                         </DialogTitle>
-                        <DialogDescription className="text-xs font-bold uppercase">Escolha um estudante da lista abaixo para o Slot {activeSlot}.</DialogDescription>
+                        <DialogDescription className="text-xs font-bold uppercase">
+                            {selectedSerie} {selectedClasse} • {selectedTurno}
+                        </DialogDescription>
                     </DialogHeader>
                     
                     <div className="px-6 py-4 border-b bg-background">
                         <div className="relative group">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             <Input 
-                                placeholder="Filtrar aluno por nome..." 
+                                placeholder="Filtrar por nome nesta turma..." 
                                 value={searchTerm} 
                                 onChange={(e) => setSearchTerm(e.target.value)} 
                                 className="h-10 pl-10"
@@ -458,7 +523,7 @@ export default function GoodPracticesView() {
                                     >
                                         <div>
                                             <p className="font-black text-sm uppercase group-hover:text-primary">{s.nome}</p>
-                                            <p className="text-[10px] font-bold text-muted-foreground uppercase">{s.classe} • {s.turno}</p>
+                                            <p className="text-[10px] font-bold text-muted-foreground uppercase">RM: {s.rm}</p>
                                         </div>
                                         <CheckCircle2 className="h-5 w-5 text-muted-foreground/20 group-hover:text-primary transition-colors" />
                                     </div>
