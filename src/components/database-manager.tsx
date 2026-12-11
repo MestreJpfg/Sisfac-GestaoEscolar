@@ -17,6 +17,7 @@ import ProfileManager from './profile-manager';
 import ExAlunoUploaderSheet from './ex-aluno-uploader-sheet';
 import DataRecoveryTool from './data-recovery-tool';
 import { Badge } from './ui/badge';
+import { cn } from '@/lib/utils';
 
 export default function DatabaseManager() {
     const firestore = useFirestore();
