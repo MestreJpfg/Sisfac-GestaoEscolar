@@ -1,0 +1,322 @@
+'use client';
+
+import { useState, useMemo, useEffect } from 'react';
+import { useFirestore, useCollection } from '@/firebase';
+import { collection, query, doc, getDocs, where, deleteDoc } from 'firebase/firestore';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, Heart, TrendingUp, CheckCircle2, X } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Label } from './ui/label';
+import { useDebounce } from '@/hooks/use-debounce';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+import GoodPracticesCertificate from './good-practices-certificate';
+
+const SLOT_TYPES = [1, 2, 3];
+
+export default function GoodPracticesView() {
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    
+    const [selectedSerie, setSelectedSerie] = useState<string>('');
+    const [savedSelections, setSavedSelections] = useState<any[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+    
+    const [isSearchOpen, setIsSearchOpen] = useState(false);
+    const [activeSlot, setActiveSlot] = useState<number | null>(null);
+    const [searchTerm, setSearchTerm] = useState('');
+    const debouncedSearch = useDebounce(searchTerm, 300);
+    const [allStudents, setAllStudents] = useState<any[]>([]);
+    const [isGenerating, setIsGenerating] = useState<string | null>(null);
+
+    const currentYear = new Date().getFullYear().toString();
+
+    // Carregar os alunos ativos para a pesquisa
+    useEffect(() => {
+        const fetchStudents = async () => {
+            if (!firestore) return;
+            const q = query(collection(firestore, 'alunos'), where('status', '==', 'ATIVO'));
+            const snap = await getDocs(q);
+            setAllStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        };
+        fetchStudents();
+    }, [firestore]);
+
+    // Carregar seleções de boas práticas para a série escolhida
+    useEffect(() => {
+        const fetchSelections = async () => {
+            if (!firestore || !selectedSerie) return;
+            setIsLoading(true);
+            try {
+                const q = query(
+                    collection(firestore, 'good_practices'),
+                    where('year', '==', currentYear),
+                    where('serie', '==', selectedSerie)
+                );
+                const snap = await getDocs(q);
+                setSavedSelections(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+            } catch (error) {
+                console.error(error);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetchSelections();
+    }, [firestore, selectedSerie, currentYear]);
+
+    const seriesOptions = useMemo(() => {
+        return [...new Set(allStudents.map(s => s.serie))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+    }, [allStudents]);
+
+    const studentSuggestions = useMemo(() => {
+        if (debouncedSearch.length < 3) return [];
+        const lower = debouncedSearch.toLowerCase();
+        return allStudents
+            .filter(s => s.nome.toLowerCase().includes(lower) && s.serie === selectedSerie)
+            .slice(0, 5);
+    }, [debouncedSearch, allStudents, selectedSerie]);
+
+    const handleOpenSearch = (slot: number) => {
+        setActiveSlot(slot);
+        setSearchTerm('');
+        setIsSearchOpen(true);
+    };
+
+    const handleAddStudent = async (student: any) => {
+        if (!firestore || !activeSlot) return;
+        
+        const selectionId = `${currentYear}_${selectedSerie.replace(/\s+/g, '_')}_${activeSlot}`;
+        const docRef = doc(firestore, 'good_practices', selectionId);
+        
+        const newSelection = {
+            id: selectionId,
+            studentId: student.id,
+            studentName: student.nome,
+            serie: selectedSerie,
+            classe: student.classe,
+            year: currentYear,
+            slot: activeSlot,
+            reason: 'Destaque por Boas Práticas',
+            updatedAt: new Date().toISOString()
+        };
+
+        setDocumentNonBlocking(docRef, newSelection, { merge: true });
+        setSavedSelections(prev => [...prev.filter(s => s.slot !== activeSlot), newSelection]);
+        
+        toast({ title: "Aluno Selecionado", description: `${student.nome} foi adicionado ao Slot ${activeSlot}.` });
+        setIsSearchOpen(false);
+    };
+
+    const handleUpdateReason = (slot: number, reason: string) => {
+        if (!firestore) return;
+        const selection = savedSelections.find(s => s.slot === slot);
+        if (!selection) return;
+
+        const docRef = doc(firestore, 'good_practices', selection.id);
+        const updated = { ...selection, reason };
+        
+        setDocumentNonBlocking(docRef, { reason }, { merge: true });
+        setSavedSelections(prev => prev.map(s => s.slot === slot ? updated : s));
+    };
+
+    const handleRemove = async (selection: any) => {
+        if (!firestore) return;
+        try {
+            await deleteDoc(doc(firestore, 'good_practices', selection.id));
+            setSavedSelections(prev => prev.filter(s => s.id !== selection.id));
+            toast({ title: "Removido com sucesso" });
+        } catch (error) {
+            toast({ variant: 'destructive', title: "Erro ao remover" });
+        }
+    };
+
+    const handlePrintCertificate = async (selection: any) => {
+        setIsGenerating(selection.id);
+        const container = document.createElement('div');
+        container.style.position = 'absolute';
+        container.style.left = '-9999px';
+        container.style.top = '0';
+        document.body.appendChild(container);
+
+        try {
+            const reactRoot = await import('react-dom/client').then(m => m.createRoot(container));
+            await new Promise<void>(resolve => {
+                reactRoot.render(<GoodPracticesCertificate selection={selection} />);
+                setTimeout(resolve, 800);
+            });
+
+            const canvas = await html2canvas(container, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+            const imgData = canvas.toDataURL('image/jpeg', 0.98);
+            const pdf = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
+            pdf.addImage(imgData, 'JPEG', 0, 0, 297, 210);
+            pdf.save(`Certificado_BoasPraticas_${selection.studentName.replace(/\s+/g, '_')}.pdf`);
+            reactRoot.unmount();
+        } catch (error) {
+            console.error(error);
+        } finally {
+            document.body.removeChild(container);
+            setIsGenerating(null);
+        }
+    };
+
+    return (
+        <div className="space-y-8 max-w-5xl mx-auto">
+            <Card className="border-primary/10 shadow-none bg-muted/10">
+                <CardContent className="p-6 flex flex-col sm:flex-row items-center gap-6">
+                    <div className="flex-1 space-y-1">
+                        <h3 className="text-lg font-black uppercase tracking-tight flex items-center gap-2 text-primary">
+                            <Star className="h-5 w-5 fill-current" />
+                            Seleção de Mérito e Atitude
+                        </h3>
+                        <p className="text-xs text-muted-foreground font-medium uppercase">
+                            Escolha até 3 alunos de cada série para receberem o certificado de honra.
+                        </p>
+                    </div>
+                    <div className="w-full sm:w-64 space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Filtrar por Série</Label>
+                        <Select value={selectedSerie} onValueChange={setSelectedSerie}>
+                            <SelectTrigger className="h-12 bg-background border-primary/20">
+                                <SelectValue placeholder="Escolha a série..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {seriesOptions.map(serie => (
+                                    <SelectItem key={serie} value={serie}>{serie}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </CardContent>
+            </Card>
+
+            {selectedSerie ? (
+                isLoading ? (
+                    <div className="flex flex-col items-center justify-center py-20">
+                        <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4">
+                        {SLOT_TYPES.map(slot => {
+                            const selection = savedSelections.find(s => s.slot === slot);
+                            return (
+                                <Card key={slot} className={cn(
+                                    "relative group transition-all border-2",
+                                    selection ? "border-primary/20 bg-primary/5 shadow-md" : "border-dashed border-muted-foreground/20 bg-muted/5"
+                                )}>
+                                    <div className="absolute -top-3 left-4">
+                                        <Badge className="bg-primary font-black uppercase text-[9px] tracking-widest h-6 px-3">
+                                            Slot {slot}
+                                        </Badge>
+                                    </div>
+                                    
+                                    <CardContent className="p-6 pt-10">
+                                        {selection ? (
+                                            <div className="space-y-6">
+                                                <div className="text-center space-y-1">
+                                                    <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">
+                                                        <Award className="h-8 w-8 text-primary" />
+                                                    </div>
+                                                    <h4 className="font-black text-sm uppercase leading-tight">{selection.studentName}</h4>
+                                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">{selection.classe}</p>
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <Label className="text-[9px] font-black uppercase text-muted-foreground">Motivo do Destaque</Label>
+                                                    <Input 
+                                                        value={selection.reason} 
+                                                        onChange={(e) => handleUpdateReason(slot, e.target.value)}
+                                                        className="h-9 text-xs font-medium bg-background"
+                                                        placeholder="Ex: Melhoria de comportamento..."
+                                                    />
+                                                </div>
+
+                                                <div className="grid grid-cols-2 gap-2 pt-2">
+                                                    <Button 
+                                                        onClick={() => handlePrintCertificate(selection)} 
+                                                        variant="default" 
+                                                        className="h-9 text-[9px] font-black uppercase shadow-lg shadow-primary/20"
+                                                        disabled={isGenerating === selection.id}
+                                                    >
+                                                        {isGenerating === selection.id ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : <Printer className="h-3 w-3 mr-1.5" />}
+                                                        Certificado
+                                                    </Button>
+                                                    <Button 
+                                                        variant="ghost" 
+                                                        onClick={() => handleRemove(selection)}
+                                                        className="h-9 text-[9px] font-black uppercase text-destructive hover:bg-destructive/10"
+                                                    >
+                                                        <Trash2 className="h-3 w-3 mr-1.5" /> Remover
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <div className="flex flex-col items-center justify-center py-10 space-y-4">
+                                                <div className="h-12 w-12 rounded-full border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
+                                                    <UserPlus className="h-6 w-6 text-muted-foreground/40" />
+                                                </div>
+                                                <div className="text-center">
+                                                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest mb-4">Lugar Disponível</p>
+                                                    <Button onClick={() => handleOpenSearch(slot)} variant="outline" size="sm" className="font-bold uppercase text-[10px] h-8 px-6">
+                                                        Selecionar Aluno
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </CardContent>
+                                </Card>
+                            )
+                        })}
+                    </div>
+                )
+            ) : (
+                <div className="text-center py-32 bg-muted/5 border-2 border-dashed rounded-2xl">
+                    <Heart className="h-16 w-16 mx-auto mb-4 text-muted-foreground/10" />
+                    <h3 className="text-lg font-bold uppercase tracking-widest text-muted-foreground/40">Selecione uma Série para começar</h3>
+                    <p className="text-sm text-muted-foreground/30">O reconhecimento por boas práticas é feito manualmente para cada série.</p>
+                </div>
+            )}
+
+            <Dialog open={isSearchOpen} onOpenChange={setIsSearchOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="uppercase font-black text-primary flex items-center gap-2">
+                            <Search className="h-5 w-5" /> Buscar Aluno do {selectedSerie}
+                        </DialogTitle>
+                        <DialogDescription>Apenas alunos ativos desta série serão listados para seleção.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                        <Input 
+                            placeholder="Digite o nome (mínimo 3 letras)..." 
+                            value={searchTerm} 
+                            onChange={(e) => setSearchTerm(e.target.value)} 
+                            className="h-12"
+                        />
+                        <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
+                            {studentSuggestions.map(s => (
+                                <div 
+                                    key={s.id} 
+                                    className="p-3 border rounded-xl hover:bg-primary/5 cursor-pointer flex justify-between items-center group transition-colors"
+                                    onClick={() => handleAddStudent(s)}
+                                >
+                                    <div>
+                                        <p className="font-black text-sm uppercase group-hover:text-primary">{s.nome}</p>
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase">{s.classe} • {s.turno}</p>
+                                    </div>
+                                    <CheckCircle2 className="h-5 w-5 text-muted-foreground/20 group-hover:text-primary transition-colors" />
+                                </div>
+                            ))}
+                            {searchTerm.length >= 3 && studentSuggestions.length === 0 && (
+                                <p className="text-center py-10 text-xs text-muted-foreground font-bold uppercase italic">Nenhum aluno encontrado.</p>
+                            )}
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+        </div>
+    );
+}

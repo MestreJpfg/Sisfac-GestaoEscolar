@@ -6,10 +6,12 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { UserNav } from '@/components/user-nav';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Award, Medal, Trophy } from 'lucide-react';
+import { ArrowLeft, Award, Medal, Trophy, Star } from 'lucide-react';
 import AppFooter from '@/components/app-footer';
 import StudentRankingView from '@/components/student-ranking-view';
 import { NotificationCenter } from '@/components/notification-center';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import GoodPracticesView from '@/components/good-practices-view';
 
 export default function RankingPage() {
     const router = useRouter();
@@ -46,14 +48,31 @@ export default function RankingPage() {
                             <Badge variant="outline" className="text-[10px] font-black uppercase tracking-[0.3em] border-primary/20 text-primary px-4 py-1">
                                 Quadros de Honra
                             </Badge>
-                            <h2 className="text-4xl font-black uppercase tracking-tighter">Ranking de Desempenho</h2>
+                            <h2 className="text-4xl font-black uppercase tracking-tighter">Reconhecimento e Mérito</h2>
                             <p className="text-muted-foreground text-sm max-w-2xl mx-auto">
-                                Reconhecendo o esforço e a dedicação dos alunos que atingiram as melhores médias no ciclo letivo atual.
+                                Celebrando o desempenho académico e as atitudes exemplares que constroem a nossa comunidade escolar.
                             </p>
                         </div>
                         
-                        <div className="max-w-5xl mx-auto">
-                            <StudentRankingView />
+                        <div className="max-w-6xl mx-auto">
+                            <Tabs defaultValue="ranking" className="w-full">
+                                <TabsList className="grid w-full grid-cols-2 max-w-md mx-auto mb-12 h-12 bg-muted/50 p-1">
+                                    <TabsTrigger value="ranking" className="data-[state=active]:bg-primary data-[state=active]:text-white font-black uppercase text-[10px] tracking-widest gap-2">
+                                        <Award className="h-4 w-4" /> Ranking de Médias
+                                    </TabsTrigger>
+                                    <TabsTrigger value="boas-praticas" className="data-[state=active]:bg-primary data-[state=active]:text-white font-black uppercase text-[10px] tracking-widest gap-2">
+                                        <Star className="h-4 w-4" /> Boas Práticas
+                                    </TabsTrigger>
+                                </TabsList>
+                                
+                                <TabsContent value="ranking" className="animate-in fade-in-50 duration-500">
+                                    <StudentRankingView />
+                                </TabsContent>
+
+                                <TabsContent value="boas-praticas" className="animate-in fade-in-50 duration-500">
+                                    <GoodPracticesView />
+                                </TabsContent>
+                            </Tabs>
                         </div>
                     </div>
                 </main>
