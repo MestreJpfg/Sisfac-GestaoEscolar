@@ -2,14 +2,14 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useFirestore } from '@/firebase';
-import { collection, query, doc, getDocs, where, deleteDoc } from 'firebase/firestore';
+import { collection, query, doc, getDocs, where, deleteDoc, writeBatch } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, Heart, TrendingUp, CheckCircle2, X, FileStack, Layers, Users } from 'lucide-react';
+import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, Heart, TrendingUp, CheckCircle2, X, FileStack, Layers, Users, Eraser, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Label } from './ui/label';
@@ -19,6 +19,7 @@ import html2canvas from 'html2canvas';
 import GoodPracticesCertificate from './good-practices-certificate';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from './ui/scroll-area';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 const SLOT_TYPES = [1, 2, 3];
 const SERIES_FUND1 = ["3º ANO", "4º ANO", "5º ANO"];
@@ -45,6 +46,9 @@ export default function GoodPracticesView() {
     const [allStudents, setAllStudents] = useState<any[]>([]);
     const [isGenerating, setIsGenerating] = useState<string | null>(null);
     const [batchProgress, setBatchProgress] = useState<{current: number, total: number} | null>(null);
+    
+    const [isClearAlertOpen, setIsClearAlertOpen] = useState(false);
+    const [isClearing, setIsClearing] = useState(false);
 
     const currentYear = new Date().getFullYear().toString();
 
@@ -212,6 +216,26 @@ export default function GoodPracticesView() {
         }
     };
 
+    const handleClearAll = async () => {
+        if (!firestore || allSelections.length === 0) return;
+        setIsClearing(true);
+        try {
+            const batch = writeBatch(firestore);
+            allSelections.forEach(s => {
+                batch.delete(doc(firestore, 'good_practices', s.id));
+            });
+            await batch.commit();
+            setAllSelections([]);
+            setSavedSelections([]);
+            toast({ title: "Base de mérito limpa com sucesso", description: "Todos os destaques foram removidos." });
+        } catch (error) {
+            toast({ variant: 'destructive', title: "Erro ao limpar base" });
+        } finally {
+            setIsClearing(false);
+            setIsClearAlertOpen(false);
+        }
+    };
+
     const generateBatchPDF = async (selections: any[], filename: string) => {
         if (selections.length === 0) {
             toast({ variant: 'destructive', title: "Nada a imprimir", description: "Não existem alunos selecionados nesta categoria." });
@@ -300,7 +324,7 @@ export default function GoodPracticesView() {
                     </CardTitle>
                     <CardDescription className="text-[10px] uppercase font-bold">Emissão de certificados em massa para o ciclo {currentYear}</CardDescription>
                 </CardHeader>
-                <CardContent className="flex flex-wrap gap-3">
+                <CardContent className="flex flex-wrap gap-3 items-center">
                     <Button 
                         variant="outline" 
                         size="sm" 
@@ -330,8 +354,18 @@ export default function GoodPracticesView() {
                         <Layers className="h-3 w-3" /> Fundamental II
                     </Button>
 
+                    <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        className="h-9 text-[10px] font-black uppercase gap-2 text-destructive hover:bg-destructive/10 ml-auto"
+                        disabled={!!isGenerating || isGlobalLoading || allSelections.length === 0}
+                        onClick={() => setIsClearAlertOpen(true)}
+                    >
+                        <Eraser className="h-3.5 w-3.5" /> Limpar Base
+                    </Button>
+
                     {batchProgress && (
-                        <div className="flex items-center gap-3 ml-auto animate-pulse">
+                        <div className="flex items-center gap-3 animate-pulse">
                             <span className="text-[10px] font-black text-primary uppercase">
                                 Processando: {batchProgress.current} / {batchProgress.total}
                             </span>
@@ -538,6 +572,31 @@ export default function GoodPracticesView() {
                     </ScrollArea>
                 </DialogContent>
             </Dialog>
+
+            <AlertDialog open={isClearAlertOpen} onOpenChange={setIsClearAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+                            <AlertTriangle className="h-5 w-5" />
+                            Limpar Toda a Base de Mérito?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Esta ação irá eliminar permanentemente <strong className="text-foreground">todos os {allSelections.length} alunos selecionados</strong> para Boas Práticas no ano letivo de {currentYear}. Esta operação não pode ser desfeita.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isClearing}>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction 
+                            onClick={handleClearAll} 
+                            disabled={isClearing}
+                            className="bg-destructive hover:bg-destructive/90 font-bold uppercase text-xs"
+                        >
+                            {isClearing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Eraser className="h-4 w-4 mr-2" />}
+                            Sim, Limpar Tudo
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }
