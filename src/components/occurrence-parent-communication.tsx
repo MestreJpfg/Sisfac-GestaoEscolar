@@ -1,10 +1,9 @@
-
 'use client';
 
-import Image from "next/image";
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ShieldAlert, CalendarDays, Clock, FileText, Users } from 'lucide-react';
+import { ShieldAlert, FileText } from 'lucide-react';
+import OfficialFooter from './official-footer';
 
 interface OccurrenceParentCommunicationProps {
     occurrence: any | null;
@@ -28,10 +27,10 @@ export default function OccurrenceParentCommunication({ occurrence }: Occurrence
                 {/* Cabeçalho Oficial */}
                 <header className="flex flex-col items-center text-center mb-8 border-b pb-6">
                     <div className="flex items-center gap-4 mb-4">
-                       <Image src="/logoyuri.png" alt="Logo" width={60} height={60} crossOrigin="anonymous" />
+                       <img src="/logoyuri.png" alt="Logo" width="60" height="60" crossOrigin="anonymous" />
                        <div className="h-12 border-l-2 border-primary/20"></div>
                        <div className="text-left">
-                           <h2 className="text-lg font-bold leading-tight">SISTEMA DE GESTÃO ESCOLAR</h2>
+                           <h2 className="text-lg font-bold leading-tight uppercase">SISTEMA DE GESTÃO ESCOLAR</h2>
                            <p className="text-[10px] text-gray-500 uppercase tracking-tighter">Secretaria Municipal de Educação</p>
                        </div>
                     </div>
@@ -96,15 +95,11 @@ export default function OccurrenceParentCommunication({ occurrence }: Occurrence
                     <div className="flex flex-col items-center text-center">
                         <div className="w-full border-t border-black mb-1"></div>
                         <p className="text-[10px] font-bold uppercase">Assinatura do Responsável</p>
-                        <p className="text-[8px] text-gray-400 mt-8">Ciente em: ____/____/______</p>
+                        <p className="text-[8px] text-gray-400 mt-8 uppercase">Ciente em: ____/____/______</p>
                     </div>
                 </footer>
-
-                {/* Rodapé Decorativo */}
-                <div className="absolute bottom-0 left-0 right-0 h-1 flex">
-                    <div className="flex-grow bg-primary"></div>
-                    <div className="w-1/4 bg-orange-400"></div>
-                </div>
+                
+                <OfficialFooter />
             </div>
         </div>
     );

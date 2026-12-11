@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Input } from "./ui/input";
@@ -11,6 +10,7 @@ import { calculateSubjectAverage, normalizeAcademicString } from "@/lib/academic
 import { Button } from "./ui/button";
 import { Wand2, Zap, TrendingUp, TrendingDown, Shuffle } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
+import OfficialFooter from "./official-footer";
 
 interface TranscriptPDFTemplateProps {
     student: any | null;
@@ -402,21 +402,24 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     const normKey = normalizeAcademicString(disc);
                     if (normKey === 'ingles' && sIndex < 5) return;
                     if (!newBoletim[year].notas[normKey]) newBoletim[year].notas[normKey] = {};
-                    if (newBoletim[year].notas[normKey].mediaFinal === undefined || newBoletim[year].notas[normKey].mediaFinal === null) {
-                        let finalVal = "0,0";
-                        switch(profile) {
-                            case 'weak': finalVal = getRandomWithStep(6.0, 7.5); break;
-                            case 'average': finalVal = getRandomWithStep(8.0, 10.0); break;
-                            case 'random': finalVal = getRandomWithStep(6.0, 10.0); break;
-                            case 'smart': 
-                                const base = getSubjectBaseline(disc);
-                                const minSmart = Math.max(0, Math.round((base - 1.0) * 2) / 2);
-                                const maxSmart = Math.min(10, Math.round((base + 1.0) * 2) / 2);
-                                finalVal = getRandomWithStep(minSmart, maxSmart);
-                                break;
-                        }
-                        newBoletim[year].notas[normKey].mediaFinal = parseFloat(finalVal.replace(',', '.'));
+                    
+                    // SEGURANÇA: Não substitui notas já existentes
+                    const currentGrade = newBoletim[year].notas[normKey].mediaFinal;
+                    if (currentGrade !== undefined && currentGrade !== null && !isNaN(Number(currentGrade))) return;
+
+                    let finalVal = "0,0";
+                    switch(profile) {
+                        case 'weak': finalVal = getRandomWithStep(6.0, 7.5); break;
+                        case 'average': finalVal = getRandomWithStep(8.0, 10.0); break;
+                        case 'random': finalVal = getRandomWithStep(6.0, 10.0); break;
+                        case 'smart': 
+                            const base = getSubjectBaseline(disc);
+                            const minSmart = Math.max(0, Math.round((base - 1.0) * 2) / 2);
+                            const maxSmart = Math.min(10, Math.round((base + 1.0) * 2) / 2);
+                            finalVal = getRandomWithStep(minSmart, maxSmart);
+                            break;
                     }
+                    newBoletim[year].notas[normKey].mediaFinal = parseFloat(finalVal.replace(',', '.'));
                 });
             });
 
@@ -432,7 +435,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         <div className="flex items-center gap-4 mb-1">
                             <img src="/logoyuri.png" alt="Logo" width="50" height="50" crossOrigin="anonymous" />
                         </div>
-                        <p className="text-[10px] font-bold">ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES - EI / EF</p>
+                        <p className="text-[10px] font-bold uppercase">ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES - EI / EF</p>
                         <p className="text-[8px] font-bold">Ato de Criação: Portaria Nº 105/2021 de 31/12/2021</p>
                         <p className="text-[8px]">AVENIDA PROFESSOR JOSE ARTHUR DE CARVALHO, Nº 1540, LAGOA REDONDA - CEP: 60831-600</p>
                         <p className="text-[8px]">Fortaleza - CE | Fone: (85) 3488-3209 | E-mail: efernandacollares@institutoassumcao.org.br</p>
@@ -479,7 +482,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                             <p className="text-[8px] leading-tight"><span className="font-bold">Base Legal:</span> Curso de Ensino Fundamental de 9 (nove) anos, com base na Lei Federal 9.394/96. Escala de Avaliação: Notas de 0 a 10, com média para aprovação 6.0. Modelo de Avaliação para 1º e 2º ANO, uso de Relatório Pedagógico.</p>
                         </div>
                         <p className="text-[10px]">Fortaleza, {formattedDate}.</p>
-                        <div className="flex justify-center w-full mt-2 items-end">
+                        <div className="flex justify-center w-full mt-2 items-end mb-4">
                             <div className="w-full max-w-[220px] mx-auto text-center">
                                 <div className="relative h-16 w-full mb-1">
                                     <img src="/assinatura.png" alt="Assinatura" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
@@ -489,6 +492,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                                 </div>
                             </div>
                         </div>
+                        <OfficialFooter />
                     </footer>
                 </div>
             </div>

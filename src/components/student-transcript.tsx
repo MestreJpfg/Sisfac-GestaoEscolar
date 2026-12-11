@@ -1,8 +1,7 @@
-
 "use client";
 
-import Image from "next/image";
 import StudentReportCard from "./student-report-card";
+import OfficialFooter from "./official-footer";
 
 interface StudentTranscriptProps {
     student: any | null;
@@ -35,11 +34,11 @@ export default function StudentTranscript({ student }: StudentTranscriptProps) {
                 {/* Cabeçalho */}
                 <header className="flex flex-col items-center text-center text-xs font-bold mb-4">
                      <div className="flex items-center gap-4 mb-2">
-                       <Image src="/logoyuri.png" alt="Logo" width={70} height={70} unoptimized />
+                       <img src="/logoyuri.png" alt="Logo" width="70" height="70" crossOrigin="anonymous" />
                        <div className="h-10 border-l border-gray-400"></div>
                        <span className="text-xl font-semibold">EDUCAÇÃO</span>
                     </div>
-                    <p className="text-sm font-bold">ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES - EI / EF</p>
+                    <p className="text-sm font-bold uppercase">ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES - EI / EF</p>
                     <p className="text-xs">AVENIDA PROFESSOR JOSE ARTHUR DE CARVALHO, Nº 1540, LAGOA REDONDA | INEP: 23070188</p>
                 </header>
                 
@@ -73,10 +72,10 @@ export default function StudentTranscript({ student }: StudentTranscriptProps) {
                     })}
                 </div>
 
-                {/* Rodapé */}
-                 <footer className="flex flex-col items-center justify-center text-center pt-2 mt-auto">
-                    <p className="text-xs my-4">Gerado em: {formattedDate}</p>
-                    <div className="w-full max-w-[220px] mx-auto text-center">
+                {/* Rodapé Padronizado */}
+                <footer className="flex flex-col items-center justify-center text-center pt-2 mt-auto">
+                    <p className="text-xs my-4 uppercase">Gerado em: {formattedDate}</p>
+                    <div className="w-full max-w-[220px] mx-auto text-center mb-4">
                         <div className="relative h-16 w-full mb-1">
                             <img src="/assinatura.png" alt="Assinatura Gestão Escolar" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
                         </div>
@@ -84,22 +83,7 @@ export default function StudentTranscript({ student }: StudentTranscriptProps) {
                             <p className="font-bold text-xs">DIRETOR(A)</p>
                         </div>
                     </div>
-                    <div className="w-full mt-2">
-                        <div className="flex w-full mb-2">
-                            <div className="h-1.5 w-full" style={{backgroundColor: '#00857F'}}></div>
-                            <div className="h-1.5 w-1/4" style={{backgroundColor: '#F38A00'}}></div>
-                        </div>
-                        <div className="flex items-start text-[8px] font-bold">
-                            <div className="pr-4 border-r border-gray-400 leading-tight">
-                                <p>EDUCAÇÃO</p>
-                            </div>
-                            <div className="pl-4 text-left leading-tight">
-                                <p>ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES</p>
-                                <p className="font-normal">AV. RECREIO, 1540 - CEP 60831-600 - LAGOA REDONDA</p>
-                                <p className="font-normal">INEP 23070188</p>
-                            </div>
-                        </div>
-                    </div>
+                    <OfficialFooter />
                 </footer>
             </div>
         </div>

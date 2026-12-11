@@ -1,7 +1,7 @@
-
 "use client";
 
 import Image from "next/image";
+import OfficialFooter from "./official-footer";
 
 interface StudentTransferDeclarationProps {
     student: any | null;
@@ -24,12 +24,12 @@ export default function StudentTransferDeclaration({ student }: StudentTransferD
                 {/* Cabeçalho */}
                 <header className="flex flex-col items-center text-center text-[9px] font-bold mb-4">
                     <div className="flex items-center gap-4 mb-4">
-                       <Image src="/logoyuri.png" alt="Logo da Prefeitura de Fortaleza" width={50} height={50} crossOrigin="anonymous" />
+                       <img src="/logoyuri.png" alt="Logo da Prefeitura de Fortaleza" width="50" height="50" crossOrigin="anonymous" />
                        <div className="h-10 border-l border-gray-400"></div>
                        <span className="text-xl font-semibold">EDUCAÇÃO</span>
                     </div>
-                    <p className="text-xs font-bold">ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES - EI / EF</p>
-                    <p className="text-[8px] font-bold">COORDENADORIA DO DISTRITO DE EDUCACAO 6</p>
+                    <p className="text-xs font-bold uppercase">ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES - EI / EF</p>
+                    <p className="text-[8px] font-bold uppercase tracking-tight">COORDENADORIA DO DISTRITO DE EDUCACAO 6</p>
                     <p className="text-[8px] font-normal">AVENIDA PROFESSOR JOSE ARTHUR DE CARVALHO, Nº 1540, LAGOA REDONDA (85) 34883209 CODEDU: 7183 | MEC-INEP: 23070188</p>
                 </header>
                 
@@ -41,7 +41,7 @@ export default function StudentTransferDeclaration({ student }: StudentTransferD
                 {/* Corpo da Declaração com Marca d'Água */}
                 <main className="relative text-base leading-relaxed text-justify flex-grow">
                     <div className="absolute inset-0 flex items-center justify-center -z-10 opacity-15">
-                        <Image src="/selo.png" alt="Selo da Escola" width={400} height={400} crossOrigin="anonymous" />
+                        <img src="/selo.png" alt="Selo da Escola" width="400" height="400" crossOrigin="anonymous" />
                     </div>
                     <div className="space-y-6 pt-4">
                         <p className="indent-12">
@@ -60,9 +60,9 @@ export default function StudentTransferDeclaration({ student }: StudentTransferD
                     </p>
                 </main>
 
-                {/* Rodapé */}
-                <footer className="flex flex-col items-center justify-center text-center pt-2 mt-auto text-[9px]">
-                    <div className="w-full max-w-[220px] mx-auto text-center">
+                {/* Rodapé Padronizado */}
+                <footer className="flex flex-col items-center justify-center text-center pt-2 mt-auto">
+                    <div className="w-full max-w-[220px] mx-auto text-center mb-4">
                         <div className="relative h-16 w-full mb-1">
                             <img src="/assinatura.png" alt="Assinatura Gestão Escolar" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
                         </div>
@@ -70,22 +70,7 @@ export default function StudentTransferDeclaration({ student }: StudentTransferD
                             <p className="font-bold text-xs">DIRETOR(A)</p>
                         </div>
                     </div>
-                    <div className="w-full mt-4">
-                        <div className="flex w-full mb-2">
-                            <div className="h-1.5 w-full" style={{backgroundColor: '#00857F'}}></div>
-                            <div className="h-1.5 w-1/4" style={{backgroundColor: '#F38A00'}}></div>
-                        </div>
-                        <div className="flex items-start text-[8px] font-bold">
-                            <div className="pr-4 border-r border-gray-400 leading-tight">
-                                <p>EDUCAÇÃO</p>
-                            </div>
-                            <div className="pl-4 text-left leading-tight">
-                                <p>ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES</p>
-                                <p className="font-normal">AV. RECREIO, 1540 - CEP 60831-600 - LAGOA REDONDA</p>
-                                <p className="font-normal">INEP 23070188</p>
-                            </div>
-                        </div>
-                    </div>
+                    <OfficialFooter />
                 </footer>
             </div>
         </div>

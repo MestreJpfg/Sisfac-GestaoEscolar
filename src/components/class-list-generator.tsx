@@ -43,6 +43,41 @@ const chunk = (arr: any[], size: number) =>
     arr.slice(i * size, i * size + size)
   );
 
+/**
+ * Desenha o rodapé oficial padrão em uma página do jsPDF.
+ */
+const drawOfficialFooter = (doc: jsPDF) => {
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 10;
+    const footerY = pageHeight - 15;
+
+    // Barras Coloridas
+    doc.setFillColor(0, 133, 127); // #00857F (Teal)
+    doc.rect(margin, footerY, (pageWidth - 2 * margin) * 0.8, 1.5, 'F');
+    
+    doc.setFillColor(243, 138, 0); // #F38A00 (Orange)
+    doc.rect(margin + (pageWidth - 2 * margin) * 0.8, footerY, (pageWidth - 2 * margin) * 0.2, 1.5, 'F');
+
+    // Textos do Rodapé
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'bold');
+    doc.text('EDUCAÇÃO', margin, footerY + 5);
+    
+    // Divisor vertical
+    doc.setDrawColor(200, 200, 200);
+    doc.line(margin + 18, footerY + 3.5, margin + 18, footerY + 9);
+
+    doc.setFontSize(6.5);
+    doc.text('ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', margin + 22, footerY + 5);
+    
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.5);
+    doc.text('AV. RECREIO, 1540 - CEP 60831-600 - LAGOA REDONDA', margin + 22, footerY + 8);
+    doc.text('INEP 23070188', margin + 22, footerY + 11);
+};
+
 export default function ClassListGenerator() {
   const { toast } = useToast();
   const firestore = useFirestore();
@@ -217,6 +252,7 @@ export default function ClassListGenerator() {
                 head: [['Nº', 'Nome do Aluno', 'Data de Nasc.', 'Observações']],
                 body: tableData,
                 didDrawPage: (data) => {
+                    // Header
                     doc.setFontSize(10);
                     doc.setFont('helvetica', 'bold');
                     doc.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', doc.internal.pageSize.getWidth() / 2, 10, { align: 'center' });
@@ -225,15 +261,13 @@ export default function ClassListGenerator() {
                     doc.setFont('helvetica', 'normal');
                     doc.text(finalTitle, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
 
-                    doc.setFontSize(7);
-                    doc.text(`Gerado em: ${new Date().toLocaleDateString('pt-BR')}`, data.settings.margin.left, doc.internal.pageSize.getHeight() - 5);
-                    const pageNumText = `Página ${doc.internal.getNumberOfPages()}`;
-                    doc.text(pageNumText, doc.internal.pageSize.getWidth() - data.settings.margin.right, doc.internal.pageSize.getHeight() - 5, { align: 'right' });
+                    // Footer Padronizado
+                    drawOfficialFooter(doc);
                 },
                 styles: { font: 'helvetica', fontSize: 8, cellPadding: 1.5 },
                 headStyles: { fillColor: headerColor, textColor: [40, 40, 40], fontStyle: 'bold' },
                 alternateRowStyles: { fillColor: useAlternateRowColors ? getLightAlternateColor(headerColor) : false },
-                margin: { top: 20, right: 10, bottom: 10, left: 10 },
+                margin: { top: 20, right: 10, bottom: 20, left: 10 },
             });
         }
 
@@ -309,12 +343,14 @@ export default function ClassListGenerator() {
                     doc.setFontSize(9);
                     doc.setFont('helvetica', 'normal');
                     doc.text(title, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+                    
+                    drawOfficialFooter(doc);
                 },
                 styles: { fontSize: 8, cellPadding: 1.5, halign: 'center' },
                 headStyles: { fillColor: headerColor, textColor: [40, 40, 40], fontStyle: 'bold' },
                 alternateRowStyles: { fillColor: useAlternateRowColors ? getLightAlternateColor(headerColor) : false },
                 columnStyles: { 0: { cellWidth: 15 }, 1: { cellWidth: 'auto', halign: 'left' }, 2: { cellWidth: 25 } },
-                margin: { top: 20, right: 10, bottom: 10, left: 10 },
+                margin: { top: 20, right: 10, bottom: 20, left: 10 },
             });
         }
         doc.save(`Ranking_Medias_${filters.serie || 'Geral'}.pdf`);
@@ -397,12 +433,14 @@ export default function ClassListGenerator() {
                     doc.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', doc.internal.pageSize.getWidth() / 2, 10, { align: 'center' });
                     doc.setFontSize(9);
                     doc.text(title, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+                    
+                    drawOfficialFooter(doc);
                 },
                 styles: { fontSize: numCols > 12 ? 6 : 8, cellPadding: 1 },
                 headStyles: { fillColor: headerColor, textColor: [40, 40, 40], fontStyle: 'bold', halign: 'center' },
                 alternateRowStyles: { fillColor: useAlternateRowColors ? getLightAlternateColor(headerColor) : false },
                 columnStyles: { 0: { cellWidth: 10, halign: 'center' }, 1: { cellWidth: numCols > 15 ? 40 : 'auto' } },
-                margin: { top: 20, right: 10, bottom: 10, left: 10 },
+                margin: { top: 20, right: 10, bottom: 20, left: 10 },
             });
         }
         doc.save(`Lista_Personalizada_${filters.serie || 'Geral'}.pdf`);
@@ -444,12 +482,14 @@ export default function ClassListGenerator() {
                     doc.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', doc.internal.pageSize.getWidth() / 2, 10, { align: 'center' });
                     doc.setFontSize(9);
                     doc.text(`Grelha de Avaliação - ${sSample.serie} ${sSample.classe} (${sSample.turno})`, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+                    
+                    drawOfficialFooter(doc);
                 },
                 styles: { fontSize: 8, cellPadding: 1 },
                 headStyles: { fillColor: headerColor, textColor: [40, 40, 40], fontStyle: 'bold', halign: 'center' },
                 alternateRowStyles: { fillColor: useAlternateRowColors ? getLightAlternateColor(headerColor) : false },
                 columnStyles: { 0: { cellWidth: 10, halign: 'center' }, 1: { cellWidth: 'auto' } },
-                margin: { top: 20, right: 10, bottom: 10, left: 10 },
+                margin: { top: 20, right: 10, bottom: 20, left: 10 },
             });
         }
         doc.save(`Grelha_Disciplinas_${filters.serie || 'Geral'}.pdf`);
