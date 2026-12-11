@@ -1,4 +1,4 @@
-'use server';
+'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { useFirestore, useCollection } from '@/firebase';
@@ -266,26 +266,24 @@ export default function TranscriptGenerator() {
             return;
         }
         try {
-            // Captura do Histórico com alta qualidade
             const transcriptCanvas = await html2canvas(transcriptElement, { 
                 scale: 2, 
                 useCORS: true,
                 logging: false,
-                windowWidth: 794, // Aproximadamente 210mm em 96dpi
-                windowHeight: 1123 // Aproximadamente 297mm em 96dpi
+                windowWidth: 794,
+                windowHeight: 1123
             });
             
             const transcriptImgData = transcriptCanvas.toDataURL('image/jpeg', 0.98);
             const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
             
-            const pdfWidth = pdf.internal.pageSize.getWidth(); // 210
-            const pdfHeight = pdf.internal.pageSize.getHeight(); // 297
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = pdf.internal.pageSize.getHeight();
             
             const transcriptImgProps = pdf.getImageProperties(transcriptImgData);
             const imgWidth = transcriptImgProps.width;
             const imgHeight = transcriptImgProps.height;
             
-            // Cálculo de proporção para garantir que cabe numa única página
             const widthRatio = pdfWidth / imgWidth;
             const heightRatio = pdfHeight / imgHeight;
             const ratio = Math.min(widthRatio, heightRatio);
@@ -298,7 +296,6 @@ export default function TranscriptGenerator() {
 
             pdf.addImage(transcriptImgData, 'JPEG', marginX, marginY, finalWidth, finalHeight);
             
-            // Certificado de Conclusão (se aplicável, em nova página)
             const certificateElement = document.getElementById('certificate-page-wrapper');
             if (certificateElement) {
                 const certificateCanvas = await html2canvas(certificateElement, { scale: 2, useCORS: true });
@@ -469,7 +466,7 @@ export default function TranscriptGenerator() {
                 </DialogContent>
             </Dialog>
 
-            <AlertDialog open={!!deletingTranscript} onOpenChange={() => setDeletingTranscript(null)}>
+            <AlertDialog open={!!deletingTranscript} onOpenChange={setDeletingTranscript}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>Eliminar Histórico Salvo?</AlertDialogTitle>
@@ -477,7 +474,7 @@ export default function TranscriptGenerator() {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDeleteTranscript} className="bg-destructive hover:bg-destructive/90">Confirmar Eliminação</AlertDialogAction>
+                        <AlertDialogAction onClick={handleDeleteTranscript} className="bg-destructive hover:bg-destructive/90 font-bold uppercase text-xs">Confirmar Eliminação</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
