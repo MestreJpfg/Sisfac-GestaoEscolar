@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -12,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DateRange } from 'react-day-picker';
-import { Calendar as CalendarIcon, Loader2, Search, Download } from 'lucide-react';
+import { Calendar as CalendarIcon, Loader2, Search, Download, User, Info, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -22,7 +21,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import MonthlyAttendanceReport from './monthly-attendance-report';
-
+import { Label } from './ui/label';
 
 interface ReportFilters {
     ensino: string;
@@ -54,7 +53,10 @@ export default function AttendanceReports() {
     }, [firestore]);
 
     const { data: allStudentsData, isLoading: isLoadingStudentsOptions } = useCollection(studentsQuery);
-    const allStudents = useMemo(() => allStudentsData || [], [allStudentsData]);
+    
+    const allStudents = useMemo(() => {
+        return (allStudentsData || []).filter(s => !s.status || s.status === 'ATIVO');
+    }, [allStudentsData]);
     
     // Daily Report State
     const [dailyFilters, setDailyFilters] = useState<ReportFilters>({ ensino: '', serie: '', classe: '', turno: '' });
@@ -71,37 +73,31 @@ export default function AttendanceReports() {
     const [individualReportData, setIndividualReportData] = useState<AttendanceRecord[]>([]);
     const [isLoadingIndividual, setIsLoadingIndividual] = useState(false);
 
+    const normalize = (val: any) => 
+        String(val || '')
+            .trim()
+            .toUpperCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
 
-    const studentMap = useMemo(() => {
-        if (!allStudents) return new Map();
-        return new Map(allStudents.map(s => [s.id, s.nome]));
-    }, [allStudents]);
-
-    // Common filter logic
     const uniqueFilterOptions = useMemo(() => {
         if (!allStudents) return { ensinos: [], series: [], classes: [], turnos: [] };
         const getUniqueValues = (key: string, data: any[]) =>
-          [...new Set(data.map(s => s[key]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
+          [...new Set(data.map(s => normalize(s[key])).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
   
         let filteredForOptions = allStudents;
         const ensinos = getUniqueValues('ensino', filteredForOptions);
   
         if (dailyFilters.ensino) {
-          filteredForOptions = filteredForOptions.filter(s => s.ensino === dailyFilters.ensino);
+          filteredForOptions = filteredForOptions.filter(s => normalize(s.ensino) === normalize(dailyFilters.ensino));
         }
         const series = getUniqueValues('serie', filteredForOptions);
   
         if (dailyFilters.serie) {
-          filteredForOptions = filteredForOptions.filter(s => s.serie === dailyFilters.serie);
+          filteredForOptions = filteredForOptions.filter(s => normalize(s.serie) === normalize(dailyFilters.serie));
         }
         const classes = getUniqueValues('classe', filteredForOptions);
-  
-        // Turnos dependem apenas de ensino (se selecionado) para permitir seleção independente
-        let filteredForTurnos = allStudents;
-        if (dailyFilters.ensino) {
-            filteredForTurnos = filteredForTurnos.filter(s => s.ensino === dailyFilters.ensino);
-        }
-        const turnos = getUniqueValues('turno', filteredForTurnos);
+        const turnos = getUniqueValues('turno', filteredForOptions);
   
         return { ensinos, series, classes, turnos };
     }, [allStudents, dailyFilters]);
@@ -116,8 +112,6 @@ export default function AttendanceReports() {
                 newFilters.turno = ''; 
             } else if (name === 'serie') { 
                 newFilters.classe = ''; 
-            } else if (name === 'classe') { 
-                // Não reseta turno aqui para permitir independência
             }
             return newFilters;
         });
@@ -125,11 +119,7 @@ export default function AttendanceReports() {
 
     const generateDailyReport = async () => {
         if (!firestore || !dailyDate || !allStudents) {
-            toast({ variant: 'destructive', title: 'Dados não carregados', description: 'Aguarde o carregamento dos dados dos alunos.' });
-            return;
-        }
-        if (!dailyFilters.ensino && !dailyFilters.serie && !dailyFilters.classe && !dailyFilters.turno) {
-            toast({ variant: 'destructive', title: 'Filtros incompletos', description: 'Por favor, selecione pelo menos um filtro.' });
+            toast({ variant: 'destructive', title: 'A carregar...', description: 'Aguarde os dados dos alunos.' });
             return;
         }
 
@@ -137,14 +127,14 @@ export default function AttendanceReports() {
         setDailyReportData([]);
 
         let studentsToQuery = allStudents.filter(s => {
-            return (!dailyFilters.ensino || s.ensino === dailyFilters.ensino) &&
-                   (!dailyFilters.serie || s.serie === dailyFilters.serie) &&
-                   (!dailyFilters.classe || s.classe === dailyFilters.classe) &&
-                   (!dailyFilters.turno || s.turno === dailyFilters.turno);
+            return (!dailyFilters.ensino || normalize(s.ensino) === normalize(dailyFilters.ensino)) &&
+                   (!dailyFilters.serie || normalize(s.serie) === normalize(dailyFilters.serie)) &&
+                   (!dailyFilters.classe || normalize(s.classe) === normalize(dailyFilters.classe)) &&
+                   (!dailyFilters.turno || normalize(s.turno) === normalize(dailyFilters.turno));
         });
 
         if (studentsToQuery.length === 0) {
-            toast({ title: 'Nenhum aluno encontrado', description: 'Não há alunos que correspondam aos filtros selecionados.' });
+            toast({ title: 'Sem alunos', description: 'Não há alunos que correspondam aos filtros.' });
             setIsLoadingDaily(false);
             return;
         }
@@ -167,7 +157,7 @@ export default function AttendanceReports() {
                 const student = allStudents.find(s => s.id === data.studentId);
                 records.push({ 
                     ...data, 
-                    studentName: student?.nome || 'Aluno não encontrado',
+                    studentName: student?.nome || 'Desconhecido',
                     serie: student?.serie || '-',
                     classe: student?.classe || '-',
                     turno: student?.turno || '-'
@@ -175,18 +165,18 @@ export default function AttendanceReports() {
             });
         }
         
-        records.sort((a, b) => a.studentName!.localeCompare(b.studentName!));
+        records.sort((a, b) => (a.studentName || '').localeCompare(b.studentName || ''));
 
         setDailyReportData(records);
         setIsLoadingDaily(false);
         if (records.length === 0) {
-            toast({ title: 'Nenhum registo encontrado', description: 'Não há faltas ou justificativas para esta seleção nesta data.' });
+            toast({ title: 'Tudo em ordem!', description: 'Nenhuma falta registada para esta seleção na data escolhida.' });
         }
     };
 
     const generateIndividualReport = async () => {
         if (!firestore || !selectedStudent || !individualDateRange?.from || !individualDateRange?.to) {
-            toast({ variant: 'destructive', title: 'Filtros incompletos', description: 'Por favor, selecione um aluno e um intervalo de datas.' });
+            toast({ variant: 'destructive', title: 'Filtros incompletos', description: 'Selecione um aluno e um intervalo de datas.' });
             return;
         }
         setIsLoadingIndividual(true);
@@ -209,7 +199,7 @@ export default function AttendanceReports() {
         setIndividualReportData(records);
         setIsLoadingIndividual(false);
         if (records.length === 0) {
-            toast({ title: 'Nenhum registo encontrado', description: 'Nenhuma falta registada para este aluno no período selecionado.' });
+            toast({ title: 'Assiduidade 100%', description: 'Nenhuma falta registada para este aluno no período.' });
         }
     };
 
@@ -226,70 +216,132 @@ export default function AttendanceReports() {
 
     const exportToPDF = (data: any[], title: string, head: string[][], body: any[][], subtitle?: string) => {
         const doc = new jsPDF();
-        doc.setFontSize(16);
-        doc.text(title, 14, 15);
+        
+        // Desenha rodapé institucional via código jsPDF
+        const drawOfficialFooterJS = (pdf: jsPDF) => {
+            const pageWidth = pdf.internal.pageSize.getWidth();
+            const pageHeight = pdf.internal.pageSize.getHeight();
+            const margin = 10;
+            const footerY = pageHeight - 15;
+
+            pdf.setFillColor(0, 133, 127);
+            pdf.rect(margin, footerY, (pageWidth - 2 * margin) * 0.8, 1.5, 'F');
+            pdf.setFillColor(243, 138, 0);
+            pdf.rect(margin + (pageWidth - 2 * margin) * 0.8, footerY, (pageWidth - 2 * margin) * 0.2, 1.5, 'F');
+            pdf.setTextColor(0, 0, 0);
+            pdf.setFontSize(7);
+            pdf.setFont('helvetica', 'bold');
+            pdf.text('EDUCAÇÃO', margin, footerY + 5);
+            pdf.setFontSize(6.5);
+            pdf.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', margin + 22, footerY + 5);
+            pdf.setFont('helvetica', 'normal');
+            pdf.setFontSize(5.5);
+            pdf.text('AV. RECREIO, 1540 - LAGOA REDONDA | INEP 23070188', margin + 22, footerY + 8);
+        };
+
+        doc.setFontSize(14);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Relatório de Assiduidade', 14, 15);
+        
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.text(title, 14, 21);
         if (subtitle) {
-            doc.setFontSize(10);
-            doc.text(subtitle, 14, 21);
+            doc.setFontSize(8);
+            doc.text(subtitle, 14, 26);
         }
         
         autoTable(doc, {
             head: head,
             body: body,
-            startY: subtitle ? 25 : 20,
+            startY: subtitle ? 30 : 25,
             theme: 'striped',
             headStyles: { fillColor: [30, 136, 229] },
-            styles: { fontSize: 8 }
+            styles: { fontSize: 8 },
+            didDrawPage: () => drawOfficialFooterJS(doc)
         });
 
         doc.save(`${title.replace(/\s+/g, '_')}_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
     };
 
     const renderDailyReport = () => (
-        <Card>
-            <CardHeader>
-                <CardTitle>Relatório Diário de Faltas</CardTitle>
-                <CardDescription>Selecione os filtros e uma data para ver os alunos ausentes ou com falta justificada.</CardDescription>
+        <Card className="border-primary/10">
+            <CardHeader className="bg-muted/10 border-b">
+                <CardTitle className="text-lg">Faltas e Justificativas Diárias</CardTitle>
+                <CardDescription>Visualize quem faltou em uma data específica por turma.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                    <Select value={dailyFilters.ensino} onValueChange={(v) => handleDailyFilterChange('ensino', v)} disabled={isLoadingStudentsOptions}><SelectTrigger><SelectValue placeholder={isLoadingStudentsOptions ? "A carregar..." : "Ensino..."} /></SelectTrigger><SelectContent>{uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>
-                    <Select value={dailyFilters.serie} onValueChange={(v) => handleDailyFilterChange('serie', v)} disabled={isLoadingStudentsOptions || !dailyFilters.ensino}><SelectTrigger><SelectValue placeholder={isLoadingStudentsOptions ? "A carregar..." : "Série..."} /></SelectTrigger><SelectContent>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>
-                    <Select value={dailyFilters.classe} onValueChange={(v) => handleDailyFilterChange('classe', v)} disabled={isLoadingStudentsOptions || !dailyFilters.serie}><SelectTrigger><SelectValue placeholder={isLoadingStudentsOptions ? "A carregar..." : "Classe..."} /></SelectTrigger><SelectContent>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>
-                    <Select value={dailyFilters.turno} onValueChange={(v) => handleDailyFilterChange('turno', v)} disabled={isLoadingStudentsOptions}><SelectTrigger><SelectValue placeholder={isLoadingStudentsOptions ? "A carregar..." : "Turno..."} /></SelectTrigger><SelectContent>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>
-                    <Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("justify-start text-left font-normal", !dailyDate && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{dailyDate ? format(dailyDate, "PPP", { locale: ptBR }) : <span>Escolha uma data</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={dailyDate} onSelect={setDailyDate} initialFocus disabled={(date) => date > new Date()} /></PopoverContent></Popover>
+            <CardContent className="pt-6 space-y-6">
+                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 bg-background p-4 rounded-lg border">
+                    <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Ensino</Label>
+                        <Select value={dailyFilters.ensino} onValueChange={(v) => handleDailyFilterChange('ensino', v)} disabled={isLoadingStudentsOptions}>
+                            <SelectTrigger><SelectValue placeholder="Todos..." /></SelectTrigger>
+                            <SelectContent><SelectItem value="all">Todos</SelectItem>{uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Série</Label>
+                        <Select value={dailyFilters.serie} onValueChange={(v) => handleDailyFilterChange('serie', v)} disabled={isLoadingStudentsOptions}>
+                            <SelectTrigger><SelectValue placeholder="Todas..." /></SelectTrigger>
+                            <SelectContent><SelectItem value="all">Todas</SelectItem>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Classe</Label>
+                        <Select value={dailyFilters.classe} onValueChange={(v) => handleDailyFilterChange('classe', v)} disabled={isLoadingStudentsOptions}>
+                            <SelectTrigger><SelectValue placeholder="Todas..." /></SelectTrigger>
+                            <SelectContent><SelectItem value="all">Todas</SelectItem>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Turno</Label>
+                        <Select value={dailyFilters.turno} onValueChange={(v) => handleDailyFilterChange('turno', v)} disabled={isLoadingStudentsOptions}>
+                            <SelectTrigger><SelectValue placeholder="Todos..." /></SelectTrigger>
+                            <SelectContent><SelectItem value="all">Todos</SelectItem>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Data da Consulta</Label>
+                        <Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal bg-background"><CalendarIcon className="mr-2 h-4 w-4 text-primary" />{dailyDate ? format(dailyDate, "dd/MM/yyyy") : <span>Escolha...</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0" align="end"><Calendar mode="single" selected={dailyDate} onSelect={setDailyDate} initialFocus disabled={(date) => date > new Date()} /></PopoverContent></Popover>
+                    </div>
                 </div>
-                <Button onClick={generateDailyReport} disabled={isLoadingDaily}>
-                    {isLoadingDaily ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2 h-4 w-4"/>}
-                    Gerar Relatório
-                </Button>
+                <div className="flex justify-center">
+                    <Button onClick={generateDailyReport} disabled={isLoadingDaily} className="min-w-[200px]">
+                        {isLoadingDaily ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2 h-4 w-4"/>}
+                        Verificar Assiduidade
+                    </Button>
+                </div>
+                
                 {dailyReportData.length > 0 && (
-                    <div className="pt-4 space-y-2">
-                        <Button onClick={() => exportToPDF(
-                            dailyReportData, 
-                            `Relatório de Faltas - ${format(dailyDate!, 'dd/MM/yyyy')}`, 
-                            [['Aluno', 'Série', 'Turma', 'Turno', 'Status']], 
-                            dailyReportData.map(r => [r.studentName, r.serie, r.classe, r.turno, r.status])
-                        )} variant="outline"><Download className="mr-2 h-4 w-4"/>Exportar PDF</Button>
+                    <div className="pt-4 space-y-4 animate-in fade-in slide-in-from-top-2">
+                        <div className="flex justify-between items-center">
+                            <Badge variant="outline" className="font-bold border-red-200 text-red-600 bg-red-50">{dailyReportData.length} Ausências Registadas</Badge>
+                            <Button onClick={() => exportToPDF(
+                                dailyReportData, 
+                                `Faltas em ${format(dailyDate!, 'dd/MM/yyyy')}`, 
+                                [['Aluno', 'Turma', 'Turno', 'Status']], 
+                                dailyReportData.map(r => [r.studentName, `${r.serie} ${r.classe}`, r.turno, r.status])
+                            )} variant="outline" size="sm"><Download className="mr-2 h-4 w-4"/>Exportar PDF</Button>
+                        </div>
                         <div className="overflow-x-auto border rounded-md">
                             <Table>
-                                <TableHeader>
+                                <TableHeader className="bg-muted/50">
                                     <TableRow>
-                                        <TableHead>Aluno</TableHead>
-                                        <TableHead>Série</TableHead>
-                                        <TableHead>Turma</TableHead>
-                                        <TableHead>Turno</TableHead>
-                                        <TableHead>Status</TableHead>
+                                        <TableHead className="font-bold uppercase text-[10px]">Aluno</TableHead>
+                                        <TableHead className="font-bold uppercase text-[10px] text-center">Turma</TableHead>
+                                        <TableHead className="font-bold uppercase text-[10px] text-center">Turno</TableHead>
+                                        <TableHead className="font-bold uppercase text-[10px] text-right">Status</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {dailyReportData.map(r => (
-                                        <TableRow key={r.id}>
-                                            <TableCell className="font-medium">{r.studentName}</TableCell>
-                                            <TableCell>{r.serie}</TableCell>
-                                            <TableCell>{r.classe}</TableCell>
-                                            <TableCell>{r.turno}</TableCell>
-                                            <TableCell>{r.status}</TableCell>
+                                        <TableRow key={r.id} className="hover:bg-muted/30">
+                                            <TableCell className="font-bold text-sm">{r.studentName}</TableCell>
+                                            <TableCell className="text-center text-xs text-muted-foreground">{r.serie} {r.classe}</TableCell>
+                                            <TableCell className="text-center text-xs text-muted-foreground uppercase">{r.turno}</TableCell>
+                                            <TableCell className="text-right">
+                                                <Badge variant={r.status === 'Ausente' ? 'destructive' : 'secondary'} className="text-[9px] uppercase font-bold">{r.status}</Badge>
+                                            </TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
@@ -302,67 +354,94 @@ export default function AttendanceReports() {
     );
 
     const renderMonthlyReport = () => (
-         <Card>
-            <CardHeader>
-                <CardTitle>Relatório Mensal de Faltas</CardTitle>
-                <CardDescription>Selecione uma turma, mês e ano para gerar um relatório consolidado de faltas.</CardDescription>
+         <Card className="border-primary/10">
+            <CardHeader className="bg-muted/10 border-b">
+                <CardTitle className="text-lg text-primary">Consolidado Mensal</CardTitle>
+                <CardDescription>Gere o mapa mensal de frequência para uma turma inteira.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-6">
                 <MonthlyAttendanceReport />
             </CardContent>
         </Card>
     );
 
     const renderIndividualReport = () => (
-        <Card>
-            <CardHeader>
-                <CardTitle>Relatório Individual de Faltas</CardTitle>
-                <CardDescription>Pesquise por um aluno e selecione um período para ver o seu histórico de faltas.</CardDescription>
+        <Card className="border-primary/10">
+            <CardHeader className="bg-muted/10 border-b">
+                <CardTitle className="text-lg">Prontuário Individual do Aluno</CardTitle>
+                <CardDescription>Histórico detalhado de faltas de um estudante em um intervalo.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-                <div className="relative">
-                    <Input placeholder="Pesquisar aluno por nome..." value={individualSearch} onChange={e => {setIndividualSearch(e.target.value); setSelectedStudent(null);}} />
-                    {individualSearch && searchedStudents.length > 0 && !selectedStudent && (
-                        <Card className="absolute z-10 w-full mt-1">
-                            <CardContent className="p-2">
-                                {searchedStudents.map(s => (
-                                    <div key={s.id} onClick={() => { setSelectedStudent(s); setIndividualSearch(s.nome); setSearchedStudents([]); }} className="p-2 hover:bg-muted rounded-md cursor-pointer">{s.nome}</div>
-                                ))}
-                            </CardContent>
-                        </Card>
-                    )}
-                </div>
-                 <Popover>
-                    <PopoverTrigger asChild>
-                        <Button id="date" variant={"outline"} className={cn("w-full sm:w-[300px] justify-start text-left font-normal", !individualDateRange && "text-muted-foreground")} >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {individualDateRange?.from ? (individualDateRange.to ? (<>{format(individualDateRange.from, "PPP", { locale: ptBR })} - {format(individualDateRange.to, "PPP", { locale: ptBR })}</>) : (format(individualDateRange.from, "PPP", { locale: ptBR }))) : (<span>Escolha um período</span>)}
-                        </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start"><Calendar initialFocus mode="range" defaultMonth={individualDateRange?.from} selected={individualDateRange} onSelect={setIndividualDateRange} numberOfMonths={2}/></PopoverContent>
-                </Popover>
-                <Button onClick={generateIndividualReport} disabled={isLoadingIndividual || !selectedStudent}>
-                     {isLoadingIndividual ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2 h-4 w-4"/>}
-                    Gerar Relatório Individual
-                </Button>
-                {individualReportData.length > 0 && (
-                     <div className="pt-4 space-y-2">
-                        <div className="p-4 bg-muted/50 rounded-lg mb-4">
-                            <h3 className="font-bold text-lg">{selectedStudent.nome}</h3>
-                            <p className="text-sm text-muted-foreground">{selectedStudent.serie} {selectedStudent.classe} - Turno: {selectedStudent.turno}</p>
-                            <p className="text-sm font-semibold mt-2">Total de Faltas no Período: {individualReportData.length}</p>
+            <CardContent className="pt-6 space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5 relative">
+                        <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Pesquisar Aluno</Label>
+                        <div className="relative">
+                            <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input placeholder="Digite o nome..." value={individualSearch} onChange={e => {setIndividualSearch(e.target.value); setSelectedStudent(null);}} className="pl-9" />
                         </div>
-                        <Button onClick={() => exportToPDF(
-                            individualReportData, 
-                            `Relatório de Faltas - ${selectedStudent.nome}`, 
-                            [['Data', 'Status']], 
-                            individualReportData.map(r => [format(new Date(r.date + 'T00:00:00-03:00'), 'dd/MM/yyyy', { locale: ptBR }), r.status]),
-                            `Turma: ${selectedStudent.serie} ${selectedStudent.classe} | Turno: ${selectedStudent.turno}`
-                        )} variant="outline"><Download className="mr-2 h-4 w-4"/>Exportar PDF</Button>
-                        <Table>
-                            <TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-                            <TableBody>{individualReportData.map(r => <TableRow key={r.id}><TableCell>{format(new Date(r.date + 'T00:00:00-03:00'), 'dd/MM/yyyy', { locale: ptBR })}</TableCell><TableCell>{r.status}</TableCell></TableRow>)}</TableBody>
-                        </Table>
+                        {individualSearch && searchedStudents.length > 0 && !selectedStudent && (
+                            <Card className="absolute z-20 w-full mt-1 shadow-xl border-primary/20">
+                                <CardContent className="p-2">
+                                    {searchedStudents.map(s => (
+                                        <div key={s.id} onClick={() => { setSelectedStudent(s); setIndividualSearch(s.nome); setSearchedStudents([]); }} className="p-2 hover:bg-primary/10 rounded-md cursor-pointer text-sm font-medium border-b last:border-0">{s.nome} <span className="text-[10px] text-muted-foreground ml-2">({s.serie} {s.classe})</span></div>
+                                    ))}
+                                </CardContent>
+                            </Card>
+                        )}
+                    </div>
+                    <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Período</Label>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button id="date" variant={"outline"} className={cn("w-full justify-start text-left font-normal bg-background", !individualDateRange && "text-muted-foreground")} >
+                                    <CalendarIcon className="mr-2 h-4 w-4 text-primary" />
+                                    {individualDateRange?.from ? (individualDateRange.to ? (<>{format(individualDateRange.from, "dd/MM/yy")} - {format(individualDateRange.to, "dd/MM/yy")}</>) : (format(individualDateRange.from, "dd/MM/yy"))) : (<span>Escolha o intervalo...</span>)}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="end"><Calendar initialFocus mode="range" defaultMonth={individualDateRange?.from} selected={individualDateRange} onSelect={setIndividualDateRange} numberOfMonths={2}/></PopoverContent>
+                        </Popover>
+                    </div>
+                </div>
+
+                <div className="flex justify-center">
+                    <Button onClick={generateIndividualReport} disabled={isLoadingIndividual || !selectedStudent} className="min-w-[200px]">
+                        {isLoadingIndividual ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2 h-4 w-4"/>}
+                        Gerar Extrato Individual
+                    </Button>
+                </div>
+
+                {individualReportData.length > 0 && (
+                     <div className="pt-4 space-y-4 animate-in fade-in slide-in-from-top-2">
+                        <div className="p-4 bg-primary/5 rounded-lg border border-primary/10 flex flex-col sm:flex-row justify-between items-center gap-4">
+                            <div>
+                                <h3 className="font-black text-primary uppercase text-sm">{selectedStudent.nome}</h3>
+                                <p className="text-[10px] text-muted-foreground font-bold">{selectedStudent.serie} {selectedStudent.classe} • {selectedStudent.turno}</p>
+                            </div>
+                            <div className="flex items-center gap-6">
+                                <div className="text-center">
+                                    <p className="text-[9px] uppercase font-bold text-muted-foreground">Total Faltas</p>
+                                    <p className="text-xl font-black text-red-600 leading-none">{individualReportData.length}</p>
+                                </div>
+                                <Button onClick={() => exportToPDF(
+                                    individualReportData, 
+                                    `Faltas - ${selectedStudent.nome}`, 
+                                    [['Data', 'Motivo']], 
+                                    individualReportData.map(r => [format(new Date(r.date + 'T12:00:00'), 'dd/MM/yyyy'), r.status]),
+                                    `Turma: ${selectedStudent.serie} ${selectedStudent.classe} | Turno: ${selectedStudent.turno}`
+                                )} variant="secondary" size="sm"><Download className="mr-2 h-4 w-4"/>PDF</Button>
+                            </div>
+                        </div>
+                        <div className="border rounded-md">
+                            <Table>
+                                <TableHeader className="bg-muted/50">
+                                    <TableRow>
+                                        <TableHead className="font-bold uppercase text-[10px]">Data do Evento</TableHead>
+                                        <TableHead className="font-bold uppercase text-[10px] text-right">Classificação</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>{individualReportData.map(r => <TableRow key={r.id} className="hover:bg-muted/30"><TableCell className="font-medium">{format(new Date(r.date + 'T12:00:00'), 'dd/MM/yyyy')}</TableCell><TableCell className="text-right"><Badge variant={r.status === 'Ausente' ? 'destructive' : 'secondary'} className="text-[9px] uppercase">{r.status}</Badge></TableCell></TableRow>)}</TableBody>
+                            </Table>
+                        </div>
                     </div>
                 )}
             </CardContent>
@@ -370,25 +449,38 @@ export default function AttendanceReports() {
     );
 
     if (isLoadingStudentsOptions) {
-        return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+        return (
+            <div className="flex flex-col justify-center items-center h-64 space-y-4">
+                <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                <p className="text-sm font-medium text-muted-foreground">A sincronizar dados de assiduidade...</p>
+            </div>
+        );
     }
 
     return (
-        <Tabs defaultValue="diario" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="diario">Diário</TabsTrigger>
-                <TabsTrigger value="mensal">Mensal</TabsTrigger>
-                <TabsTrigger value="individual">Individual</TabsTrigger>
-            </TabsList>
-            <TabsContent value="diario" className="mt-6">
-                {renderDailyReport()}
-            </TabsContent>
-            <TabsContent value="mensal" className="mt-6">
-                {renderMonthlyReport()}
-            </TabsContent>
-             <TabsContent value="individual" className="mt-6">
-                {renderIndividualReport()}
-            </TabsContent>
-        </Tabs>
+        <div className="space-y-6">
+            <Tabs defaultValue="diario" className="w-full">
+                <TabsList className="grid w-full grid-cols-3 max-w-2xl mx-auto mb-8 h-12">
+                    <TabsTrigger value="diario" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground font-bold">
+                        <FileText className="w-4 h-4 mr-2" /> Diário
+                    </TabsTrigger>
+                    <TabsTrigger value="mensal" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground font-bold">
+                        <CalendarIcon className="w-4 h-4 mr-2" /> Mensal
+                    </TabsTrigger>
+                    <TabsTrigger value="individual" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground font-bold">
+                        <User className="w-4 h-4 mr-2" /> Individual
+                    </TabsTrigger>
+                </TabsList>
+                <TabsContent value="diario" className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+                    {renderDailyReport()}
+                </TabsContent>
+                <TabsContent value="mensal" className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+                    {renderMonthlyReport()}
+                </TabsContent>
+                <TabsContent value="individual" className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+                    {renderIndividualReport()}
+                </TabsContent>
+            </Tabs>
+        </div>
     );
 }
