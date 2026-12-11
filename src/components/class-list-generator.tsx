@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from 'react';
-import jsPDF from "jspdf";
+import jsPDF from "jsPDF";
 import autoTable from 'jspdf-autotable';
 import html2canvas from 'html2canvas';
 import { ClipboardList, X, Loader2, Download, Filter, BookCheck, Columns, Grid3x3, Heading, Palette, TrendingUp, Award } from 'lucide-react';
@@ -238,14 +238,14 @@ export default function ClassListGenerator() {
             ]);
             
             const studentSample = classStudents[0] || {};
-            const dynamicTitleParts = [
-                'Lista de Alunos',
-                studentSample.ensino,
+            // Novo formato de título: Lista [Série] [Classe] [Turno] - [Ensino]
+            const titleParts = [
                 studentSample.serie,
                 studentSample.classe,
-                studentSample.turno ? `- Turno: ${studentSample.turno}` : ''
-            ];
-            const dynamicTitle = dynamicTitleParts.filter(Boolean).join(' ');
+                studentSample.turno
+            ].filter(Boolean).join(' ');
+
+            const dynamicTitle = `Lista ${titleParts}${studentSample.ensino ? ` - ${studentSample.ensino}` : ''}`;
             const finalTitle = customTitle.trim() ? `${customTitle.trim()} - ${dynamicTitle}` : dynamicTitle;
             
             autoTable(doc, {
@@ -329,9 +329,11 @@ export default function ClassListGenerator() {
             ]);
 
             const studentSample = groupList[0] || {};
+            // Título de Ranking com Ensino no final
+            const classInfo = [studentSample.serie, studentSample.classe, studentSample.turno].filter(Boolean).join(' ');
             const title = groupKey === 'geral' 
                 ? `Ranking Geral de Médias (${selectedYear})`
-                : `Ranking de Médias (${selectedYear}) - ${studentSample.serie} ${studentSample.classe} (${studentSample.turno})`;
+                : `Ranking de Médias (${selectedYear}) ${classInfo}${studentSample.ensino ? ` - ${studentSample.ensino}` : ''}`;
 
             autoTable(doc, {
                 head: [['Pos.', 'Nome do Aluno', 'Média Final']],
@@ -422,7 +424,11 @@ export default function ClassListGenerator() {
             isFirstClass = false;
             const body = classStudents.map((s, i) => [i + 1, s.nome, ...Array(numCols).fill('')]);
             const sSample = classStudents[0] || {};
-            const title = customTitle.trim() || `Lista de Frequência - ${sSample.serie} ${sSample.classe} (${sSample.turno})`;
+            
+            const classInfo = [sSample.serie, sSample.classe, sSample.turno].filter(Boolean).join(' ');
+            const dynamicTitle = `Lista de Frequência ${classInfo}${sSample.ensino ? ` - ${sSample.ensino}` : ''}`;
+            const title = customTitle.trim() || dynamicTitle;
+
             autoTable(doc, {
                 head: head,
                 body: body,
@@ -472,6 +478,10 @@ export default function ClassListGenerator() {
             isFirstClass = false;
             const body = classStudents.map((s, i) => [i + 1, s.nome, ...Array(subjects.length).fill('')]);
             const sSample = classStudents[0] || {};
+            
+            const classInfo = [sSample.serie, sSample.classe, sSample.turno].filter(Boolean).join(' ');
+            const title = `Grelha de Avaliação ${classInfo}${sSample.ensino ? ` - ${sSample.ensino}` : ''}`;
+
             autoTable(doc, {
                 head: head,
                 body: body,
@@ -481,7 +491,7 @@ export default function ClassListGenerator() {
                     doc.setFont('helvetica', 'bold');
                     doc.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', doc.internal.pageSize.getWidth() / 2, 10, { align: 'center' });
                     doc.setFontSize(9);
-                    doc.text(`Grelha de Avaliação - ${sSample.serie} ${sSample.classe} (${sSample.turno})`, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+                    doc.text(title, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
                     
                     drawOfficialFooter(doc);
                 },
