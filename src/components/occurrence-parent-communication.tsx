@@ -41,46 +41,46 @@ export default function OccurrenceParentCommunication({ occurrence }: Occurrence
 
                 {/* Título do Documento */}
                 <div className="text-center mb-10 relative z-10">
-                    <h1 className="text-2xl font-black tracking-[0.25em] uppercase border-y-2 border-black py-2.5 inline-block px-12 bg-gray-50">
+                    <h1 className="text-2xl font-black tracking-[0.25em] uppercase border-y-2 border-black py-3 inline-block px-12 bg-gray-50">
                         CONVOCATÓRIA OFICIAL
                     </h1>
-                    <p className="text-sm mt-3 font-black text-gray-800 uppercase tracking-widest">Ref: Incidente Disciplinar Interno</p>
+                    <p className="text-sm mt-4 font-black text-gray-800 uppercase tracking-widest">Ref: Incidente Disciplinar Interno</p>
                     <div className="text-[10px] text-gray-500 font-mono mt-1">Registo Nº: {occurrence.id.toUpperCase()}</div>
                 </div>
 
                 {/* Corpo do Texto Formal */}
-                <main className="flex-grow space-y-8 text-justify relative z-10">
-                    <p className="indent-12 text-lg leading-relaxed font-medium">
+                <main className="flex-grow space-y-10 text-justify relative z-10">
+                    <p className="indent-12 text-[17px] leading-[1.6] font-medium">
                         Prezados Pais ou Responsáveis do(a) discente <strong className="font-black text-black underline underline-offset-4">{occurrence.studentName}</strong>, 
                         matriculado(a) no <strong className="font-black">{occurrence.studentClass}</strong> (RM: {occurrence.studentId}).
                     </p>
 
-                    <p className="indent-12 text-lg leading-relaxed">
+                    <p className="indent-12 text-[17px] leading-[1.6]">
                         Pelo presente instrumento, informamos que consta no Prontuário Disciplinar desta Unidade Escolar um registo de natureza 
-                        <span className="bg-gray-100 px-2 py-0.5 rounded font-black border border-gray-300"> {occurrence.type.toUpperCase()}</span> ocorrido na data de 
+                        <span className="bg-gray-100 px-3 py-1 rounded font-black border border-gray-300 mx-1"> {occurrence.type.toUpperCase()}</span> ocorrido na data de 
                         <strong> {format(dateObj, "dd/MM/yyyy")}</strong> às <strong>{format(dateObj, "HH:mm")}</strong>.
                     </p>
 
-                    <div className="bg-gray-50 border-l-[6px] border-gray-900 p-8 rounded-r-2xl italic shadow-sm relative">
+                    <div className="bg-gray-50 border-l-[6px] border-gray-900 p-8 rounded-r-2xl italic shadow-sm relative mx-4">
                         <BadgeCheck className="absolute -top-3 -right-3 h-8 w-8 text-gray-900 bg-white rounded-full" />
                         <h4 className="not-italic font-black text-xs uppercase mb-3 flex items-center gap-2 text-gray-900">
                             <FileText className="h-4 w-4" /> Síntese do Acontecimento:
                         </h4>
-                        <p className="text-gray-800 leading-relaxed text-base">"{occurrence.description}"</p>
+                        <p className="text-gray-800 leading-relaxed text-[16px]">"{occurrence.description}"</p>
                     </div>
 
                     <div className="space-y-6 pt-4">
-                        <p className="indent-12 text-lg leading-relaxed">
+                        <p className="indent-12 text-[17px] leading-[1.8]">
                             Considerando os pilares de nossa proposta pedagógica e a necessária parceria <strong className="uppercase">Família-Escola</strong>, 
-                            <strong className="text-black font-black uppercase bg-yellow-100 px-1"> solicitamos o vosso comparecimento</strong> à Secretaria desta Escola na data de amanhã, ou no primeiro dia útil subsequente, para reunião com a Coordenação Pedagógica.
+                            <span className="text-black font-black uppercase bg-yellow-100 px-2 py-1 rounded-sm border border-yellow-200"> solicitamos o vosso comparecimento</span> à Secretaria desta Escola na data de amanhã, ou no primeiro dia útil subsequente, para reunião com a Coordenação Pedagógica.
                         </p>
-                        <div className="p-4 border-2 border-dashed border-gray-300 rounded-lg">
-                            <p className="text-sm font-black text-gray-700 uppercase mb-1">Deliberação Inicial da Unidade:</p>
-                            <p className="text-base font-bold text-gray-900">{occurrence.penalty}</p>
+                        <div className="p-5 border-2 border-dashed border-gray-300 rounded-xl bg-gray-50/50 mx-4">
+                            <p className="text-xs font-black text-gray-700 uppercase mb-2">Deliberação Inicial da Unidade:</p>
+                            <p className="text-[17px] font-black text-gray-900 uppercase">{occurrence.penalty}</p>
                         </div>
                     </div>
 
-                    <p className="text-center text-lg mt-12 font-medium">
+                    <p className="text-center text-[17px] mt-12 font-medium">
                         Fortaleza/CE, {formattedToday}.
                     </p>
                 </main>

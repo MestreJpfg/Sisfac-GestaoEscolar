@@ -41,15 +41,27 @@ export default function OccurrenceDetailDialog({ isOpen, onClose, occurrence }: 
             const reactRoot = await import('react-dom/client').then(m => m.createRoot(elementToRender));
             await new Promise<void>(resolve => {
                 reactRoot.render(<OccurrenceParentCommunication occurrence={occurrence} />);
-                setTimeout(resolve, 800); 
+                setTimeout(resolve, 1000); 
             });
 
-            const canvas = await html2canvas(elementToRender, { scale: 2, useCORS: true });
+            // Configurações otimizadas para evitar cortes e garantir alinhamento
+            const canvas = await html2canvas(elementToRender, { 
+                scale: 2, 
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false,
+                windowWidth: 794, // Largura padrão A4 (210mm) em pixels a 96dpi
+                windowHeight: 1123 // Altura padrão A4 (297mm) em pixels a 96dpi
+            });
+
             const imgData = canvas.toDataURL('image/jpeg', 0.98);
             const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
             
-            pdf.addImage(imgData, 'JPEG', 0, 0, pdf.internal.pageSize.getWidth(), pdf.internal.pageSize.getHeight());
-            pdf.save(`Comunicado_Incidente_${occurrence.studentName.replace(/\s+/g, '_')}.pdf`);
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = pdf.internal.pageSize.getHeight();
+            
+            pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+            pdf.save(`Convocatoria_${occurrence.studentName.replace(/\s+/g, '_')}.pdf`);
             
             reactRoot.unmount();
         } catch (error) {
