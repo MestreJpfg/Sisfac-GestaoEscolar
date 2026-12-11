@@ -484,24 +484,6 @@ export default function DashboardPage() {
                                         <Megaphone className="mr-2 h-4 w-4" /> Comunicados
                                     </Button>
                                 )}
-
-                                {hasPermission('manage:transcript') && (
-                                    <Button variant="secondary" className="justify-start" onClick={() => router.push('/dashboard/transcript')}>
-                                        <ScrollText className="mr-2 h-4 w-4" /> Históricos
-                                    </Button>
-                                )}
-
-                                {hasPermission('manage:users') && (
-                                    <Button variant="secondary" className="justify-start" onClick={() => router.push('/dashboard/database')}>
-                                        <Users className="mr-2 h-4 w-4" /> Utilizadores
-                                    </Button>
-                                )}
-
-                                {hasPermission('manage:database') && (
-                                    <Button variant="secondary" className="justify-start" onClick={() => router.push('/dashboard/database')}>
-                                        <Database className="mr-2 h-4 w-4" /> Administração
-                                    </Button>
-                                )}
                              </div>
                         </CardContent>
                     </Card>
