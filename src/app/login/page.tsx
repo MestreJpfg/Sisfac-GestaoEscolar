@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -15,7 +15,7 @@ import {
   fetchSignInMethodsForEmail,
   sendPasswordResetEmail
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -51,6 +51,11 @@ export default function LoginPage() {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -82,7 +87,6 @@ export default function LoginPage() {
           
           if (!userData.createdAt) updates.createdAt = new Date().toISOString();
           
-          // Sincronização rigorosa para administradores mestre
           if (isMasterAdmin && (userData.profileId !== 'Administrador' || !userData.profileCompleted)) {
               updates.profileId = 'Administrador';
               updates.profileCompleted = true; 
@@ -98,7 +102,6 @@ export default function LoginPage() {
               router.push('/profile'); 
           }
       } else {
-          // Novo utilizador
           const newUserData = {
               uid: user.uid,
               name: user.displayName || userEmail.split('@')[0] || 'Novo Utilizador',
@@ -200,6 +203,15 @@ export default function LoginPage() {
     }
   };
 
+  if (!isMounted) {
+    return (
+      <div className="flex min-h-screen flex-col bg-background">
+        <main className="flex-grow flex items-center justify-center p-4">
+          <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
