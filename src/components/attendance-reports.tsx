@@ -22,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import MonthlyAttendanceReport from './monthly-attendance-report';
 import { Label } from './ui/label';
+import { Badge } from './ui/badge';
 
 interface ReportFilters {
     ensino: string;
