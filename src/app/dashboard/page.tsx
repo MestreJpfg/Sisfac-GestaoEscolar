@@ -337,19 +337,7 @@ export default function DashboardPage() {
                             icon={card.icon}
                             color={card.color}
                             description={card.description}
-                            action={
-                                <Button 
-                                    variant={layoutMode === 'detailed' ? 'default' : 'outline'}
-                                    size="sm" 
-                                    onClick={() => router.push(card.href)}
-                                    className={cn(
-                                        "w-full font-bold uppercase tracking-widest",
-                                        layoutMode === 'compact' ? "text-[8px] h-7 mt-1 px-1" : "text-[10px] mt-2 h-8"
-                                    )}
-                                >
-                                    {card.actionLabel}
-                                </Button>
-                            }
+                            href={card.href}
                           />
                         );
                       })}
@@ -383,7 +371,7 @@ export default function DashboardPage() {
                             ) : latestEvents.length > 0 ? (
                                 <div className="space-y-3">
                                     {latestEvents.map((ev, i) => (
-                                        <div key={i} className="flex flex-col gap-1 pb-3 border-b last:border-0 border-primary/5">
+                                        <div key={i} className="flex flex-col gap-1 pb-3 border-b last:border-0 border-primary/5 cursor-pointer hover:bg-muted/50 transition-colors p-2 rounded-lg" onClick={() => router.push('/dashboard/occurrences')}>
                                             <div className="flex justify-between items-start">
                                                 <span className="text-sm font-bold truncate max-w-[200px] uppercase">{ev.studentName}</span>
                                                 <Badge variant="outline" className="text-[9px] h-5 uppercase font-black bg-muted/50">{ev.type}</Badge>

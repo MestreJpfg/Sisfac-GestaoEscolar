@@ -15,7 +15,7 @@ interface SortableStatCardProps {
   value: number | string | React.ReactNode;
   icon: React.ElementType;
   description?: string;
-  action?: React.ReactNode;
+  href: string;
   layoutMode?: DashboardLayoutMode;
   color?: string;
 }
