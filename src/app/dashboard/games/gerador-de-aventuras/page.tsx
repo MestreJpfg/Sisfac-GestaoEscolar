@@ -1,17 +1,16 @@
 
 'use client';
 
-import { useState, useCallback, useMemo, ChangeEvent, useRef } from 'react';
+import { useState, useRef, ChangeEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import AuthGuard from "@/components/auth-guard";
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UserNav } from '@/components/user-nav';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, BookOpen, Dices, Heart, Star, Sword, Wand2, Sparkles, Loader2, Upload, Paperclip } from 'lucide-react';
+import { ArrowLeft, Heart, Star, Sword, Sparkles, Loader2, Upload, Paperclip, Gamepad2, Send } from 'lucide-react';
 import AppFooter from '@/components/app-footer';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -19,10 +18,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { generateAdventureStep, type AdventureStep, type PlayerState } from '@/ai/flows/adventure-flow';
 import * as pdfjs from 'pdfjs-dist';
+import { cn } from '@/lib/utils';
 
-// Configure o worker do pdf.js
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
-
 
 type GameState = 'setup' | 'playing' | 'loading' | 'end';
 
@@ -46,10 +44,9 @@ export default function GeneratedAdventurePage() {
     const [playerState, setPlayerState] = useState<PlayerState>(INITIAL_PLAYER_STATS);
     const [initialPlayerState, setInitialPlayerState] = useState<PlayerState>(INITIAL_PLAYER_STATS);
 
-
     const startGame = async (prompt: string) => {
         if (!prompt.trim()) {
-            toast({ variant: 'destructive', title: 'Prompt em falta', description: 'Por favor, descreva a sua aventura.' });
+            toast({ variant: 'destructive', title: 'Ideia em falta', description: 'Por favor, descreva a sua aventura para a IA.' });
             return;
         }
         setGameState('loading');
@@ -81,8 +78,6 @@ export default function GeneratedAdventurePage() {
             reader.onload = async (e) => {
                 const arrayBuffer = e.target?.result as ArrayBuffer;
                 if (!arrayBuffer) return;
-
-                toast({ title: 'A processar PDF...', description: 'A extrair o texto do ficheiro.' });
                 try {
                     const loadingTask = pdfjs.getDocument(new Uint8Array(arrayBuffer));
                     const pdf = await loadingTask.promise;
@@ -94,32 +89,22 @@ export default function GeneratedAdventurePage() {
                         fullText += pageText + '\n\n';
                     }
                     setAdventurePrompt(fullText);
-                    toast({ title: 'PDF Carregado!', description: 'O conteúdo do ficheiro foi extraído para a área de texto.' });
                 } catch (error) {
-                    console.error('Error parsing PDF:', error);
-                    toast({ variant: 'destructive', title: 'Erro ao Ler PDF', description: 'Não foi possível extrair o texto deste PDF.' });
+                    toast({ variant: 'destructive', title: 'Erro no PDF' });
                 }
             };
             reader.readAsArrayBuffer(file);
         } else if (file.type.startsWith('text/')) {
             reader.onload = (e) => {
-                const text = e.target?.result as string;
-                setAdventurePrompt(text);
-                toast({ title: 'Ficheiro de Texto Carregado', description: 'O conteúdo do ficheiro foi carregado para a área de texto.' });
+                setAdventurePrompt(e.target?.result as string);
             };
             reader.readAsText(file);
-        } else {
-            toast({ variant: 'destructive', title: 'Tipo de Ficheiro Inválido', description: 'Por favor, envie um ficheiro .pdf, .txt ou .md.' });
         }
-         // Reset file input to allow re-uploading the same file
-        if (event.target) {
-            event.target.value = '';
-        }
+        if (event.target) event.target.value = '';
     };
 
     const handleChoice = async (choiceText: string) => {
         setGameState('loading');
-        
         try {
             const nextStep = await generateAdventureStep({
                 playerState,
@@ -130,22 +115,11 @@ export default function GeneratedAdventurePage() {
             let newStamina = playerState.stamina;
             if (nextStep.status_update?.dano_recebido) {
                  newStamina = playerState.stamina - nextStep.status_update.dano_recebido;
-                 toast({
-                    title: `Energia Alterada!`,
-                    description: `Você ${nextStep.status_update.dano_recebido > 0 ? 'perdeu' : 'ganhou'} ${Math.abs(nextStep.status_update.dano_recebido)} pontos.`,
-                    variant: nextStep.status_update.dano_recebido > 0 ? 'destructive' : 'default'
-                });
             }
 
             let newInventory = [...playerState.inventory];
-            if (nextStep.status_update?.item_adicionado) {
-                newInventory.push(nextStep.status_update.item_adicionado);
-                 toast({ title: "Item Adicionado!", description: nextStep.status_update.item_adicionado });
-            }
-            if (nextStep.status_update?.item_removido) {
-                newInventory = newInventory.filter(item => item !== nextStep.status_update.item_removido);
-                toast({ variant: "destructive", title: "Item Perdido!", description: nextStep.status_update.item_removido });
-            }
+            if (nextStep.status_update?.item_adicionado) newInventory.push(nextStep.status_update.item_adicionado);
+            if (nextStep.status_update?.item_removido) newInventory = newInventory.filter(item => item !== nextStep.status_update.item_removido);
             
             setPlayerState(prev => ({
                 ...prev,
@@ -155,16 +129,9 @@ export default function GeneratedAdventurePage() {
             }));
 
             setCurrentStep(nextStep);
-            
-            if (nextStep.game_over || newStamina <= 0) {
-                setGameState('end');
-            } else {
-                setGameState('playing');
-            }
-
+            setGameState(nextStep.game_over || newStamina <= 0 ? 'end' : 'playing');
         } catch (error) {
-            console.error(error);
-            toast({ variant: 'destructive', title: 'Erro da IA', description: 'Não foi possível processar a sua escolha.' });
+            toast({ variant: 'destructive', title: 'Erro ao processar' });
             setGameState('playing');
         }
     };
@@ -175,89 +142,20 @@ export default function GeneratedAdventurePage() {
         setAdventurePrompt('');
     };
     
-    const renderGameContent = () => {
-        if (gameState === 'setup') {
-            return (
-                <div className="text-center animate-fade-in space-y-4 sm:space-y-6 flex flex-col h-full items-center justify-center">
-                    <div className="space-y-2">
-                        <h2 className="text-3xl font-bold">Gerador de Aventuras</h2>
-                        <p className="text-muted-foreground max-w-md mx-auto">Descreva a aventura que você quer criar ou importe um ficheiro de texto.</p>
-                    </div>
-                    
-                     <div className="w-full max-w-lg mx-auto space-y-2 flex-1 flex flex-col">
-                        <Label htmlFor="adventure-prompt" className="text-left">A sua ideia de aventura:</Label>
-                        <Textarea
-                            id="adventure-prompt"
-                            value={adventurePrompt}
-                            onChange={(e) => setAdventurePrompt(e.target.value)}
-                            placeholder="Exemplo: 'Crie uma aventura de fantasia sombria numa floresta assombrada, onde o objetivo é encontrar uma flor rara que cura qualquer doença. O perigo principal são criaturas da sombra e armadilhas antigas.'"
-                            className="flex-1 text-base min-h-[150px] sm:min-h-[200px]"
-                        />
-                        <p className="text-xs text-muted-foreground text-left">Dica: Descreva o tema, o objetivo principal e os tipos de perigos que o jogador deve enfrentar para uma melhor experiência.</p>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-2 sm:gap-4 justify-center items-center w-full max-w-lg">
-                        <Button onClick={() => startGame(adventurePrompt)} size="lg" className="w-full sm:w-auto">
-                            <Sparkles className="mr-2 h-4 w-4" /> Gerar Aventura
-                        </Button>
-                        <Button variant="outline" size="lg" onClick={() => fileInputRef.current?.click()} className="w-full sm:w-auto">
-                           <Upload className="mr-2 h-4 w-4" /> Importar de Ficheiro
-                        </Button>
-                        <input type="file" ref={fileInputRef} onChange={handleFileUpload} className="hidden" accept=".txt,.md,.pdf" />
-                    </div>
-                </div>
-            );
-        }
-
-        if (gameState === 'loading') {
-            return (
-                <div className="flex flex-col items-center justify-center h-full animate-fade-in text-center">
-                    <Loader2 className="h-16 w-16 animate-spin text-primary mb-4" />
-                    <p className="text-lg text-muted-foreground">A IA está a forjar o seu destino...</p>
-                </div>
-            )
-        }
-
-        if (!currentStep) return <div>Erro ao carregar a história.</div>;
-        
-        const isEndNode = currentStep.game_over || playerState.stamina <= 0;
-        
-        return (
-            <div className="flex flex-col h-full animate-fade-in">
-                <ScrollArea className="prose prose-lg dark:prose-invert max-w-none mb-6 whitespace-pre-wrap font-serif flex-grow pr-4">
-                    {currentStep.narrativa}
-                </ScrollArea>
-
-                {isEndNode ? (
-                     <div className="mt-auto pt-4 text-center space-y-4 border-t">
-                        <p className="text-2xl font-bold text-primary">{playerState.stamina <= 0 ? "VOCÊ MORREU" : "FIM DA AVENTURA"}</p>
-                        <Button onClick={restartGame}>Criar Nova Aventura</Button>
-                    </div>
-                ) : (
-                    <div className="mt-auto space-y-3 pt-4 border-t">
-                        {currentStep.opcoes?.map((choice, index) => (
-                            <Button key={index} variant="outline" className="w-full justify-start text-left h-auto py-3 gap-2 whitespace-normal" onClick={() => handleChoice(choice.texto)}>
-                                <span>{choice.texto}</span>
-                            </Button>
-                        ))}
-                    </div>
-                )}
-            </div>
-        );
-    };
-
-     return (
+    return (
         <AuthGuard>
-            <div className="flex min-h-screen flex-col">
-                <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <div className="flex min-h-screen flex-col bg-[#020617] text-white">
+                <header className="sticky top-0 z-40 w-full border-b border-yellow-500/20 bg-[#020617]/80 backdrop-blur-md">
                     <div className="container flex h-16 items-center justify-between">
                         <div className="flex items-center gap-4">
-                            <Button variant="outline" size="icon" onClick={() => gameState === 'setup' ? router.push('/dashboard/games') : restartGame()}>
-                                <ArrowLeft className="h-4 w-4" />
+                            <Button variant="ghost" size="icon" onClick={() => gameState === 'setup' ? router.push('/dashboard/games') : restartGame()} className="text-white/60">
+                                <ArrowLeft className="h-5 w-5" />
                             </Button>
-                            <div className="flex items-center gap-2">
-                                <Sparkles className="h-6 w-6 text-primary" />
-                                <h1 className="text-xl font-bold text-primary hidden sm:block">Gerador de Aventuras</h1>
+                            <div className="flex items-center gap-3">
+                                <div className="bg-yellow-500/20 p-2 rounded-xl border border-yellow-500/20 shadow-[0_0_15px_rgba(234,179,8,0.2)]">
+                                    <Sparkles className="h-5 w-5 text-yellow-400" />
+                                </div>
+                                <h1 className="text-lg font-black uppercase tracking-widest text-yellow-400 hidden sm:block">Gerador de Aventuras IA</h1>
                             </div>
                         </div>
                         <div className="flex items-center space-x-2">
@@ -267,39 +165,108 @@ export default function GeneratedAdventurePage() {
                     </div>
                 </header>
 
-                <main className="flex-1 flex flex-col md:flex-row p-4 sm:p-6 md:p-8 gap-6 container">
+                <main className="flex-1 container py-8 px-4 flex flex-col md:flex-row gap-8">
                     {gameState !== 'setup' && (
-                        <Card className="w-full md:w-80 lg:w-96 flex-shrink-0 animate-fade-in-left">
-                            <CardHeader>
-                                <CardTitle>Ficha do Aventureiro</CardTitle>
-                                <CardDescription>Os seus atributos e equipamentos.</CardDescription>
+                        <Card className="w-full md:w-80 flex-shrink-0 bg-white/5 border-white/10 shadow-2xl animate-fade-in-left">
+                            <CardHeader className="border-b border-white/5 bg-white/5 p-4">
+                                <CardTitle className="text-xs font-black uppercase tracking-widest text-white/40">Ficha do Aventureiro</CardTitle>
                             </CardHeader>
-                            <CardContent>
-                                <Tabs defaultValue="stats" className="w-full">
-                                    <TabsList className="grid w-full grid-cols-2">
-                                        <TabsTrigger value="stats"><Heart className="h-4 w-4" /></TabsTrigger>
-                                        <TabsTrigger value="inventory"><Sword className="h-4 w-4" /></TabsTrigger>
-                                    </TabsList>
-                                    <TabsContent value="stats" className="mt-4 space-y-4">
-                                        <StatItem icon={Sword} label="Habilidade" value={playerState.skill} maxValue={initialPlayerState.skill} color="text-red-500" />
-                                        <StatItem icon={Heart} label="Energia" value={playerState.stamina} maxValue={initialPlayerState.stamina} color="text-green-500" />
-                                        <StatItem icon={Star} label="Sorte" value={playerState.luck} maxValue={initialPlayerState.luck} color="text-yellow-500" />
-                                    </TabsContent>
-                                    <TabsContent value="inventory" className="mt-4 space-y-2 text-sm">
-                                        <ScrollArea className="h-48">
-                                          {playerState.inventory.length > 0 ? playerState.inventory.map(item => <p key={item} className="p-2 bg-muted/50 rounded-md">{item}</p>) : <p className="text-muted-foreground">Mochila vazia.</p>}
-                                        </ScrollArea>
-                                    </TabsContent>
-                                </Tabs>
+                            <CardContent className="p-6 space-y-8">
+                                <StatItem icon={Sword} label="Habilidade" value={playerState.skill} maxValue={initialPlayerState.skill} color="text-red-500" />
+                                <StatItem icon={Heart} label="Energia" value={playerState.stamina} maxValue={initialPlayerState.stamina} color="text-green-500" />
+                                <StatItem icon={Star} label="Sorte" value={playerState.luck} maxValue={initialPlayerState.luck} color="text-yellow-500" />
+                                
+                                <div className="space-y-3">
+                                    <span className="text-[10px] font-black uppercase text-white/40 tracking-widest block">Inventário</span>
+                                    <div className="grid grid-cols-1 gap-2">
+                                        {playerState.inventory.map(item => (
+                                            <div key={item} className="p-2.5 bg-black/40 border border-white/5 rounded-lg text-[11px] font-bold uppercase tracking-tight text-white/70">{item}</div>
+                                        ))}
+                                    </div>
+                                </div>
                             </CardContent>
                         </Card>
                     )}
 
-                    <Card className="flex-grow flex flex-col">
-                        <CardContent className="p-4 sm:p-6 w-full flex-grow flex flex-col">
-                           {renderGameContent()}
-                        </CardContent>
-                    </Card>
+                    <div className="flex-grow flex flex-col bg-white/5 border border-white/10 rounded-[2.5rem] shadow-2xl relative overflow-hidden">
+                        <div className="absolute top-0 right-0 w-80 h-80 bg-yellow-500/10 rounded-full blur-[120px] -mr-40 -mt-40"></div>
+                        <div className="relative z-10 flex-grow flex flex-col h-full p-6 sm:p-10">
+                            {gameState === 'setup' ? (
+                                <div className="flex flex-col h-full max-w-2xl mx-auto items-center justify-center space-y-10">
+                                    <div className="text-center space-y-4">
+                                        <h2 className="text-4xl font-black uppercase tracking-tight">O que vamos forjar hoje?</h2>
+                                        <p className="text-muted-foreground font-bold uppercase text-xs tracking-widest opacity-60">Crie o seu mundo através do poder da IA</p>
+                                    </div>
+                                    
+                                    <div className="w-full space-y-4">
+                                        <div className="relative group">
+                                            <div className="absolute -inset-1 bg-gradient-to-r from-yellow-600 to-orange-600 rounded-2xl blur opacity-25 group-focus-within:opacity-50 transition duration-1000 group-focus-within:duration-200"></div>
+                                            <Textarea
+                                                id="adventure-prompt"
+                                                value={adventurePrompt}
+                                                onChange={(e) => setAdventurePrompt(e.target.value)}
+                                                placeholder="Ex: Fantasia sombria numa cidade flutuante..."
+                                                className="relative bg-[#020617] border-white/10 text-lg min-h-[250px] p-6 rounded-2xl focus:ring-yellow-500/50"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col sm:flex-row gap-4 w-full">
+                                        <Button onClick={() => startGame(adventurePrompt)} size="lg" className="flex-1 h-14 bg-yellow-500 hover:bg-yellow-400 text-black font-black uppercase tracking-widest shadow-xl shadow-yellow-500/20">
+                                            <Sparkles className="mr-2 h-5 w-5" /> Iniciar Geração
+                                        </Button>
+                                        <Button variant="outline" size="lg" onClick={() => fileInputRef.current?.click()} className="h-14 border-white/10 bg-white/5 hover:bg-white/10 font-bold uppercase tracking-widest">
+                                           <Upload className="mr-2 h-5 w-5" /> Importar
+                                        </Button>
+                                        <input type="file" ref={fileInputRef} onChange={handleFileUpload} className="hidden" accept=".txt,.md,.pdf" />
+                                    </div>
+                                </div>
+                            ) : gameState === 'loading' ? (
+                                <div className="flex flex-col items-center justify-center h-full space-y-6 text-center animate-pulse">
+                                    <Loader2 className="h-20 w-20 animate-spin text-yellow-400" />
+                                    <div>
+                                        <p className="text-2xl font-black uppercase tracking-widest text-white">Forjando Destino...</p>
+                                        <p className="text-xs font-bold text-yellow-500/60 uppercase tracking-widest mt-2">A inteligência artificial está a narrar a sua jornada</p>
+                                    </div>
+                                </div>
+                            ) : !currentStep ? (
+                                <div className="text-center py-20 font-black text-red-400">ERRO AO CARREGAR JORNADA</div>
+                            ) : (
+                                <div className="flex flex-col h-full max-w-4xl mx-auto">
+                                    <ScrollArea className="flex-grow pr-6 mb-8">
+                                        <p className="text-xl sm:text-2xl leading-relaxed text-white/90 font-serif italic text-justify selection:bg-yellow-500 selection:text-black">
+                                            {currentStep.narrativa}
+                                        </p>
+                                    </ScrollArea>
+
+                                    <div className="mt-auto space-y-4 pt-8 border-t border-white/5">
+                                        {gameState === 'end' ? (
+                                            <div className="text-center space-y-6">
+                                                <p className="text-5xl font-black text-yellow-500 uppercase tracking-widest animate-pulse">Fim da Aventura</p>
+                                                <Button onClick={restartGame} size="lg" className="px-12 h-14 bg-yellow-500 hover:bg-yellow-400 text-black font-black uppercase tracking-widest">Nova História</Button>
+                                            </div>
+                                        ) : (
+                                            <div className="grid grid-cols-1 gap-3">
+                                                {currentStep.opcoes?.map((choice, index) => (
+                                                    <Button 
+                                                        key={index} 
+                                                        variant="outline" 
+                                                        className="w-full justify-start text-left h-auto py-5 px-6 gap-4 border-white/10 hover:border-yellow-500/50 hover:bg-yellow-500/5 group transition-all" 
+                                                        onClick={() => handleChoice(choice.texto)}
+                                                    >
+                                                        <div className="h-8 w-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-yellow-500/20 transition-colors">
+                                                            <Send className="h-3 w-3 text-white/40 group-hover:text-yellow-400" />
+                                                        </div>
+                                                        <span className="text-sm sm:text-base font-bold uppercase tracking-tight text-white/80 group-hover:text-white">{choice.texto}</span>
+                                                    </Button>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
                 </main>
                 <AppFooter />
             </div>
@@ -307,17 +274,20 @@ export default function GeneratedAdventurePage() {
     );
 }
 
-function StatItem({ icon: Icon, label, value, maxValue, color }: { icon: React.ElementType, label: string, value: number, maxValue: number, color: string }) {
+function StatItem({ icon: Icon, label, value, maxValue, color }: { icon: any, label: string, value: number, maxValue: number, color: string }) {
     const percentage = maxValue > 0 ? (value / maxValue) * 100 : 0;
     return (
-        <div>
-            <div className="flex justify-between items-center mb-1">
-                <p className="flex items-center gap-2 font-semibold"><Icon className={`h-5 w-5 ${color}`} />{label}</p>
-                <p className="font-mono text-lg">{value} / {maxValue}</p>
+        <div className="space-y-2">
+            <div className="flex justify-between items-end">
+                <div className="flex items-center gap-2">
+                    <Icon className={cn("h-4 w-4", color)} />
+                    <span className="text-[10px] font-black uppercase text-white/40 tracking-widest">{label}</span>
+                </div>
+                <span className="text-sm font-black text-white">{value} <span className="text-white/20">/ {maxValue}</span></span>
             </div>
-            <Progress value={percentage} indicatorClassName={
+            <Progress value={percentage} className="h-1.5 bg-white/5" indicatorClassName={cn(
                 percentage > 50 ? 'bg-green-500' : percentage > 20 ? 'bg-yellow-500' : 'bg-red-500'
-            }/>
+            )}/>
         </div>
     )
 }
