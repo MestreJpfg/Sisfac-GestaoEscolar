@@ -137,6 +137,36 @@ export default function GoodPracticesView() {
         return { series, classes, turnos };
     }, [allStudents, selectedSerie, selectedClasse]);
 
+    const segmentStats = useMemo(() => {
+        const getClassesForSeries = (seriesList: string[]) => {
+            const uniqueClasses = new Set<string>();
+            allStudents.forEach(s => {
+                const normS = normalize(s.serie);
+                if (seriesList.includes(normS)) {
+                    uniqueClasses.add(`${normS}|${normalize(s.classe)}|${normalize(s.turno)}`);
+                }
+            });
+            return uniqueClasses.size;
+        };
+
+        const infantilMax = getClassesForSeries(SERIES_INFANTIL) * 3;
+        const fund1Max = getClassesForSeries(SERIES_FUND1) * 3;
+        const fund2Max = getClassesForSeries(SERIES_FUND2) * 3;
+        const totalMax = infantilMax + fund1Max + fund2Max;
+
+        const infantilCurrent = allSelections.filter(s => SERIES_INFANTIL.includes(normalize(s.serie))).length;
+        const fund1Current = allSelections.filter(s => SERIES_FUND1.includes(normalize(s.serie))).length;
+        const fund2Current = allSelections.filter(s => SERIES_FUND2.includes(normalize(s.serie))).length;
+        const totalCurrent = allSelections.length;
+
+        return {
+            infantil: { current: infantilCurrent, max: infantilMax },
+            fund1: { current: fund1Current, max: fund1Max },
+            fund2: { current: fund2Current, max: fund2Max },
+            total: { current: totalCurrent, max: totalMax }
+        };
+    }, [allStudents, allSelections]);
+
     const studentSuggestions = useMemo(() => {
         if (!selectedSerie || !selectedClasse || !selectedTurno) return [];
         
@@ -329,34 +359,34 @@ export default function GoodPracticesView() {
                         onClick={() => generateBatchPDF(allSelections, "Certificados_Todos_Alunos")}
                     >
                         {isGenerating === 'batch' ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileStack className="h-3 w-3" />}
-                        Todos ({allSelections.length})
+                        Todos ({segmentStats.total.current} / {segmentStats.total.max})
                     </Button>
                     <Button 
                         variant="outline" 
                         size="sm" 
                         className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
                         disabled={!!isGenerating || isGlobalLoading}
-                        onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_INFANTIL.includes(s.serie)), "Certificados_Infantil")}
+                        onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_INFANTIL.includes(normalize(s.serie))), "Certificados_Infantil")}
                     >
-                        <Baby className="h-3 w-3" /> Infantil
+                        <Baby className="h-3 w-3" /> Infantil ({segmentStats.infantil.current} / {segmentStats.infantil.max})
                     </Button>
                     <Button 
                         variant="outline" 
                         size="sm" 
                         className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
                         disabled={!!isGenerating || isGlobalLoading}
-                        onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_FUND1.includes(s.serie)), "Certificados_Fund1")}
+                        onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_FUND1.includes(normalize(s.serie))), "Certificados_Fund1")}
                     >
-                        <Layers className="h-3 w-3" /> Fundamental I
+                        <Layers className="h-3 w-3" /> Fund. I ({segmentStats.fund1.current} / {segmentStats.fund1.max})
                     </Button>
                     <Button 
                         variant="outline" 
                         size="sm" 
                         className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
                         disabled={!!isGenerating || isGlobalLoading}
-                        onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_FUND2.includes(s.serie)), "Certificados_Fund2")}
+                        onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_FUND2.includes(normalize(s.serie))), "Certificados_Fund2")}
                     >
-                        <Layers className="h-3 w-3" /> Fundamental II
+                        <Layers className="h-3 w-3" /> Fund. II ({segmentStats.fund2.current} / {segmentStats.fund2.max})
                     </Button>
 
                     <Button 
