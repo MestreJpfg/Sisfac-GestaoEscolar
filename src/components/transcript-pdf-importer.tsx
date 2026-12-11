@@ -9,6 +9,7 @@ import { collection, query, where, getDocs, doc, setDoc } from 'firebase/firesto
 import * as pdfjs from 'pdfjs-dist';
 import { parseTranscriptPdf, type ParsedTranscript } from '@/ai/flows/parse-transcript-flow';
 import { normalizeAcademicString } from '@/lib/academic-utils';
+import { Badge } from './ui/badge';
 
 // Configuração do worker do PDF.js
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;

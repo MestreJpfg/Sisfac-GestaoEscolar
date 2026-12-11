@@ -1,4 +1,4 @@
-'use client';
+'use server';
 
 import { useState, useMemo, useEffect } from 'react';
 import { useFirestore, useCollection } from '@/firebase';
@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
-import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, FileUp, FilePlus, RefreshCcw } from 'lucide-react';
+import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, FileUp, FilePlus, RefreshCcw, Clock } from 'lucide-react';
 import TranscriptPDFTemplate from './transcript-pdf-template';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -286,7 +286,6 @@ export default function TranscriptGenerator() {
             const imgHeight = transcriptImgProps.height;
             
             // Cálculo de proporção para garantir que cabe numa única página
-            // Priorizamos a escala que atinge o limite primeiro
             const widthRatio = pdfWidth / imgWidth;
             const heightRatio = pdfHeight / imgHeight;
             const ratio = Math.min(widthRatio, heightRatio);
@@ -294,7 +293,6 @@ export default function TranscriptGenerator() {
             const finalWidth = imgWidth * ratio;
             const finalHeight = imgHeight * ratio;
             
-            // Centralização (caso o conteúdo seja menor que a página)
             const marginX = (pdfWidth - finalWidth) / 2;
             const marginY = (pdfHeight - finalHeight) / 2;
 
@@ -387,7 +385,7 @@ export default function TranscriptGenerator() {
                                 <div className="bg-primary/10 p-3 rounded-xl">
                                     <FileText className="h-6 w-6 text-primary" />
                                 </div>
-                                hide-scrollbar                                <div>
+                                <div>
                                     <div className="flex items-center gap-2">
                                         <CardTitle className="text-xl font-black uppercase tracking-tight">{selectedStudent.nome || 'Documento em Branco'}</CardTitle>
                                         <Badge variant={selectedStudent.id?.startsWith('AVULSO_') ? 'secondary' : 'default'} className="h-5 text-[9px] uppercase font-bold">
