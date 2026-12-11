@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo, useEffect, useState } from 'react';
@@ -113,7 +112,7 @@ export default function DashboardPage() {
     return events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
   }, [recentRecords]);
 
-  // 2. Estatísticas rápidas
+  // 2. Estatísticas rápidas - Otimizadas com getCountFromServer
   useEffect(() => {
     if (isPermissionsLoading || !firestore || !isMounted) return;
     
