@@ -137,7 +137,6 @@ export default function GoodPracticesView() {
         return { series, classes, turnos };
     }, [allStudents, selectedSerie, selectedClasse]);
 
-    // Lógica de Cores para os Filtros
     const getStatusStyles = (count: number, max: number) => {
         if (count === 0) return "text-foreground font-medium";
         if (count >= max) return "text-green-600 font-black";

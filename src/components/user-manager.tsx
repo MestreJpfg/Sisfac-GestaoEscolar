@@ -11,7 +11,7 @@ import { Input } from './ui/input';
 import { Card, CardContent } from './ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Button } from './ui/button';
-import { X, Search, Loader2, Filter, UserCog, UserPlus, Trash2 } from 'lucide-react';
+import { X, Search, Loader2, Trash2 } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-debounce';
 import type { SortConfig } from './user-table';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
@@ -147,7 +147,7 @@ export default function UserManager() {
 
   return (
     <div className="space-y-4">
-       <Card className="border-primary/10 shadow-none bg-muted/5">
+       <Card className={cn("border-primary/10 shadow-none bg-muted/5")}>
         <CardContent className="p-4 flex flex-col lg:flex-row gap-4 items-center">
             <div className="relative flex-1 w-full group">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />

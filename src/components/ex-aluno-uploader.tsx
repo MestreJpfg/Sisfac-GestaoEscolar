@@ -1,8 +1,6 @@
-
 "use client";
 
 import { useRef, useState, useCallback, type DragEvent } from "react";
-import * as XLSX from "xaxis"; // Note: this was probably 'xlsx' but following previous code style
 import * as XLSX_ORIGINAL from "xlsx";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
@@ -77,11 +75,11 @@ export default function ExAlunoUploader({ onUploadComplete, setIsLoading, isLoad
                     if (typeof val === 'number') {
                         const date = new Date(Date.UTC(0, 0, val - 1));
                         if (!isNaN(date.getTime())) {
-                            val = ('0' + date.getUTCDate()).slice(-2) + '/' + ('0' + (date.getUTCMonth() + 1)).slice(-2) + '/' + date.getUTCFullYear();
+                            val = ('0' + date.getUTCDate()).slice(-2) + '/' + ('0' + (date.getUTCMonth() + 1)).slice(-2) + '/' + date.getYCFullYear();
                         }
                     } else if (val instanceof Date) {
                         if (!isNaN(val.getTime())) {
-                            val = ('0' + val.getUTCDate()).slice(-2) + '/' + ('0' + (val.getUTCMonth() + 1)).slice(-2) + '/' + val.getUTCFullYear();
+                            val = ('0' + val.getUTCDate()).slice(-2) + '/' + ('0' + (val.getUTCMonth() + 1)).slice(-2) + '/' + val.getFullYear();
                         }
                     } else {
                         const valStr = String(val).trim();

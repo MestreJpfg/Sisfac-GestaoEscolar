@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useFirestore } from '@/firebase';
-import { collection, getDocs, writeBatch, query, doc, setDoc, getCountFromServer } from 'firebase/firestore';
+import { collection, getDocs, writeBatch, doc, setDoc, getCountFromServer } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import FileUploaderSheet from './file-uploader-sheet';
 import GradesUploaderSheet from './grades-uploader-sheet';
@@ -11,12 +11,11 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from './ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Loader2, Upload, NotebookText, HardDriveDownload, Trash2, Users, Shield, Sparkles, RefreshCcw, Database, ShieldAlert, BarChart3, GraduationCap, UserCog } from 'lucide-react';
+import { Loader2, Upload, NotebookText, HardDriveDownload, Trash2, Users, Shield, Sparkles, RefreshCcw, Database, ShieldAlert, GraduationCap, UserCog } from 'lucide-react';
 import UserManager from './user-manager';
 import ProfileManager from './profile-manager';
 import ExAlunoUploaderSheet from './ex-aluno-uploader-sheet';
 import DataRecoveryTool from './data-recovery-tool';
-import { Badge } from './ui/badge';
 import { cn } from '@/lib/utils';
 
 export default function DatabaseManager() {
@@ -122,7 +121,6 @@ export default function DatabaseManager() {
                 
                 if (found || data.boletim) {
                     affected++;
-                    // Removemos também o campo de objeto plano 'boletim' se existir para reset total
                     const { boletim, ...noBoletimData } = cleaned;
                     await setDoc(studentDoc.ref, noBoletimData);
                 }
@@ -138,7 +136,6 @@ export default function DatabaseManager() {
     
     return (
        <div className="space-y-8 animate-in fade-in duration-500">
-            {/* 1. Header & Quick Stats */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatBox 
                     icon={Users} 
@@ -170,10 +167,7 @@ export default function DatabaseManager() {
                 />
             </div>
 
-            {/* 2. Main Admin Accordion */}
             <Accordion type="multiple" defaultValue={['core-tools']} className="w-full space-y-4">
-                
-                {/* Ferramentas de Dados */}
                 <AccordionItem value="core-tools" className="border rounded-xl bg-card shadow-sm overflow-hidden">
                     <AccordionTrigger className="px-6 py-4 hover:no-underline bg-muted/20">
                         <div className="flex items-center gap-3">
@@ -222,7 +216,6 @@ export default function DatabaseManager() {
                     </AccordionContent>
                 </AccordionItem>
 
-                {/* Gestão de Utilizadores */}
                 <AccordionItem value="users-profiles" className="border rounded-xl bg-card shadow-sm overflow-hidden">
                     <AccordionTrigger className="px-6 py-4 hover:no-underline bg-muted/20">
                         <div className="flex items-center gap-3">
@@ -246,7 +239,6 @@ export default function DatabaseManager() {
                     </AccordionContent>
                 </AccordionItem>
 
-                {/* Zona de Perigo */}
                 <AccordionItem value="danger-zone" className="border-destructive/20 border-2 rounded-xl bg-destructive/5 shadow-sm overflow-hidden">
                     <AccordionTrigger className="px-6 py-4 hover:no-underline bg-destructive/10">
                         <div className="flex items-center gap-3">
@@ -295,7 +287,6 @@ export default function DatabaseManager() {
                 </AccordionItem>
             </Accordion>
 
-            {/* Diálogos de Confirmação */}
             <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
                 <AlertDialogContent className="border-destructive/50">
                     <AlertDialogHeader>
