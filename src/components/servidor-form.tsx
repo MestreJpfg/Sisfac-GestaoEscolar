@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -15,7 +14,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar as CalendarIcon, Save } from 'lucide-react';
+import { Calendar as CalendarIcon, Save, Loader2, User, Briefcase, Landmark } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -25,7 +24,7 @@ import { useState } from 'react';
 const servidorSchema = z.object({
   nomeCompleto: z.string().min(3, "O nome completo é obrigatório."),
   dataNascimento: z.date({ required_error: "A data de nascimento é obrigatória." }),
-  cpf: z.string().min(11, "O CPF deve ter 11 dígitos.").max(14, "O CPF deve ter no máximo 14 caracteres."),
+  cpf: z.string().min(11, "O CPF é obrigatório.").max(14),
   rg: z.string().optional(),
   endereco: z.string().optional(),
   telefone: z.string().optional(),
@@ -76,19 +75,16 @@ export default function ServidorForm() {
   };
   
   const formatPhone = (value: string) => {
-    return value
-      .replace(/\D/g, '')
-      .replace(/(\d{2})(\d)/, '($1) $2')
-      .replace(/(\d{5})(\d)/, '$1-$2')
-      .substring(0, 15);
+    const cleaned = value.replace(/\D/g, '');
+    if (cleaned.length <= 10) {
+        return cleaned.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3');
+    }
+    return cleaned.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3').substring(0, 15);
   };
 
 
   const onSubmit = async (data: ServidorFormValues) => {
-    if (!firestore) {
-      toast({ variant: 'destructive', title: 'Erro de conexão.', description: 'Serviço de base de dados não encontrado.' });
-      return;
-    }
+    if (!firestore) return;
     
     setIsSaving(true);
     
@@ -99,60 +95,72 @@ export default function ServidorForm() {
       const servidorData = {
         ...data,
         id,
+        nomeCompleto: data.nomeCompleto.toUpperCase(),
+        cargo: data.cargo.toUpperCase(),
+        departamento: data.departamento?.toUpperCase() || null,
+        endereco: data.endereco?.toUpperCase() || null,
         dataNascimento: format(data.dataNascimento, 'yyyy-MM-dd'),
         dataAdmissao: format(data.dataAdmissao, 'yyyy-MM-dd'),
         cpf: data.cpf.replace(/\D/g, ''),
+        telefone: data.telefone?.replace(/\D/g, '') || null,
         salario: data.salario || null,
         dadosBancarios: {
-            banco: data.banco,
-            agencia: data.agencia,
-            conta: data.conta,
+            banco: data.banco?.toUpperCase() || null,
+            agencia: data.agencia?.toUpperCase() || null,
+            conta: data.conta?.toUpperCase() || null,
         }
       };
 
-      delete (servidorData as any).banco;
-      delete (servidorData as any).agencia;
-      delete (servidorData as any).conta;
+      // @ts-ignore - Limpeza de campos auxiliares do formulário que não vão para o banco de forma plana
+      delete servidorData.banco; delete servidorData.agencia; delete servidorData.conta;
       
       const docRef = doc(servidorCollectionRef, id);
       setDocumentNonBlocking(docRef, servidorData);
 
       toast({
         title: "Servidor Cadastrado!",
-        description: `${data.nomeCompleto} foi adicionado(a) à base de dados.`,
+        description: `${data.nomeCompleto.toUpperCase()} foi adicionado(a) com sucesso.`,
       });
 
       form.reset();
 
     } catch (error) {
       console.error("Erro ao cadastrar servidor:", error);
-      toast({ variant: 'destructive', title: 'Erro ao cadastrar' });
+      toast({ variant: 'destructive', title: 'Erro ao cadastrar servidor.' });
     } finally {
         setIsSaving(false);
     }
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Novo Cadastro de Servidor</CardTitle>
-        <CardDescription>Preencha os dados abaixo para cadastrar um novo servidor.</CardDescription>
+    <Card className="border-primary/10 shadow-sm">
+      <CardHeader className="bg-muted/30 border-b">
+        <CardTitle className="flex items-center gap-2">
+            <User className="h-5 w-5 text-primary" />
+            Novo Cadastro de Servidor
+        </CardTitle>
+        <CardDescription>Insira as informações pessoais, profissionais e bancárias do funcionário.</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="pt-6">
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <Accordion type="multiple" defaultValue={['item-1', 'item-2']} className="w-full">
               
-              <AccordionItem value="item-1">
-                <AccordionTrigger>Informações Pessoais</AccordionTrigger>
-                <AccordionContent className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
+              <AccordionItem value="item-1" className="border-none">
+                <AccordionTrigger className="hover:no-underline py-2 font-bold uppercase text-xs tracking-widest text-primary">
+                    <div className="flex items-center gap-2">
+                        <User className="h-4 w-4" />
+                        1. Informações Pessoais
+                    </div>
+                </AccordionTrigger>
+                <AccordionContent className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4 border-l-2 border-primary/10 ml-2 pl-4">
                    <FormField
                     control={form.control}
                     name="nomeCompleto"
                     render={({ field }) => (
                       <FormItem className="md:col-span-2">
                         <FormLabel>Nome Completo</FormLabel>
-                        <FormControl><Input {...field} /></FormControl>
+                        <FormControl><Input {...field} className="uppercase font-semibold" /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -186,7 +194,7 @@ export default function ServidorForm() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>CPF</FormLabel>
-                        <FormControl><Input {...field} onChange={(e) => field.onChange(formatCPF(e.target.value))} /></FormControl>
+                        <FormControl><Input {...field} onChange={(e) => field.onChange(formatCPF(e.target.value))} placeholder="000.000.000-00" /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -194,31 +202,31 @@ export default function ServidorForm() {
                    <FormField control={form.control} name="rg" render={({ field }) => (
                       <FormItem>
                         <FormLabel>RG</FormLabel>
-                        <FormControl><Input {...field} value={field.value ?? ''} /></FormControl>
+                        <FormControl><Input {...field} value={field.value ?? ''} className="uppercase" /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                   <FormField control={form.control} name="telefone" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Telefone / WhatsApp</FormLabel>
+                        <FormControl><Input {...field} onChange={(e) => field.onChange(formatPhone(e.target.value))} placeholder="(85) 90000-0000" value={field.value ?? ''} /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                   <FormField control={form.control} name="endereco" render={({ field }) => (
                       <FormItem className="md:col-span-2">
-                        <FormLabel>Endereço</FormLabel>
-                        <FormControl><Input {...field} placeholder="Rua, Nº, Bairro, Cidade - UF" value={field.value ?? ''} /></FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField control={form.control} name="telefone" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Telefone</FormLabel>
-                        <FormControl><Input {...field} onChange={(e) => field.onChange(formatPhone(e.target.value))} placeholder="(XX) XXXXX-XXXX" value={field.value ?? ''} /></FormControl>
+                        <FormLabel>Morada Completa</FormLabel>
+                        <FormControl><Input {...field} placeholder="Rua, Nº, Bairro, Cidade - UF" value={field.value ?? ''} className="uppercase" /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                   <FormField control={form.control} name="email" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>E-mail</FormLabel>
-                        <FormControl><Input type="email" {...field} value={field.value ?? ''} /></FormControl>
+                      <FormItem className="md:col-span-2">
+                        <FormLabel>E-mail Institucional</FormLabel>
+                        <FormControl><Input type="email" {...field} value={field.value ?? ''} className="lowercase" /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -226,13 +234,18 @@ export default function ServidorForm() {
                 </AccordionContent>
               </AccordionItem>
               
-              <AccordionItem value="item-2">
-                <AccordionTrigger>Informações Funcionais</AccordionTrigger>
-                <AccordionContent className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
+              <AccordionItem value="item-2" className="border-none mt-4">
+                <AccordionTrigger className="hover:no-underline py-2 font-bold uppercase text-xs tracking-widest text-primary">
+                    <div className="flex items-center gap-2">
+                        <Briefcase className="h-4 w-4" />
+                        2. Vínculo Profissional
+                    </div>
+                </AccordionTrigger>
+                <AccordionContent className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4 border-l-2 border-primary/10 ml-2 pl-4">
                   <FormField control={form.control} name="cargo" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Cargo</FormLabel>
-                        <FormControl><Input {...field} /></FormControl>
+                        <FormLabel>Cargo / Função</FormLabel>
+                        <FormControl><Input {...field} className="uppercase font-semibold" /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -240,7 +253,7 @@ export default function ServidorForm() {
                   <FormField control={form.control} name="departamento" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Departamento</FormLabel>
-                        <FormControl><Input {...field} value={field.value ?? ''} /></FormControl>
+                        <FormControl><Input {...field} value={field.value ?? ''} className="uppercase" /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -268,19 +281,11 @@ export default function ServidorForm() {
                       </FormItem>
                     )}
                   />
-                  <FormField control={form.control} name="salario" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Salário (Bruto)</FormLabel>
-                        <FormControl><Input type="number" step="0.01" {...field} value={field.value ?? ''} /></FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
                   <FormField control={form.control} name="status" render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Status</FormLabel>
+                      <FormLabel>Situação Atual</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl><SelectTrigger><SelectValue placeholder="Selecione o status" /></SelectTrigger></FormControl>
+                          <FormControl><SelectTrigger className="bg-background"><SelectValue placeholder="Selecione o status" /></SelectTrigger></FormControl>
                           <SelectContent>
                               <SelectItem value="Ativo">Ativo</SelectItem>
                               <SelectItem value="Inativo">Inativo</SelectItem>
@@ -292,29 +297,42 @@ export default function ServidorForm() {
                     </FormItem>
                     )}
                   />
+                  <FormField control={form.control} name="salario" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Vencimento Bruto (R$)</FormLabel>
+                        <FormControl><Input type="number" step="0.01" {...field} value={field.value ?? ''} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 </AccordionContent>
               </AccordionItem>
 
-              <AccordionItem value="item-3">
-                <AccordionTrigger>Informações Bancárias</AccordionTrigger>
-                <AccordionContent className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-6">
+              <AccordionItem value="item-3" className="border-none mt-4">
+                <AccordionTrigger className="hover:no-underline py-2 font-bold uppercase text-xs tracking-widest text-primary">
+                    <div className="flex items-center gap-2">
+                        <Landmark className="h-4 w-4" />
+                        3. Dados Bancários
+                    </div>
+                </AccordionTrigger>
+                <AccordionContent className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-4 border-l-2 border-primary/10 ml-2 pl-4">
                     <FormField control={form.control} name="banco" render={({ field }) => (
-                        <FormItem> <FormLabel>Banco</FormLabel> <FormControl><Input {...field} value={field.value ?? ''} /></FormControl> <FormMessage /> </FormItem>
+                        <FormItem> <FormLabel>Banco</FormLabel> <FormControl><Input {...field} value={field.value ?? ''} className="uppercase" /></FormControl> <FormMessage /> </FormItem>
                     )} />
                     <FormField control={form.control} name="agencia" render={({ field }) => (
-                        <FormItem> <FormLabel>Agência</FormLabel> <FormControl><Input {...field} value={field.value ?? ''} /></FormControl> <FormMessage /> </FormItem>
+                        <FormItem> <FormLabel>Agência</FormLabel> <FormControl><Input {...field} value={field.value ?? ''} className="uppercase" /></FormControl> <FormMessage /> </FormItem>
                     )} />
                     <FormField control={form.control} name="conta" render={({ field }) => (
-                        <FormItem> <FormLabel>Conta Corrente</FormLabel> <FormControl><Input {...field} value={field.value ?? ''} /></FormControl> <FormMessage /> </FormItem>
+                        <FormItem> <FormLabel>Nº da Conta</FormLabel> <FormControl><Input {...field} value={field.value ?? ''} className="uppercase" /></FormControl> <FormMessage /> </FormItem>
                     )} />
                 </AccordionContent>
               </AccordionItem>
 
             </Accordion>
-            <div className="flex justify-end pt-4">
-              <Button type="submit" disabled={isSaving}>
-                <Save className="mr-2 h-4 w-4" />
-                {isSaving ? 'A Guardar...' : 'Guardar Servidor'}
+            <div className="flex justify-end pt-6 border-t">
+              <Button type="submit" disabled={isSaving} size="lg" className="px-8 shadow-lg shadow-primary/20">
+                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                {isSaving ? 'A Guardar...' : 'Finalizar Cadastro'}
               </Button>
             </div>
           </form>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -9,12 +8,16 @@ import { useToast } from '@/hooks/use-toast';
 import { Input } from './ui/input';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
-import { X, Search, Loader2 } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { X, Search, Loader2, Filter, ChevronDown } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-debounce';
 import ServidorTable from './servidor-table';
 import type { SortConfig } from './servidor-table';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
 import ServidorEditDialog from './servidor-edit-dialog';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { cn } from '@/lib/utils';
+import { Label } from './ui/label';
 
 export default function ServidorDataView() {
   const firestore = useFirestore();
@@ -23,6 +26,11 @@ export default function ServidorDataView() {
   const [editingServidor, setEditingServidor] = useState<any | null>(null);
   const [deletingServidor, setDeletingServidor] = useState<any | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [isAdvancedSearchOpen, setIsAdvancedSearchOpen] = useState(false);
+  const [filters, setFilters] = useState({
+    status: 'all',
+    cargo: 'all'
+  });
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: 'nomeCompleto', direction: 'ascending' });
   const debouncedSearch = useDebounce(searchTerm, 400);
 
@@ -43,7 +51,7 @@ export default function ServidorDataView() {
             toast({
                 variant: "destructive",
                 title: "Erro ao Carregar Dados",
-                description: "Não foi possível carregar os dados dos servidores.",
+                description: "Não foi possível carregar os servidores do banco de dados.",
             });
         } finally {
             setIsLoading(false);
@@ -52,6 +60,10 @@ export default function ServidorDataView() {
     fetchData();
   }, [firestore, toast]);
 
+  const uniqueCargos = useMemo(() => {
+    if (!allServidores) return [];
+    return [...new Set(allServidores.map(s => s.cargo).filter(Boolean))].sort();
+  }, [allServidores]);
 
   const filteredAndSortedServidores = useMemo(() => {
     if (!allServidores) return [];
@@ -59,31 +71,38 @@ export default function ServidorDataView() {
     let processedServidores = [...allServidores];
     const searchLower = debouncedSearch.toLowerCase().trim();
     
+    // Filtro por termo de busca
     if (searchLower.length > 0) {
       processedServidores = processedServidores.filter(servidor => 
         (servidor.nomeCompleto?.toLowerCase().includes(searchLower) || servidor.cpf?.includes(searchLower))
       );
     }
+
+    // Filtros avançados
+    if (filters.status !== 'all') {
+        processedServidores = processedServidores.filter(s => s.status === filters.status);
+    }
+    if (filters.cargo !== 'all') {
+        processedServidores = processedServidores.filter(s => s.cargo === filters.cargo);
+    }
     
+    // Ordenação
     processedServidores.sort((a, b) => {
         const aValue = a[sortConfig.key] || '';
         const bValue = b[sortConfig.key] || '';
 
-        if (aValue < bValue) {
-            return sortConfig.direction === 'ascending' ? -1 : 1;
-        }
-        if (aValue > bValue) {
-            return sortConfig.direction === 'ascending' ? 1 : -1;
-        }
+        if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
         return 0;
     });
 
     return processedServidores;
-  }, [allServidores, debouncedSearch, sortConfig]);
+  }, [allServidores, debouncedSearch, sortConfig, filters]);
 
 
   const clearSearch = () => {
     setSearchTerm('');
+    setFilters({ status: 'all', cargo: 'all' });
   };
 
   const handleSort = (key: string) => {
@@ -106,17 +125,10 @@ export default function ServidorDataView() {
     
     try {
         await deleteDoc(doc(firestore, 'servidores', deletingServidor.id));
-        toast({
-            title: "Servidor Removido",
-            description: `O registo de ${deletingServidor.nomeCompleto} foi removido com sucesso.`
-        });
+        toast({ title: "Registo Removido" });
         setAllServidores(prev => prev.filter(s => s.id !== deletingServidor.id));
     } catch (error) {
-         toast({
-            variant: 'destructive',
-            title: 'Erro ao Remover',
-            description: 'Não foi possível remover o registo. Tente novamente.'
-        });
+         toast({ variant: 'destructive', title: 'Erro ao remover servidor.' });
     } finally {
         setDeletingServidor(null);
     }
@@ -130,44 +142,81 @@ export default function ServidorDataView() {
 
     setDocumentNonBlocking(docRef, finalData, { merge: true });
 
-    toast({
-      title: "Servidor Atualizado",
-      description: `O registo de ${updatedData.nomeCompleto} foi atualizado.`,
-    });
-    
+    toast({ title: "Registo Atualizado" });
     setAllServidores(prev => prev.map(s => s.id === editingServidor.id ? finalData : s));
     setEditingServidor(null);
   };
 
   return (
     <div className="space-y-6">
-       <Card>
-        <CardContent className="p-4 flex gap-4">
-          <div className="relative flex-grow">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por nome ou CPF..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-            />
+       <Card className="border-primary/10 shadow-sm">
+        <CardContent className="p-0">
+          <div className="p-4 bg-muted/30 border-b flex flex-col sm:flex-row gap-4 items-center">
+            <div className="relative flex-grow group">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                <Input
+                    placeholder="Buscar servidor por nome ou CPF..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 h-11 bg-background"
+                />
+            </div>
+            <Collapsible open={isAdvancedSearchOpen} onOpenChange={setIsAdvancedSearchOpen}>
+                <CollapsibleTrigger asChild>
+                    <Button variant="outline" className={cn("h-11 px-4 gap-2", isAdvancedSearchOpen && "bg-muted")}>
+                        <Filter className="w-4 h-4" />
+                        <span>Filtros</span>
+                        <ChevronDown className={cn("h-4 w-4 transition-transform", isAdvancedSearchOpen && "rotate-180")} />
+                    </Button>
+                </CollapsibleTrigger>
+            </Collapsible>
           </div>
-          {searchTerm && (
-            <Button variant="ghost" size="icon" onClick={clearSearch}>
-              <X className="h-4 w-4" />
-            </Button>
-          )}
+
+          <Collapsible open={isAdvancedSearchOpen}>
+            <CollapsibleContent className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 bg-muted/10 border-b animate-in fade-in duration-200">
+                <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-bold text-muted-foreground">Cargo / Função</Label>
+                    <Select value={filters.cargo} onValueChange={v => setFilters({...filters, cargo: v})}>
+                        <SelectTrigger className="bg-background"><SelectValue placeholder="Todos os cargos" /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todos os Cargos</SelectItem>
+                            {uniqueCargos.map(cargo => <SelectItem key={cargo} value={cargo}>{cargo}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-bold text-muted-foreground">Situação</Label>
+                    <Select value={filters.status} onValueChange={v => setFilters({...filters, status: v})}>
+                        <SelectTrigger className="bg-background"><SelectValue placeholder="Todos os status" /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todas as Situações</SelectItem>
+                            <SelectItem value="Ativo">Ativo</SelectItem>
+                            <SelectItem value="Inativo">Inativo</SelectItem>
+                            <SelectItem value="Férias">Férias</SelectItem>
+                            <SelectItem value="Licença">Licença</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+            </CollapsibleContent>
+          </Collapsible>
         </CardContent>
       </Card>
       
-      <div className="text-sm text-muted-foreground h-5">
-         {!isLoading && filteredAndSortedServidores.length > 0 && `A exibir ${filteredAndSortedServidores.length} servidor(es).`}
+      <div className="flex justify-between items-center px-1">
+         <div className="text-sm font-semibold text-muted-foreground uppercase tracking-widest">
+            {isLoading ? 'A sincronizar...' : `Equipa: ${filteredAndSortedServidores.length} Colaboradores`}
+         </div>
+         {(searchTerm || filters.status !== 'all' || filters.cargo !== 'all') && (
+            <Button variant="ghost" size="sm" onClick={clearSearch} className="text-destructive h-7 text-[10px] font-bold uppercase">
+                Limpar Filtros
+            </Button>
+         )}
       </div>
 
         {isLoading ? (
             <div className="flex flex-col items-center justify-center h-64 rounded-lg border-2 border-dashed border-border bg-card/50">
-                <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                <p className="mt-4 text-muted-foreground">A carregar servidores...</p>
+                <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                <p className="mt-4 text-sm text-muted-foreground font-medium">A carregar registos de RH...</p>
             </div>
         ) : (
             <ServidorTable 
@@ -192,15 +241,15 @@ export default function ServidorDataView() {
         <AlertDialog open={!!deletingServidor} onOpenChange={() => setDeletingServidor(null)}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Tem a certeza?</AlertDialogTitle>
+                    <AlertDialogTitle>Eliminar Registo Permanente?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        Esta ação não pode ser desfeita. Isto irá apagar permanentemente o registo de
-                        <strong className="text-foreground"> {deletingServidor.nomeCompleto}</strong>.
+                        Esta ação não pode ser desfeita. Irá apagar todos os dados profissionais e pessoais de
+                        <strong className="text-foreground uppercase"> {deletingServidor.nomeCompleto}</strong>.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                    <AlertDialogAction onClick={confirmDelete} className="bg-destructive hover:bg-destructive/90">Apagar</AlertDialogAction>
+                    <AlertDialogAction onClick={confirmDelete} className="bg-destructive hover:bg-destructive/90">Confirmar Eliminação</AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
