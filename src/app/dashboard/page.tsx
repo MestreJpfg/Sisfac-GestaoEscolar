@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo, useEffect, useState } from 'react';
@@ -9,7 +10,7 @@ import {
   Loader2, Users, Megaphone, CalendarCheck, 
   NotebookText, Gamepad2, History, ShieldAlert, 
   Briefcase, LayoutGrid, FileText, GitBranch, Database, GripVertical,
-  Award, UserCog
+  Award, UserCog, LayoutTemplate, LayoutList, Layout
 } from 'lucide-react';
 import { UserNav } from '@/components/user-nav';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -23,6 +24,14 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { usePermissions } from '@/hooks/use-permissions';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 // DND Kit Imports
 import {
@@ -43,6 +52,7 @@ import {
 import { SortableStatCard } from '@/components/sortable-stat-card';
 
 type CardId = 'students' | 'attendance' | 'occurrences' | 'classes' | 'transcript' | 'database' | 'ranking';
+export type DashboardLayoutMode = 'compact' | 'default' | 'detailed';
 
 export default function DashboardPage() {
   const { user } = useUser();
@@ -54,17 +64,29 @@ export default function DashboardPage() {
   const [studentCount, setStudentCount] = useState<number | string>('...');
   const [occurrenceCount, setOccurrenceCount] = useState<number | string>('...');
   const [cardOrder, setCardOrder] = useState<CardId[]>(['students', 'attendance', 'ranking', 'occurrences', 'classes', 'transcript', 'database']);
+  const [layoutMode, setLayoutMode] = useState<DashboardLayoutMode>('default');
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  // Carregar ordem salva do utilizador
+  // Carregar preferências salvas do utilizador
   useEffect(() => {
     if (userProfile?.dashboardOrder) {
         setCardOrder(userProfile.dashboardOrder as CardId[]);
     }
+    if (userProfile?.dashboardLayout) {
+        setLayoutMode(userProfile.dashboardLayout as DashboardLayoutMode);
+    }
   }, [userProfile]);
+
+  const changeLayout = (mode: DashboardLayoutMode) => {
+    setLayoutMode(mode);
+    if (firestore && user) {
+        const userRef = doc(firestore, 'users', user.uid);
+        setDocumentNonBlocking(userRef, { dashboardLayout: mode }, { merge: true });
+    }
+  };
 
   // 1. Buscar Ocorrências Recentes
   const occurrencesQuery = useMemo(() => {
@@ -90,7 +112,7 @@ export default function DashboardPage() {
     return events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
   }, [recentRecords]);
 
-  // 2. Estatísticas rápidas com OTIMIZAÇÃO
+  // 2. Estatísticas rápidas
   useEffect(() => {
     if (isPermissionsLoading || !firestore || !isMounted) return;
     
@@ -103,7 +125,6 @@ export default function DashboardPage() {
             }
 
             if (permissions.occurrences) {
-                // Para ocorrências, somamos o total de eventos em todos os documentos
                 const occSnapshot = await getDocs(collection(firestore, 'ocorrencias'));
                 let totalEvents = 0;
                 occSnapshot.forEach(doc => {
@@ -143,7 +164,7 @@ export default function DashboardPage() {
     }
   };
 
-  const allCards: Record<CardId, { id: CardId, title: string, value: any, icon: any, description: string, href: string, actionLabel: string, show: boolean }> = {
+  const allCards: Record<CardId, { id: CardId, title: string, value: any, icon: any, description: string, href: string, actionLabel: string, show: boolean, color: string }> = {
     students: {
         id: 'students',
         title: "Alunos Ativos",
@@ -152,7 +173,8 @@ export default function DashboardPage() {
         description: "Fichas e documentos",
         href: '/dashboard/students',
         actionLabel: 'Ver Alunos',
-        show: permissions.students
+        show: permissions.students,
+        color: "from-blue-500/20 to-cyan-500/20"
     },
     attendance: {
         id: 'attendance',
@@ -162,7 +184,8 @@ export default function DashboardPage() {
         description: "Chamadas e faltas",
         href: '/dashboard/attendance',
         actionLabel: 'Abrir Chamada',
-        show: permissions.attendance
+        show: permissions.attendance,
+        color: "from-green-500/20 to-emerald-500/20"
     },
     ranking: {
         id: 'ranking',
@@ -172,7 +195,8 @@ export default function DashboardPage() {
         description: "Médias e Boas Práticas",
         href: '/dashboard/ranking',
         actionLabel: 'Ver Ranking',
-        show: true
+        show: true,
+        color: "from-yellow-500/20 to-orange-500/20"
     },
     occurrences: {
         id: 'occurrences',
@@ -182,7 +206,8 @@ export default function DashboardPage() {
         description: "Total de eventos",
         href: '/dashboard/occurrences',
         actionLabel: 'Ver Registros',
-        show: permissions.occurrences
+        show: permissions.occurrences,
+        color: "from-red-500/20 to-rose-500/20"
     },
     classes: {
         id: 'classes',
@@ -192,7 +217,8 @@ export default function DashboardPage() {
         description: "Listas e enturmação",
         href: '/dashboard/classes',
         actionLabel: 'Ver Turmas',
-        show: permissions.students
+        show: permissions.students,
+        color: "from-purple-500/20 to-indigo-500/20"
     },
     transcript: {
         id: 'transcript',
@@ -202,7 +228,8 @@ export default function DashboardPage() {
         description: "Emissão de histórico",
         href: '/dashboard/transcript',
         actionLabel: 'Gerar Documento',
-        show: permissions.transcript
+        show: permissions.transcript,
+        color: "from-slate-500/20 to-gray-500/20"
     },
     database: {
         id: 'database',
@@ -212,13 +239,20 @@ export default function DashboardPage() {
         description: "Base de dados",
         href: '/dashboard/database',
         actionLabel: 'Administrar',
-        show: permissions.database
+        show: permissions.database,
+        color: "from-primary/20 to-primary/40"
     }
   };
 
   const visibleCardIds = useMemo(() => {
     return cardOrder.filter(id => allCards[id]?.show);
   }, [cardOrder, permissions]);
+
+  const gridClasses = {
+    compact: "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6",
+    default: "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+    detailed: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+  };
 
   if (isPermissionsLoading || !isMounted) {
     return (
@@ -240,6 +274,26 @@ export default function DashboardPage() {
                     <div className="flex flex-1 items-center justify-end space-x-4">
                         <nav className="flex items-center space-x-1">
                             <NotificationCenter />
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="h-10 w-10">
+                                        <LayoutTemplate className="h-5 w-5" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuLabel className="text-[10px] uppercase font-black text-muted-foreground">Estilo do Dashboard</DropdownMenuLabel>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onClick={() => changeLayout('compact')} className={layoutMode === 'compact' ? 'bg-primary/10 text-primary' : ''}>
+                                        <LayoutList className="mr-2 h-4 w-4" /> Compacto
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => changeLayout('default')} className={layoutMode === 'default' ? 'bg-primary/10 text-primary' : ''}>
+                                        <Layout className="mr-2 h-4 w-4" /> Padrão
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => changeLayout('detailed')} className={layoutMode === 'detailed' ? 'bg-primary/10 text-primary' : ''}>
+                                        <Gamepad2 className="mr-2 h-4 w-4" /> Completo (Arcade)
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                             <ThemeToggle />
                             <UserNav />
                         </nav>
@@ -269,23 +323,25 @@ export default function DashboardPage() {
                     items={visibleCardIds}
                     strategy={rectSortingStrategy}
                   >
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 px-4">
+                    <div className={`grid gap-4 px-4 ${gridClasses[layoutMode]}`}>
                       {visibleCardIds.map((id) => {
                         const card = allCards[id];
                         return (
                           <SortableStatCard
                             key={id}
                             id={id}
+                            layoutMode={layoutMode}
                             title={card.title}
                             value={card.value}
                             icon={card.icon}
+                            color={card.color}
                             description={card.description}
                             action={
                                 <Button 
-                                    variant="outline" 
+                                    variant={layoutMode === 'detailed' ? 'default' : 'outline'}
                                     size="sm" 
                                     onClick={() => router.push(card.href)}
-                                    className="w-full mt-2"
+                                    className="w-full mt-2 font-bold uppercase text-[10px] tracking-widest"
                                 >
                                     {card.actionLabel}
                                 </Button>
