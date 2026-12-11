@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo, useEffect } from 'react';
@@ -52,7 +53,7 @@ const drawOfficialFooter = (doc: jsPDF) => {
     const margin = 10;
     const footerY = pageHeight - 15;
 
-    // Barras Coloridas
+    // Barras Coloridas (Proporção 80% / 20%)
     doc.setFillColor(0, 133, 127); // #00857F (Teal)
     doc.rect(margin, footerY, (pageWidth - 2 * margin) * 0.8, 1.5, 'F');
     
@@ -238,7 +239,6 @@ export default function ClassListGenerator() {
             ]);
             
             const studentSample = classStudents[0] || {};
-            // Novo formato de título: Lista [Série] [Classe] [Turno] - [Ensino]
             const titleParts = [
                 studentSample.serie,
                 studentSample.classe,
@@ -329,7 +329,6 @@ export default function ClassListGenerator() {
             ]);
 
             const studentSample = groupList[0] || {};
-            // Título de Ranking com Ensino no final
             const classInfo = [studentSample.serie, studentSample.classe, studentSample.turno].filter(Boolean).join(' ');
             const title = groupKey === 'geral' 
                 ? `Ranking Geral de Médias (${selectedYear})`
