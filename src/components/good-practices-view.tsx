@@ -1,15 +1,15 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { useFirestore, useCollection } from '@/firebase';
+import { useFirestore } from '@/firebase';
 import { collection, query, doc, getDocs, where, deleteDoc } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, Heart, TrendingUp, CheckCircle2, X } from 'lucide-react';
+import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, Heart, TrendingUp, CheckCircle2, X, FileStack, Layers } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Label } from './ui/label';
@@ -20,6 +20,8 @@ import GoodPracticesCertificate from './good-practices-certificate';
 import { cn } from '@/lib/utils';
 
 const SLOT_TYPES = [1, 2, 3];
+const SERIES_FUND1 = ["3º ANO", "4º ANO", "5º ANO"];
+const SERIES_FUND2 = ["6º ANO", "7º ANO", "8º ANO", "9º ANO"];
 
 export default function GoodPracticesView() {
     const firestore = useFirestore();
@@ -27,7 +29,9 @@ export default function GoodPracticesView() {
     
     const [selectedSerie, setSelectedSerie] = useState<string>('');
     const [savedSelections, setSavedSelections] = useState<any[]>([]);
+    const [allSelections, setAllSelections] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(false);
+    const [isGlobalLoading, setIsGlobalLoading] = useState(false);
     
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [activeSlot, setActiveSlot] = useState<number | null>(null);
@@ -35,6 +39,7 @@ export default function GoodPracticesView() {
     const debouncedSearch = useDebounce(searchTerm, 300);
     const [allStudents, setAllStudents] = useState<any[]>([]);
     const [isGenerating, setIsGenerating] = useState<string | null>(null);
+    const [batchProgress, setBatchProgress] = useState<{current: number, total: number} | null>(null);
 
     const currentYear = new Date().getFullYear().toString();
 
@@ -49,7 +54,29 @@ export default function GoodPracticesView() {
         fetchStudents();
     }, [firestore]);
 
-    // Carregar seleções de boas práticas para a série escolhida
+    // Carregar todas as seleções do ano para os botões coletivos
+    const fetchAllSelections = async () => {
+        if (!firestore) return;
+        setIsGlobalLoading(true);
+        try {
+            const q = query(collection(firestore, 'good_practices'), where('year', '==', currentYear));
+            const snap = await getDocs(q);
+            const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            setAllSelections(data);
+            return data;
+        } catch (error) {
+            console.error(error);
+            return [];
+        } finally {
+            setIsGlobalLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchAllSelections();
+    }, [firestore, currentYear]);
+
+    // Carregar seleções de boas práticas para a série escolhida (vista de edição)
     useEffect(() => {
         const fetchSelections = async () => {
             if (!firestore || !selectedSerie) return;
@@ -109,6 +136,7 @@ export default function GoodPracticesView() {
 
         setDocumentNonBlocking(docRef, newSelection, { merge: true });
         setSavedSelections(prev => [...prev.filter(s => s.slot !== activeSlot), newSelection]);
+        setAllSelections(prev => [...prev.filter(s => s.id !== selectionId), newSelection]);
         
         toast({ title: "Aluno Selecionado", description: `${student.nome} foi adicionado ao Slot ${activeSlot}.` });
         setIsSearchOpen(false);
@@ -124,6 +152,7 @@ export default function GoodPracticesView() {
         
         setDocumentNonBlocking(docRef, { reason }, { merge: true });
         setSavedSelections(prev => prev.map(s => s.slot === slot ? updated : s));
+        setAllSelections(prev => prev.map(s => s.id === selection.id ? updated : s));
     };
 
     const handleRemove = async (selection: any) => {
@@ -131,9 +160,57 @@ export default function GoodPracticesView() {
         try {
             await deleteDoc(doc(firestore, 'good_practices', selection.id));
             setSavedSelections(prev => prev.filter(s => s.id !== selection.id));
+            setAllSelections(prev => prev.filter(s => s.id !== selection.id));
             toast({ title: "Removido com sucesso" });
         } catch (error) {
             toast({ variant: 'destructive', title: "Erro ao remover" });
+        }
+    };
+
+    const generateBatchPDF = async (selections: any[], filename: string) => {
+        if (selections.length === 0) {
+            toast({ variant: 'destructive', title: "Nada a imprimir", description: "Não existem alunos selecionados nesta categoria." });
+            return;
+        }
+
+        setIsGenerating('batch');
+        setBatchProgress({ current: 0, total: selections.length });
+
+        const container = document.createElement('div');
+        container.style.position = 'absolute';
+        container.style.left = '-9999px';
+        container.style.top = '0';
+        document.body.appendChild(container);
+
+        try {
+            const pdf = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
+            const reactRoot = await import('react-dom/client').then(m => m.createRoot(container));
+
+            for (let i = 0; i < selections.length; i++) {
+                setBatchProgress({ current: i + 1, total: selections.length });
+                
+                await new Promise<void>(resolve => {
+                    reactRoot.render(<GoodPracticesCertificate selection={selections[i]} />);
+                    setTimeout(resolve, 800); // Tempo para renderização CSS
+                });
+
+                const canvas = await html2canvas(container, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+                const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                
+                if (i > 0) pdf.addPage();
+                pdf.addImage(imgData, 'JPEG', 0, 0, 297, 210);
+            }
+
+            pdf.save(`${filename}_${currentYear}.pdf`);
+            reactRoot.unmount();
+            toast({ title: "PDF Gerado!", description: `${selections.length} certificados prontos para impressão.` });
+        } catch (error) {
+            console.error(error);
+            toast({ variant: 'destructive', title: "Erro ao gerar PDF" });
+        } finally {
+            document.body.removeChild(container);
+            setIsGenerating(null);
+            setBatchProgress(null);
         }
     };
 
@@ -168,6 +245,55 @@ export default function GoodPracticesView() {
 
     return (
         <div className="space-y-8 max-w-5xl mx-auto">
+            {/* Toolbar de Ações Coletivas */}
+            <Card className="border-primary/20 bg-primary/5 shadow-sm">
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                        <Printer className="h-4 w-4 text-primary" /> Painel de Impressão Coletiva
+                    </CardTitle>
+                    <CardDescription className="text-[10px] uppercase font-bold">Emissão de certificados em massa para o ciclo {currentYear}</CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-wrap gap-3">
+                    <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
+                        disabled={!!isGenerating || isGlobalLoading}
+                        onClick={() => generateBatchPDF(allSelections, "Certificados_Todos_Alunos")}
+                    >
+                        {isGenerating === 'batch' ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileStack className="h-3 w-3" />}
+                        Todos ({allSelections.length})
+                    </Button>
+                    <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
+                        disabled={!!isGenerating || isGlobalLoading}
+                        onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_FUND1.includes(s.serie)), "Certificados_Fund1")}
+                    >
+                        <Layers className="h-3 w-3" /> Fundamental I
+                    </Button>
+                    <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
+                        disabled={!!isGenerating || isGlobalLoading}
+                        onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_FUND2.includes(s.serie)), "Certificados_Fund2")}
+                    >
+                        <Layers className="h-3 w-3" /> Fundamental II
+                    </Button>
+
+                    {batchProgress && (
+                        <div className="flex items-center gap-3 ml-auto animate-pulse">
+                            <span className="text-[10px] font-black text-primary uppercase">
+                                Processando: {batchProgress.current} / {batchProgress.total}
+                            </span>
+                            <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+
             <Card className="border-primary/10 shadow-none bg-muted/10">
                 <CardContent className="p-6 flex flex-col sm:flex-row items-center gap-6">
                     <div className="flex-1 space-y-1">
@@ -179,18 +305,30 @@ export default function GoodPracticesView() {
                             Escolha até 3 alunos de cada série para receberem o certificado de honra.
                         </p>
                     </div>
-                    <div className="w-full sm:w-64 space-y-1.5">
-                        <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Filtrar por Série</Label>
-                        <Select value={selectedSerie} onValueChange={setSelectedSerie}>
-                            <SelectTrigger className="h-12 bg-background border-primary/20">
-                                <SelectValue placeholder="Escolha a série..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {seriesOptions.map(serie => (
-                                    <SelectItem key={serie} value={serie}>{serie}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                    <div className="flex flex-col sm:flex-row gap-4 items-end w-full sm:w-auto">
+                        <div className="w-full sm:w-64 space-y-1.5">
+                            <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Filtrar por Série</Label>
+                            <Select value={selectedSerie} onValueChange={setSelectedSerie}>
+                                <SelectTrigger className="h-12 bg-background border-primary/20">
+                                    <SelectValue placeholder="Escolha a série..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {seriesOptions.map(serie => (
+                                        <SelectItem key={serie} value={serie}>{serie}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        {selectedSerie && savedSelections.length > 0 && (
+                            <Button 
+                                variant="secondary" 
+                                className="h-12 px-6 font-black uppercase text-[10px] gap-2 shadow-sm"
+                                disabled={!!isGenerating}
+                                onClick={() => generateBatchPDF(savedSelections, `Certificados_${selectedSerie.replace(/\s+/g, '_')}`)}
+                            >
+                                <Printer className="h-4 w-4" /> Imprimir Série
+                            </Button>
+                        )}
                     </div>
                 </CardContent>
             </Card>
@@ -241,7 +379,7 @@ export default function GoodPracticesView() {
                                                         onClick={() => handlePrintCertificate(selection)} 
                                                         variant="default" 
                                                         className="h-9 text-[9px] font-black uppercase shadow-lg shadow-primary/20"
-                                                        disabled={isGenerating === selection.id}
+                                                        disabled={!!isGenerating}
                                                     >
                                                         {isGenerating === selection.id ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : <Printer className="h-3 w-3 mr-1.5" />}
                                                         Certificado
