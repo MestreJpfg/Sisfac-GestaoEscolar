@@ -9,6 +9,7 @@ import { ArrowLeft, Gamepad2, Play, BookOpen, Sparkles, Trophy } from 'lucide-re
 import AppFooter from '@/components/app-footer';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 const games = [
     {
@@ -110,4 +111,3 @@ export default function GamesHubPage() {
         </AuthGuard>
     );
 }
-
