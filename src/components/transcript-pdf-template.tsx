@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Input } from "./ui/input";
@@ -312,12 +313,15 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     const yearNum = parseInt(value);
                     if (!isNaN(yearNum)) {
                         for (let i = 0; i < newTrajectory.length; i++) {
-                            const diff = i - index;
-                            const calculatedYear = yearNum + diff;
-                            newTrajectory[i].anoCivil = String(calculatedYear);
-                            newTrajectory[i].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
-                            newTrajectory[i].municipioUF = 'Fortaleza/CE';
-                            if (!newTrajectory[i].resultado) newTrajectory[i].resultado = 'APROVADO';
+                            // Propagação APENAS retroativa conforme solicitado
+                            if (i <= index) {
+                                const diff = i - index;
+                                const calculatedYear = yearNum + diff;
+                                newTrajectory[i].anoCivil = String(calculatedYear);
+                                if (!newTrajectory[i].estabelecimento) newTrajectory[i].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
+                                if (!newTrajectory[i].municipioUF) newTrajectory[i].municipioUF = 'Fortaleza/CE';
+                                if (!newTrajectory[i].resultado) newTrajectory[i].resultado = 'APROVADO';
+                            }
                         }
                     }
                 }
@@ -333,7 +337,6 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             const year = traj?.anoCivil || new Date().getFullYear().toString();
             if (!newBoletim[year]) newBoletim[year] = { info: { serie }, notas: {} };
             
-            // Localiza a chave correta no boletim (seja ela padronizada ou importada)
             const yearNotas = newBoletim[year].notas;
             const existingKey = Object.keys(yearNotas).find(k => mapDbKeyToDiscipline(k) === disciplina) || normalizeAcademicString(disciplina);
             
@@ -352,9 +355,25 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             const anosSeries = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
             const disciplinasBase = ["Língua Portuguesa", "Matemática", "Ciências", "História", "Geografia", "Inglês", "Arte", "Educação Física", "Ensino Religioso"];
 
+            // Lógica Smart: Descobrir o perfil real do aluno com base nas notas que ele já possui
+            let totalSum = 0;
+            let totalCount = 0;
+            Object.values(newBoletim).forEach((yearData: any) => {
+                if (yearData?.notas) {
+                    Object.values(yearData.notas).forEach((n: any) => {
+                        if (n?.mediaFinal !== undefined && n?.mediaFinal !== null) {
+                            totalSum += n.mediaFinal;
+                            totalCount++;
+                        }
+                    });
+                }
+            });
+            const studentBaseAvg = totalCount > 0 ? totalSum / totalCount : 7.5;
+
             const getRandomWithStep = (min: number, max: number, step: number = 0.5) => {
                 const steps = Math.round((max - min) / step);
-                return (min + (Math.floor(Math.random() * (steps + 1)) * step)).toFixed(1).replace('.', ',');
+                const val = min + (Math.floor(Math.random() * (steps + 1)) * step);
+                return Math.min(10, Math.max(0, val)).toFixed(1).replace('.', ',');
             };
 
             anosSeries.forEach((serie, sIndex) => {
@@ -366,11 +385,9 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     const normKey = normalizeAcademicString(disciplina);
                     if (normKey === 'ingles' && sIndex < 5) return;
 
-                    // VERIFICAÇÃO CRÍTICA: Busca por qualquer chave que mapeie para esta disciplina
                     const yearNotas = newBoletim[year].notas;
                     const existingKey = Object.keys(yearNotas).find(k => mapDbKeyToDiscipline(k) === disciplina);
                     
-                    // Se encontrou uma chave existente e ela tem valor, NÃO SUBSTITUI
                     if (existingKey) {
                         const currentVal = yearNotas[existingKey].mediaFinal;
                         if (currentVal !== undefined && currentVal !== null && String(currentVal).trim() !== '') {
@@ -378,7 +395,6 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         }
                     }
 
-                    // Se não existe a chave ou está vazia, preenche na chave padronizada
                     const targetKey = existingKey || normKey;
                     if (!yearNotas[targetKey]) yearNotas[targetKey] = {};
 
@@ -387,7 +403,10 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         case 'weak': finalVal = getRandomWithStep(6.0, 7.5); break;
                         case 'average': finalVal = getRandomWithStep(8.0, 10.0); break;
                         case 'random': finalVal = getRandomWithStep(6.0, 10.0); break;
-                        case 'smart': finalVal = getRandomWithStep(7.0, 9.0); break;
+                        case 'smart': 
+                            // O perfil smart gera notas próximas à média real do aluno (+/- 0.7)
+                            finalVal = getRandomWithStep(studentBaseAvg - 0.7, studentBaseAvg + 0.7, 0.1); 
+                            break;
                     }
                     yearNotas[targetKey].mediaFinal = parseFloat(finalVal.replace(',', '.'));
                 });

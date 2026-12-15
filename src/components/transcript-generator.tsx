@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -160,7 +161,7 @@ export default function TranscriptGenerator() {
         if (existing) {
             handleSelectSavedTranscript(existing);
         } else {
-            const currentYear = new Date().getFullYear();
+            const currentYearNum = new Date().getFullYear();
             const anosSeriesTemplate = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
             
             const currentSerieNorm = (student.serie || '').trim().toUpperCase();
@@ -168,9 +169,10 @@ export default function TranscriptGenerator() {
 
             const trajectory = anosSeriesTemplate.map((serie, index) => {
                 let anoCivil = '';
-                if (serieIndex !== -1) {
+                // Preenchimento APENAS retroativo para evitar anos futuros inexistentes
+                if (serieIndex !== -1 && index <= serieIndex) {
                     const diff = index - serieIndex;
-                    anoCivil = String(currentYear + diff);
+                    anoCivil = String(currentYearNum + diff);
                 }
 
                 return {
