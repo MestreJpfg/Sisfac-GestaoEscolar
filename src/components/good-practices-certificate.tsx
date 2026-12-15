@@ -59,17 +59,18 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                 </div>
             </div>
 
-            {/* CAMPO DE IDENTIFICAÇÃO NO RODAPÉ (#ALUNO:) */}
-            {/* Ajustado para subir e cobrir o texto fixo #ALUNO: da imagem e aproximar da medalha FC */}
-            <div className="absolute bottom-[84px] right-[78px] w-[210px] text-left">
-                 <div className="bg-white px-2 py-0.5 inline-block">
-                    <p className="text-[13px] font-black uppercase text-gray-900 truncate tracking-tighter leading-none">
+            {/* CAMPO DE IDENTIFICAÇÃO NO RODAPÉ (ABAIXO DA MEDALHA) */}
+            {/* Alinhado horizontalmente com o nome da coordenadora (à esquerda) */}
+            {/* A máscara bg-white cobre o texto estático #ALUNO: que vem na imagem */}
+            <div className="absolute bottom-[78px] right-[82px] w-[205px] text-center">
+                 <div className="bg-white px-3 py-1 inline-block">
+                    <p className="text-[14px] font-black uppercase text-gray-900 truncate tracking-tighter leading-none">
                         {studentName}
                     </p>
                  </div>
             </div>
             
-            {/* MARCADOR DE RODAPÉ ADICIONAL (OPCIONAL/ESTÉTICO) */}
+            {/* MARCADOR DE RODAPÉ ADICIONAL (ESTÉTICO) */}
             <div className="absolute bottom-[20px] right-[80px]">
                 <p className="text-[7px] font-bold text-gray-400 uppercase tracking-widest opacity-50">
                     CERTIFICADO DE MÉRITO • {new Date().getFullYear()}
