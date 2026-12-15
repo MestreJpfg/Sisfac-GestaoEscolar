@@ -11,7 +11,7 @@ interface GoodPracticesCertificateProps {
 export default function GoodPracticesCertificate({ selection }: GoodPracticesCertificateProps) {
     if (!selection) return null;
 
-    // Normalize data for display
+    // Normalização dos dados para exibição
     const studentName = selection.studentName?.toUpperCase() || '';
     const serie = selection.serie?.toUpperCase() || '';
     const classe = selection.classe?.toUpperCase() || '';
@@ -23,155 +23,155 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
             className="bg-white text-black p-0 flex flex-col relative overflow-hidden" 
             style={{ width: '297mm', height: '210mm', boxSizing: 'border-box', fontFamily: "'Times New Roman', serif" }}
         >
-            {/* COMPLEX ORNATE BORDER SYSTEM */}
-            <div className="absolute inset-0 pointer-events-none z-50 p-4">
-                <div className="w-full h-full border-[12px] border-[#b2945b] relative shadow-inner">
-                    {/* Corner Ornaments */}
+            {/* SISTEMA DE MOLDURA ORNAMENTAL COMPLEXA */}
+            <div className="absolute inset-0 pointer-events-none z-50 p-6">
+                <div className="w-full h-full border-[16px] border-double border-[#b2945b] relative shadow-2xl">
+                    {/* Cantoneiras Vitorianas */}
                     {[0, 90, 180, 270].map((rot) => (
-                        <div key={rot} className="absolute w-32 h-32" style={{ 
-                            top: rot === 0 || rot === 270 ? -8 : 'auto',
-                            bottom: rot === 90 || rot === 180 ? -8 : 'auto',
-                            left: rot === 0 || rot === 90 ? -8 : 'auto',
-                            right: rot === 180 || rot === 270 ? -8 : 'auto',
+                        <div key={rot} className="absolute w-40 h-40" style={{ 
+                            top: rot === 0 || rot === 270 ? -12 : 'auto',
+                            bottom: rot === 90 || rot === 180 ? -12 : 'auto',
+                            left: rot === 0 || rot === 90 ? -12 : 'auto',
+                            right: rot === 180 || rot === 270 ? -12 : 'auto',
                             transform: `rotate(${rot}deg)`,
                             color: '#b2945b'
                         }}>
                              <svg viewBox="0 0 100 100" fill="currentColor">
-                                <path d="M0 0 L 100 0 L 100 5 L 15 5 L 15 100 L 0 100 Z" opacity="0.3" />
-                                <path d="M0 0 C 40 0, 0 40, 0 80 L 12 80 C 12 40, 40 12, 80 12 L 80 0 Z" />
-                                <circle cx="20" cy="20" r="6" />
-                                <path d="M30 5 L 60 5 L 60 10 L 30 10 Z" />
-                                <path d="M5 30 L 5 60 L 10 60 L 10 30 Z" />
+                                <path d="M0 0 L 100 0 L 100 4 L 12 4 L 12 100 L 0 100 Z" />
+                                <path d="M18 18 C 50 18, 18 50, 18 85 L 24 85 C 24 50, 50 24, 85 24 L 85 18 Z" opacity="0.6" />
+                                <circle cx="10" cy="10" r="4" />
+                                <rect x="30" y="8" width="40" height="2" />
+                                <rect x="8" y="30" width="2" height="40" />
                              </svg>
                         </div>
                     ))}
                     
-                    {/* Inner Decorative Line */}
-                    <div className="absolute inset-3 border border-[#b2945b]/40"></div>
+                    {/* Linha Decorativa Interna */}
+                    <div className="absolute inset-4 border border-[#b2945b]/30"></div>
                 </div>
             </div>
 
-            {/* Background Watermark Patterns */}
-            <div className="absolute top-[40%] left-[8%] w-[400px] h-[400px] opacity-[0.04] pointer-events-none text-[#b2945b]">
-                <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="0.2">
-                    {Array.from({length: 12}).map((_, i) => (
-                        <circle key={i} cx="50" cy="50" r={10 + i * 4} strokeDasharray="1,2" />
+            {/* MARCAS D'ÁGUA E PADRÕES DE FUNDO */}
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] opacity-[0.03] pointer-events-none text-[#b2945b]">
+                <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="0.1">
+                    <circle cx="50" cy="50" r="45" />
+                    <circle cx="50" cy="50" r="40" strokeDasharray="1,2" />
+                    {Array.from({length: 36}).map((_, i) => (
+                        <line key={i} x1="50" y1="50" x2="50" y2="5" transform={`rotate(${i * 10} 50 50)`} />
                     ))}
                 </svg>
             </div>
-            <div className="absolute bottom-[5%] right-[20%] w-[500px] h-[500px] opacity-[0.06] pointer-events-none text-[#b2945b]">
-                <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="0.1">
-                   {Array.from({length: 15}).map((_, i) => (
-                       <line key={i} x1="0" y1={i*7} x2="100" y2={i*7} transform="rotate(-45 50 50)" />
-                   ))}
-                </svg>
-            </div>
 
-            <div className="relative z-10 flex flex-col h-full px-28 py-24">
-                {/* Header Section */}
-                <header className="flex justify-between items-start w-full mb-8">
-                    {/* Left: Fortaleza Logo */}
-                    <div className="flex flex-col items-center w-32">
-                        <img src="/logoyuri.png" alt="Prefeitura de Fortaleza" width="100" className="object-contain" crossOrigin="anonymous" />
-                        <div className="mt-2 text-center">
-                            <p className="text-[14px] font-bold uppercase tracking-[0.2em] leading-none">Fortaleza</p>
-                            <p className="text-[8px] font-medium tracking-[0.1em]">PREFEITURA</p>
-                            <p className="text-[11px] font-bold mt-0.5">Educação</p>
+            <div className="relative z-10 flex flex-col h-full px-24 py-20">
+                {/* CABEÇALHO INSTITUCIONAL */}
+                <header className="flex justify-between items-start w-full mb-10">
+                    {/* Brasão da Prefeitura */}
+                    <div className="flex flex-col items-center w-40">
+                        <img src="/logoyuri.png" alt="Prefeitura" width="110" className="object-contain" crossOrigin="anonymous" />
+                        <div className="mt-3 text-center">
+                            <p className="text-[16px] font-black uppercase tracking-[0.25em] leading-none text-gray-800">Fortaleza</p>
+                            <p className="text-[9px] font-bold tracking-[0.15em] text-gray-500">PREFEITURA</p>
+                            <p className="text-[12px] font-black mt-1 text-[#00857F]">EDUCAÇÃO</p>
                         </div>
                     </div>
 
-                    {/* Center: Motif and Title */}
-                    <div className="flex flex-col items-center flex-1">
-                        {/* Floral Decoration */}
-                        <div className="mb-6 scale-125 opacity-90">
-                            <svg width="120" height="40" viewBox="0 0 120 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <circle cx="60" cy="20" r="10" fill="#e6b800" />
-                                <circle cx="60" cy="20" r="7" fill="#ffd700" />
-                                <path d="M40 25 Q 60 5 80 25" stroke="#b2945b" strokeWidth="1.5" strokeLinecap="round" />
-                                <circle cx="45" cy="30" r="3" fill="#666" fillOpacity="0.4" />
-                                <circle cx="75" cy="30" r="3" fill="#666" fillOpacity="0.4" />
-                                <path d="M55 20 L 65 20 M 60 15 L 60 25" stroke="white" strokeWidth="1" />
+                    {/* Elemento Decorativo Central e Título */}
+                    <div className="flex flex-col items-center flex-1 pt-4">
+                        <div className="mb-6 scale-150 opacity-80">
+                            <svg width="100" height="30" viewBox="0 0 100 30" fill="none">
+                                <path d="M10 20 Q 50 0 90 20" stroke="#b2945b" strokeWidth="1" fill="none" />
+                                <circle cx="50" cy="15" r="6" fill="#b2945b" />
+                                <path d="M40 15 L 60 15 M 50 5 L 50 25" stroke="white" strokeWidth="0.5" />
+                                <path d="M20 25 L 30 20 M 80 25 L 70 20" stroke="#b2945b" strokeWidth="0.5" />
                             </svg>
                         </div>
-                        <h1 className="text-[42px] font-serif text-[#b2945b] font-black tracking-wider drop-shadow-sm uppercase italic">
+                        <h1 className="text-[48px] font-serif text-[#b2945b] font-black tracking-widest uppercase italic drop-shadow-sm">
                             MEDALHA DE BOAS PRÁTICAS
                         </h1>
                     </div>
 
-                    {/* Right: FC Shield Logo */}
-                    <div className="w-32 flex justify-end">
-                        <div className="relative w-22 h-28 bg-[#00a651] rounded-b-[40%] rounded-t-lg border-2 border-black flex flex-col items-center justify-center shadow-xl">
-                            <div className="text-[6px] text-white font-black text-center leading-tight mb-3 px-1 uppercase tracking-tighter">
-                                Escola Municipal Profª<br/>Fernanda Mª de Alencar Colares
+                    {/* Escudo FC da Escola */}
+                    <div className="w-40 flex justify-end pt-2">
+                        <div className="relative w-24 h-32 bg-[#00a651] rounded-b-[45%] rounded-t-sm border-2 border-black flex flex-col items-center justify-center shadow-2xl">
+                            <div className="text-[7px] text-white font-black text-center leading-tight mb-4 px-1 uppercase tracking-tighter">
+                                ESCOLA MUNICIPAL PROFª<br/>FERNANDA MARIA COLARES
                             </div>
-                            <div className="text-5xl font-black text-white tracking-tighter">FC</div>
+                            <div className="text-6xl font-black text-white tracking-tighter leading-none">FC</div>
+                            <div className="absolute -bottom-1 w-12 h-1 bg-yellow-500 rounded-full"></div>
                         </div>
                     </div>
                 </header>
 
-                {/* Recognition Statement */}
-                <main className="flex-grow flex flex-col items-center justify-center text-center px-6">
-                    <p className="text-[28px] leading-[1.8] text-gray-800 tracking-wide font-serif uppercase max-w-[95%]">
-                        A ESCOLA PROFESSORA FERNANDA Mª DE ALENCAR COLARES TEM A HONRA DE HOMENAGEAR A (O) ESTUDANTE <strong className="text-black font-black underline decoration-[#b2945b] underline-offset-8 decoration-2">{studentName}</strong>, DO <strong className="text-black font-black">{serie} {classe} {turno}</strong> COM A <span className="text-[#b2945b] font-black">MEDALHA DE BOAS PRÁTICAS</span> EM RECONHECIMENTO À SUA MUDANÇA SIGNIFICATIVA E POSITIVA, CONTRIBUINDO PARA A MELHORIA DA ESCOLA.
+                {/* CORPO DO TEXTO SOLENE */}
+                <main className="flex-grow flex flex-col items-center justify-center text-center px-10">
+                    <p className="text-[32px] leading-[1.8] text-gray-900 tracking-wide font-serif uppercase max-w-[90%]">
+                        A ESCOLA PROFESSORA FERNANDA Mª DE ALENCAR COLARES TEM A HONRA DE HOMENAGEAR A (O) ESTUDANTE <br/>
+                        <strong className="text-black font-black underline decoration-[#b2945b] underline-offset-[12px] decoration-4 px-4">{studentName}</strong>, <br/>
+                        DO <strong className="text-black font-black">{serie} {classe} {turno}</strong> COM A <br/>
+                        <span className="text-[#b2945b] font-black text-[36px]">MEDALHA DE BOAS PRÁTICAS</span> <br/>
+                        EM RECONHECIMENTO À SUA MUDANÇA SIGNIFICATIVA E POSITIVA, <br/>
+                        CONTRIBUINDO PARA A MELHORIA DA ESCOLA.
                     </p>
                 </main>
 
-                {/* Footer Section */}
-                <footer className="flex justify-between items-end w-full mt-auto pt-8">
-                    {/* Signatures Panel */}
-                    <div className="flex flex-col gap-12 pl-10 pb-4">
+                {/* RODAPÉ COM ASSINATURAS E SELO DOURADO */}
+                <footer className="flex justify-between items-end w-full mt-auto pt-4">
+                    {/* Painel de Assinaturas */}
+                    <div className="flex flex-col gap-14 pl-12 pb-6">
                         <div className="flex flex-col items-center">
-                            <p className="font-dancing-script text-4xl text-[#3b5998] mb-[-12px] opacity-90 scale-x-110 tracking-tight">Jamile Moura Almeida</p>
-                            <div className="w-64 border-t-2 border-black pt-1">
-                                <p className="text-[12px] font-black text-center uppercase tracking-[0.3em] text-gray-700">Diretora</p>
+                            <p className="font-dancing-script text-5xl text-[#1a365d] mb-[-15px] opacity-90 scale-x-110 tracking-tighter">Jamile Moura Almeida</p>
+                            <div className="w-72 border-t-2 border-black pt-1.5">
+                                <p className="text-[14px] font-black text-center uppercase tracking-[0.4em] text-gray-700">Diretora</p>
                             </div>
                         </div>
                         <div className="flex flex-col items-center">
-                            <div className="h-10 w-44 flex items-center justify-center mb-[-12px] opacity-75">
-                                <img src="/assinatura.png" alt="Signature" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
+                            <div className="h-12 w-48 flex items-center justify-center mb-[-15px] opacity-80">
+                                <img src="/assinatura.png" alt="Assinatura" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
                             </div>
-                            <div className="w-64 border-t-2 border-black pt-1">
-                                <p className="text-[12px] font-black text-center uppercase tracking-[0.3em] text-gray-700">Coordenadora</p>
+                            <div className="w-72 border-t-2 border-black pt-1.5">
+                                <p className="text-[14px] font-black text-center uppercase tracking-[0.4em] text-gray-700">Coordenadora</p>
                             </div>
                         </div>
                     </div>
 
-                    {/* Medal Seal and Name Tag */}
-                    <div className="flex flex-col items-center pr-10">
-                        {/* The Gold Medal Seal */}
-                        <div className="relative w-48 h-48 flex items-center justify-center">
-                            {/* Outer Gold Disk with ribbons */}
-                            <div className="absolute inset-0 bg-gradient-to-br from-[#b2945b] via-[#f7e4a1] to-[#8c6d31] rounded-full shadow-2xl border-2 border-white/20"></div>
+                    {/* Selo de Ouro e Identificador */}
+                    <div className="flex flex-col items-center pr-12">
+                        {/* A Medalha Dourada com Ribbons */}
+                        <div className="relative w-56 h-56 flex items-center justify-center">
+                            {/* Ribbons (Fitas) */}
+                            <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 w-44 h-24 -z-10 flex gap-10">
+                                <div className="w-16 h-full bg-[#b2945b] skew-x-12 origin-top border-x-2 border-[#8c6d31] shadow-lg"></div>
+                                <div className="w-16 h-full bg-[#b2945b] -skew-x-12 origin-top border-x-2 border-[#8c6d31] shadow-lg"></div>
+                            </div>
+
+                            {/* Disco de Ouro Principal */}
+                            <div className="absolute inset-0 bg-gradient-to-br from-[#b2945b] via-[#fdf2c4] via-[#b2945b] to-[#8c6d31] rounded-full shadow-[0_10px_30px_rgba(0,0,0,0.3)] border-2 border-white/30 p-1">
+                                <div className="w-full h-full rounded-full border-4 border-double border-white/20"></div>
+                            </div>
                             
-                            {/* Ribbon Decorations */}
-                            <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 w-36 h-20 -z-10 flex gap-6">
-                                <div className="w-14 h-full bg-[#b2945b] skew-x-12 origin-top border-x border-[#8c6d31]"></div>
-                                <div className="w-14 h-full bg-[#b2945b] -skew-x-12 origin-top border-x border-[#8c6d31]"></div>
-                            </div>
-
-                            {/* Inner Disk Details */}
-                            <div className="absolute inset-2 rounded-full border-[1px] border-[#8c6d31]/50 border-dashed"></div>
-                            <div className="absolute inset-4 rounded-full border-4 border-white/30 border-double"></div>
-
-                            {/* Seal Center Content */}
-                            <div className="z-10 flex flex-col items-center text-center px-4">
-                                <div className="text-[9px] font-black text-[#6d511a] uppercase leading-tight mb-3 tracking-tighter">
-                                    Medalha de Boas Práticas
+                            {/* Conteúdo do Selo */}
+                            <div className="z-10 flex flex-col items-center text-center px-6">
+                                <div className="text-[10px] font-black text-[#5e4215] uppercase leading-tight mb-4 tracking-tighter">
+                                    Honra ao Mérito<br/>Escolar
                                 </div>
-                                {/* Miniature School Shield */}
-                                <div className="w-16 h-20 bg-[#00a651] rounded-b-[40%] rounded-t-sm border-[1.5px] border-white shadow-lg flex flex-col items-center justify-center p-0.5">
-                                    <div className="text-[4px] text-white font-black leading-none mb-1.5 uppercase px-0.5">
-                                        Escola Municipal Profª<br/>Fernanda Mª Colares
-                                    </div>
-                                    <div className="text-2xl font-black text-white tracking-tighter">FC</div>
+                                {/* Mini Escudo Verde */}
+                                <div className="w-16 h-20 bg-[#00a651] rounded-b-[40%] rounded-t-sm border-2 border-white shadow-xl flex flex-col items-center justify-center p-1">
+                                    <div className="text-3xl font-black text-white tracking-tighter">FC</div>
                                 </div>
-                                <div className="text-[12px] font-black text-[#6d511a] mt-3 tracking-widest">{currentYear}</div>
+                                <div className="text-[16px] font-black text-[#5e4215] mt-4 tracking-[0.3em] border-t border-[#5e4215]/30 pt-1">{currentYear}</div>
                             </div>
+                            
+                            {/* Brilho do Selo */}
+                            <div className="absolute top-4 left-4 w-12 h-12 bg-white/20 rounded-full blur-xl"></div>
                         </div>
                         
-                        {/* Repeat Name as Reference */}
-                        <div className="mt-10 text-[14px] font-serif font-black italic text-gray-500 tracking-widest uppercase">
-                             #{studentName}:
+                        {/* Rodapé Institucional Integrado */}
+                        <div className="mt-14 w-full flex flex-col items-center">
+                             <div className="flex w-64 h-1 mb-2">
+                                <div className="h-full w-[80%] bg-[#00857F]"></div>
+                                <div className="h-full w-[20%] bg-[#F38A00]"></div>
+                             </div>
+                             <p className="text-[10px] font-black text-gray-400 tracking-widest uppercase">Secretaria Municipal de Educação</p>
                         </div>
                     </div>
                 </footer>
