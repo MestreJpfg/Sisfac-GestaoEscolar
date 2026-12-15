@@ -30,14 +30,14 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                 src="/background-certificado.jpg" 
                 alt="Background Certificado" 
                 className="absolute inset-0 w-full h-full object-fill"
+                style={{ width: '297mm', height: '210mm' }}
                 crossOrigin="anonymous"
             />
 
             {/* ÁREA DE TEXTO PRINCIPAL (CENTRALIZADA) */}
-            {/* Definimos limites verticais estritos (top 28% e bottom 38%) para evitar logos e assinaturas */}
-            <div className="absolute inset-x-0 top-[28%] bottom-[38%] flex flex-col items-center justify-center text-center px-44">
+            <div className="absolute inset-x-0 top-[28%] bottom-[42%] flex flex-col items-center justify-center text-center px-44">
                 <div className="w-full space-y-4">
-                    <p className="text-[20px] text-gray-800 tracking-wide uppercase leading-snug font-serif font-medium">
+                    <p className="text-[18px] text-gray-800 tracking-wide uppercase leading-snug font-serif font-medium">
                         A ESCOLA PROFESSORA FERNANDA Mª DE<br/>
                         ALENCAR COLARES TEM A HONRA DE<br/>
                         HOMENAGEAR A (O) ESTUDANTE
@@ -45,14 +45,14 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
 
                     <div className="py-2">
                         <h2 
-                            className="text-[62px] text-black font-dancing-script leading-none" 
+                            className="text-[54px] text-black font-dancing-script leading-none" 
                             style={{ fontFamily: 'var(--font-dancing-script), cursive' }}
                         >
                             {studentName}
                         </h2>
                     </div>
 
-                    <p className="text-[20px] text-gray-800 tracking-wide uppercase leading-snug font-serif font-medium">
+                    <p className="text-[18px] text-gray-800 tracking-wide uppercase leading-snug font-serif font-medium">
                         DO <strong className="font-black">{serie} {classe} {turno}</strong> EM RECONHECIMENTO<br/>
                         À SUA MUDANÇA SIGNIFICATIVA E POSITIVA
                     </p>
@@ -60,20 +60,25 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
             </div>
 
             {/* CAMPO DE IDENTIFICAÇÃO NO RODAPÉ (ABAIXO DA MEDALHA) */}
-            {/* Alinhado horizontalmente com o nome da coordenadora (à esquerda) */}
-            {/* A máscara bg-white cobre o texto estático #ALUNO: que vem na imagem */}
-            <div className="absolute bottom-[78px] right-[82px] w-[205px] text-center">
-                 <div className="bg-white px-3 py-1 inline-block">
-                    <p className="text-[14px] font-black uppercase text-gray-900 truncate tracking-tighter leading-none">
+            {/* Alinhado horizontalmente com a linha da Coordenadora à esquerda */}
+            {/* A máscara bg-white cobre o texto estático "#ALUNO:" que pode vir no BG */}
+            <div className="absolute bottom-[48px] right-[75px] w-[220px] text-center">
+                 <div className="bg-white px-2 py-1 inline-block">
+                    <p className="text-[12px] font-black uppercase text-gray-900 truncate tracking-tight leading-none">
                         {studentName}
+                    </p>
+                 </div>
+                 <div className="mt-1">
+                    <p className="text-[8px] font-black uppercase text-gray-400 tracking-widest">
+                        Estudante Homenageado
                     </p>
                  </div>
             </div>
             
             {/* MARCADOR DE RODAPÉ ADICIONAL (ESTÉTICO) */}
-            <div className="absolute bottom-[20px] right-[80px]">
-                <p className="text-[7px] font-bold text-gray-400 uppercase tracking-widest opacity-50">
-                    CERTIFICADO DE MÉRITO • {new Date().getFullYear()}
+            <div className="absolute bottom-[15px] right-[40px]">
+                <p className="text-[6px] font-bold text-gray-300 uppercase tracking-widest opacity-40">
+                    CERTIFICADO DE MÉRITO • SISFAC • {new Date().getFullYear()}
                 </p>
             </div>
         </div>
