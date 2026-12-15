@@ -309,11 +309,10 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                 } else if (value.length === 4) {
                     const yearNum = parseInt(value);
                     if (!isNaN(yearNum)) {
-                        // PROPAGAÇÃO UNIVERSAL: Preenche TODOS os anos baseados neste
+                        // PROPAGAÇÃO UNIVERSAL
                         for (let i = 0; i < newTrajectory.length; i++) {
                             const diff = i - index;
                             const calculatedYear = yearNum + diff;
-                            
                             newTrajectory[i].anoCivil = String(calculatedYear);
                             newTrajectory[i].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
                             newTrajectory[i].municipioUF = 'Fortaleza/CE';
@@ -322,7 +321,6 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     }
                 }
             }
-            
             return { ...prev, trajectoryData: newTrajectory };
         });
     }, [onStudentChange]);
@@ -371,9 +369,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         case 'weak': finalVal = getRandomWithStep(6.0, 7.5); break;
                         case 'average': finalVal = getRandomWithStep(8.0, 10.0); break;
                         case 'random': finalVal = getRandomWithStep(6.0, 10.0); break;
-                        case 'smart': 
-                            finalVal = getRandomWithStep(7.0, 9.0);
-                            break;
+                        case 'smart': finalVal = getRandomWithStep(7.0, 9.0); break;
                     }
                     newBoletim[year].notas[normKey].mediaFinal = parseFloat(finalVal.replace(',', '.'));
                 });
@@ -381,6 +377,11 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             return { ...prev, boletim: newBoletim };
         });
     }, [onStudentChange, onIaAction]);
+
+    const conclusionYear = useMemo(() => {
+        const ninthYear = student.trajectoryData?.find((t: any) => t.anoSerie === '9º ANO');
+        return ninthYear?.anoCivil || '____';
+    }, [student.trajectoryData]);
 
     return (
         <div id="transcript-page" className="bg-white text-black font-sans shadow-md" style={{ width: '210mm', height: '297mm', padding: '10mm 15mm', boxSizing: 'border-box' }}>
@@ -420,6 +421,26 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         canUndo={canUndo}
                     />
                 </section>
+
+                <section className="mt-2 space-y-2 border-t border-black pt-2">
+                    <div className="text-[8px] leading-tight">
+                        <p className="font-black uppercase mb-1">Observações:</p>
+                        <p className="text-gray-700 italic">
+                            O rendimento escolar e a frequência foram apurados conforme o regimento escolar interno e a legislação vigente (LDB 9.394/96). 
+                            Este documento oficial exprime o histórico fidedigno do discente nesta instituição. Frequência global: 100%.
+                        </p>
+                    </div>
+                    <div className="bg-gray-50 p-2 border border-black rounded-sm">
+                        <p className="text-[8px] font-black uppercase mb-1 text-center">Certificação de Conclusão de Estudos</p>
+                        <p className="text-[9px] text-justify leading-snug">
+                            Certificamos que o(a) aluno(a) acima nominado(a) 
+                            <strong className="uppercase"> concluiu o Ensino Fundamental </strong> 
+                            no ano civil de <strong> {conclusionYear} </strong>, conforme a legislação de ensino em vigor, estando 
+                            <span className="font-black uppercase"> apto(a) a prosseguir seus estudos no Ensino Médio</span>.
+                        </p>
+                    </div>
+                </section>
+
                 <footer className="flex flex-col items-center justify-center text-center pt-1 mt-auto text-[8px]">
                     <p className="text-[9px] font-bold mb-4">Fortaleza, {formattedDate}.</p>
                     <div className="w-full max-w-[180px] mx-auto text-center">

@@ -1,8 +1,7 @@
-
 'use client'; // Adicionado para permitir o uso de hooks e providers no cliente
 
 import type { Metadata } from 'next';
-import { Inter, Poppins } from 'next/font/google';
+import { Inter, Poppins, Dancing_Script } from 'next/font/google';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import GoogleAnalytics from '@/components/google-analytics';
@@ -20,13 +19,10 @@ const poppins = Poppins({
   variable: '--font-poppins',
 });
 
-// A metadata não pode ser exportada de um client component,
-// mas manteremos a estrutura para referência futura ou migração.
-// export const metadata: Metadata = {
-//   title: 'Gestão de Alunos',
-//   description: 'Upload e visualização de arquivos para gestão de alunos',
-//   manifest: '/manifest.webmanifest'
-// };
+const dancingScript = Dancing_Script({
+  subsets: ['latin'],
+  variable: '--font-dancing-script',
+});
 
 export default function RootLayout({
   children,
@@ -34,7 +30,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${poppins.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${poppins.variable} ${dancingScript.variable}`} suppressHydrationWarning>
       <head>
         <title>Gestão de Alunos</title>
         <meta name="description" content="Upload e visualização de arquivos para gestão de alunos" />

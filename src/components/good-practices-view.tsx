@@ -329,10 +329,15 @@ export default function GoodPracticesView() {
                 
                 await new Promise<void>(resolve => {
                     reactRoot.render(<GoodPracticesCertificate selection={selections[i]} />);
-                    setTimeout(resolve, 800);
+                    setTimeout(resolve, 1200); // Maior tempo para garantir renderização de fontes e imagens
                 });
 
-                const canvas = await html2canvas(container, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+                const canvas = await html2canvas(container, { 
+                    scale: 2, 
+                    useCORS: true, 
+                    backgroundColor: '#ffffff',
+                    logging: false 
+                });
                 const imgData = canvas.toDataURL('image/jpeg', 0.95);
                 
                 if (i > 0) pdf.addPage();
@@ -364,10 +369,15 @@ export default function GoodPracticesView() {
             const reactRoot = await import('react-dom/client').then(m => m.createRoot(container));
             await new Promise<void>(resolve => {
                 reactRoot.render(<GoodPracticesCertificate selection={selection} />);
-                setTimeout(resolve, 800);
+                setTimeout(resolve, 1000);
             });
 
-            const canvas = await html2canvas(container, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+            const canvas = await html2canvas(container, { 
+                scale: 2, 
+                useCORS: true, 
+                backgroundColor: '#ffffff',
+                logging: false 
+            });
             const imgData = canvas.toDataURL('image/jpeg', 0.98);
             const pdf = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
             pdf.addImage(imgData, 'JPEG', 0, 0, 297, 210);
