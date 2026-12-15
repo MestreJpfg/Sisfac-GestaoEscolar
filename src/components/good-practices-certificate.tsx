@@ -25,7 +25,7 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
             className="bg-white text-black p-0 flex flex-col relative overflow-hidden" 
             style={{ width: '297mm', height: '210mm', boxSizing: 'border-box' }}
         >
-            {/* IMAGEM DE FUNDO OFICIAL - Garante preenchimento total sem bordas brancas extras */}
+            {/* IMAGEM DE FUNDO OFICIAL */}
             <img 
                 src="/background-certificado.jpg" 
                 alt="Background Certificado" 
@@ -59,19 +59,12 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                 </div>
             </div>
 
-            {/* CAMPO DE IDENTIFICAÇÃO ABAIXO DA MEDALHA */}
-            {/* Subimos a posição de 48px para 82px para aproximar do brasão e afastar do rodapé */}
-            <div className="absolute bottom-[82px] right-[75px] w-[220px] text-center">
-                 <div className="bg-white px-3 py-1 inline-block shadow-sm">
-                    <p className="text-[13px] font-black uppercase text-gray-900 truncate tracking-tight leading-none">
-                        {studentName}
-                    </p>
-                 </div>
-                 <div className="mt-1.5">
-                    <p className="text-[8px] font-black uppercase text-gray-400 tracking-[0.2em] opacity-80">
-                        Estudante Homenageado
-                    </p>
-                 </div>
+            {/* NOME DO ALUNO ABAIXO DA MEDALHA */}
+            {/* Posicionado sem máscaras, com tipografia preta nítida para contraste máximo */}
+            <div className="absolute bottom-[115px] right-[75px] w-[220px] text-center z-30">
+                <p className="text-[15px] font-black uppercase text-black tracking-tight leading-tight">
+                    {studentName}
+                </p>
             </div>
             
             {/* MARCADOR DE RODAPÉ ADICIONAL (ESTÉTICO) */}
