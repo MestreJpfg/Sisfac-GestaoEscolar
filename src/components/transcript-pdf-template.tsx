@@ -16,6 +16,7 @@ interface TranscriptPDFTemplateProps {
     student: any | null;
     isEditing?: boolean;
     onStudentChange?: React.Dispatch<React.SetStateAction<any>>;
+    onIaAction?: () => void; // Callback para tirar snapshot antes da IA
 }
 
 const DetailItem = ({ label, value, isEditing, field, onUpdate }: { label: string, value: any, isEditing?: boolean, field: string, onUpdate: (field: string, val: string) => void }) => {
@@ -56,7 +57,6 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
     const disciplinasBase = [
         "Língua Portuguesa", "Matemática", "Ciências", "História", "Geografia", "Inglês", "Arte", "Educação Física", "Ensino Religioso"
     ];
-    
     const anosSeries = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
 
     const getNormalizedRow = (dbKey: string): string | null => {
@@ -85,7 +85,6 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
         anosSeries.forEach(serie => {
             const trajectoryRow = student.trajectoryData?.find((t: any) => t.anoSerie === serie);
             const yearKey = trajectoryRow?.anoCivil;
-            
             if (yearKey && student.boletim?.[yearKey]?.notas) {
                 const yearNotas = student.boletim[yearKey].notas;
                 Object.keys(yearNotas).forEach(dbKey => {
@@ -100,7 +99,6 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                 });
             }
         });
-
         return matrix;
     }, [student, disciplinasBase, anosSeries]);
 
@@ -121,7 +119,6 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                 </TooltipTrigger>
                                 <TooltipContent><p>Notas 6,0-7,5 (Apenas campos vazios)</p></TooltipContent>
                             </Tooltip>
-
                             <Tooltip>
                                 <TooltipTrigger asChild>
                                     <Button size="sm" variant="outline" className="h-7 text-[8px] font-bold uppercase px-2 bg-white border-green-200 text-green-700 hover:bg-green-50" onClick={() => onSmartFill?.('average')}>
@@ -130,7 +127,6 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                 </TooltipTrigger>
                                 <TooltipContent><p>Notas 8,0-10,0 (Apenas campos vazios)</p></TooltipContent>
                             </Tooltip>
-
                             <Tooltip>
                                 <TooltipTrigger asChild>
                                     <Button size="sm" variant="outline" className="h-7 text-[8px] font-bold uppercase px-2 bg-white border-purple-200 text-purple-700 hover:bg-purple-50" onClick={() => onSmartFill?.('random')}>
@@ -139,7 +135,6 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                 </TooltipTrigger>
                                 <TooltipContent><p>Notas 6,0-10,0 (Apenas campos vazios)</p></TooltipContent>
                             </Tooltip>
-
                             <Tooltip>
                                 <TooltipTrigger asChild>
                                     <Button size="sm" variant="outline" className="h-7 text-[8px] font-bold uppercase px-2 bg-blue-600 text-white hover:bg-blue-700 border-none" onClick={() => onSmartFill?.('smart')}>
@@ -199,20 +194,13 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
 
     const handleInputChange = (index: number, field: string, value: string) => {
         onTrajectoryChange?.(index, field, value);
-
         if (value.length > 1) {
             let filteredSuggestions: string[] = [];
             const searchLower = value.toLowerCase();
             if (field === 'municipioUF') {
-                filteredSuggestions = municipios
-                    .map(m => `${m.nome}/${m.uf}`)
-                    .filter(m => m.toLowerCase().includes(searchLower))
-                    .slice(0, 5);
+                filteredSuggestions = municipios.map(m => `${m.nome}/${m.uf}`).filter(m => m.toLowerCase().includes(searchLower)).slice(0, 5);
             } else if (field === 'estabelecimento') {
-                filteredSuggestions = escolasData.escolas
-                    .map(e => e.nome)
-                    .filter(s => s.toLowerCase().includes(searchLower))
-                    .slice(0, 8);
+                filteredSuggestions = escolasData.escolas.map(e => e.nome).filter(s => s.toLowerCase().includes(searchLower)).slice(0, 8);
             }
             setSuggestions(filteredSuggestions);
             setActiveAutocomplete({ index, field });
@@ -256,44 +244,25 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
                                             onFocus={() => {
                                                 if(field === 'municipioUF' || field === 'estabelecimento') {
                                                     const currentVal = row[field as keyof typeof row] || '';
-                                                    if(currentVal.length > 1) {
-                                                        handleInputChange(index, field, currentVal);
-                                                    } else {
-                                                        setActiveAutocomplete({index, field});
-                                                    }
+                                                    if(currentVal.length > 1) handleInputChange(index, field, currentVal);
+                                                    else setActiveAutocomplete({index, field});
                                                 }
                                             }}
-                                            onBlur={() => {
-                                                setTimeout(() => setActiveAutocomplete(null), 200);
-                                            }}
+                                            onBlur={() => setTimeout(() => setActiveAutocomplete(null), 200)}
                                             disabled={field === 'anoSerie'}
                                         />
                                         {activeAutocomplete?.index === index && activeAutocomplete?.field === field && suggestions.length > 0 && (
                                             <Card className="absolute z-50 w-72 shadow-2xl mt-1 left-0 border-primary/20 bg-white">
                                                 <CardContent className="p-1 max-h-48 overflow-y-auto">
                                                     {suggestions.map(suggestion => (
-                                                        <div
-                                                            key={suggestion}
-                                                            className="p-2.5 text-[9px] font-black text-blue-900 uppercase hover:bg-primary/5 cursor-pointer text-left border-b last:border-0 truncate"
-                                                            onMouseDown={(e) => {
-                                                                e.preventDefault();
-                                                                handleSelectSuggestion(index, field, suggestion);
-                                                            }}
-                                                        >
-                                                            {suggestion}
-                                                        </div>
+                                                        <div key={suggestion} className="p-2.5 text-[9px] font-black text-blue-900 uppercase hover:bg-primary/5 cursor-pointer text-left border-b last:border-0 truncate" onMouseDown={(e) => { e.preventDefault(); handleSelectSuggestion(index, field, suggestion); }}>{suggestion}</div>
                                                     ))}
                                                 </CardContent>
                                             </Card>
                                         )}
                                     </>
                                 ) : ( 
-                                    <div className={cn(
-                                        "p-0.5 font-bold uppercase text-[8px] leading-tight",
-                                        (field === 'estabelecimento' || field === 'municipioUF') ? 'text-left px-1.5' : 'text-center'
-                                    )}>
-                                        {row[field as keyof typeof row] || '-'}
-                                    </div> 
+                                    <div className={cn("p-0.5 font-bold uppercase text-[8px] leading-tight", (field === 'estabelecimento' || field === 'municipioUF') ? 'text-left px-1.5' : 'text-center')}>{row[field as keyof typeof row] || '-'}</div> 
                                 )}
                             </td>
                         ))}
@@ -305,138 +274,83 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
 });
 TrajectoryTable.displayName = 'TrajectoryTable';
 
-export default function TranscriptPDFTemplate({ student, isEditing = false, onStudentChange }: TranscriptPDFTemplateProps) {
+export default function TranscriptPDFTemplate({ student, isEditing = false, onStudentChange, onIaAction }: TranscriptPDFTemplateProps) {
     if (!student) return null;
 
     const today = new Date();
     const formattedDate = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).format(today);
     
-    const ninthGradeRow = student.trajectoryData?.find((row: any) => row.anoSerie === '9º ANO');
-    const isNinthGradeApproved = ninthGradeRow?.resultado?.toLowerCase() === 'aprovado';
-
     const handleUpdateField = useCallback((field: string, val: string) => {
         let processedVal = val;
         if (field === 'data_nascimento') {
-            processedVal = processedVal.replace(/\D/g, '')
-                        .replace(/(\d{2})(\d)/, '$1/$2')
-                        .replace(/(\d{2})\/(\d{2})(\d)/, '$1/$2/$3')
-                        .slice(0, 10);
+            processedVal = processedVal.replace(/\D/g, '').replace(/(\d{2})(\d)/, '$1/$2').replace(/(\d{2})\/(\d{2})(\d)/, '$1/$2/$3').slice(0, 10);
         }
-        
-        onStudentChange?.((prev: any) => {
-            if (!prev) return prev;
-            return { ...prev, [field]: processedVal };
-        });
+        onStudentChange?.((prev: any) => ({ ...prev, [field]: processedVal }));
     }, [onStudentChange]);
 
     const handleTrajectoryChange = useCallback((index: number, field: string, value: string) => {
         onStudentChange?.((prev: any) => {
-            if (!prev) return prev;
             const newTrajectory = [...(prev.trajectoryData || [])];
             newTrajectory[index] = { ...newTrajectory[index], [field]: value };
-
-            // Propagação Inteligente / Limpeza em Cascata
-            if (field === 'anoCivil') {
-                if (value.length === 4 && !isNaN(parseInt(value))) {
-                    const baseYear = parseInt(value);
-                    const currentYear = new Date().getFullYear();
-                    newTrajectory.forEach((row, idx) => {
-                        const diff = idx - index;
-                        const calculatedYear = baseYear + diff;
-                        if (calculatedYear <= currentYear) {
-                            row.anoCivil = String(calculatedYear);
-                            if (!row.estabelecimento) row.estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
-                            if (!row.municipioUF) row.municipioUF = 'Fortaleza/CE';
-                            if (!row.resultado) row.resultado = 'Aprovado';
-                        } else {
-                            row.anoCivil = '';
-                            row.estabelecimento = '';
-                            row.municipioUF = '';
-                            row.resultado = '';
-                        }
-                    });
-                } else if (value === '') {
-                    // SE APAGAR O ANO, LIMPA TUDO SUBSEQUENTE (Conforme solicitado)
-                    for (let i = index + 1; i < newTrajectory.length; i++) {
-                        newTrajectory[i].anoCivil = '';
-                        newTrajectory[i].estabelecimento = '';
-                        newTrajectory[i].municipioUF = '';
-                        newTrajectory[i].resultado = '';
-                    }
-                }
+            // AJUSTE: Ao apagar o ano, apaga APENAS as infos desse ano, não subsequentes (Selective Clearing)
+            if (field === 'anoCivil' && value === '') {
+                newTrajectory[index].estabelecimento = '';
+                newTrajectory[index].municipioUF = '';
+                newTrajectory[index].resultado = '';
+            } else if (field === 'anoCivil' && value.length === 4) {
+                 if (!newTrajectory[index].estabelecimento) newTrajectory[index].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
+                 if (!newTrajectory[index].municipioUF) newTrajectory[index].municipioUF = 'Fortaleza/CE';
+                 if (!newTrajectory[index].resultado) newTrajectory[index].resultado = 'Aprovado';
             }
-
             return { ...prev, trajectoryData: newTrajectory };
         });
     }, [onStudentChange]);
     
     const handleGradeChange = useCallback((serie: string, disciplina: string, value: string) => {
         onStudentChange?.((prev: any) => {
-            if (!prev) return prev;
             const newBoletim = JSON.parse(JSON.stringify(prev.boletim || {}));
-            
-            const trajectoryRow = prev.trajectoryData?.find((row: any) => row.anoSerie === serie);
-            const targetYear = trajectoryRow?.anoCivil || new Date().getFullYear().toString();
-
-            if (!newBoletim[targetYear]) newBoletim[targetYear] = { info: { serie }, notas: {} };
-            if (!newBoletim[targetYear].notas) newBoletim[targetYear].notas = {};
-            if (!newBoletim[targetYear].info) newBoletim[targetYear].info = { serie };
-            
-            const normalizedDiscKey = normalizeAcademicString(disciplina);
-            if (!newBoletim[targetYear].notas[normalizedDiscKey]) newBoletim[targetYear].notas[normalizedDiscKey] = {};
-            
-            const numericValue = parseFloat(value.replace(',', '.'));
-            newBoletim[targetYear].notas[normalizedDiscKey].mediaFinal = isNaN(numericValue) ? null : numericValue;
-
+            const traj = prev.trajectoryData?.find((row: any) => row.anoSerie === serie);
+            const year = traj?.anoCivil || new Date().getFullYear().toString();
+            if (!newBoletim[year]) newBoletim[year] = { info: { serie }, notas: {} };
+            const discKey = normalizeAcademicString(disciplina);
+            if (!newBoletim[year].notas[discKey]) newBoletim[year].notas[discKey] = {};
+            const num = parseFloat(value.replace(',', '.'));
+            newBoletim[year].notas[discKey].mediaFinal = isNaN(num) ? null : num;
             return { ...prev, boletim: newBoletim };
         });
     }, [onStudentChange]);
 
     const handleSmartFill = useCallback((profile: 'weak' | 'average' | 'random' | 'smart') => {
+        onIaAction?.(); // Notifica pai para tirar snapshot
         onStudentChange?.((prev: any) => {
-            if (!prev) return prev;
             const newBoletim = JSON.parse(JSON.stringify(prev.boletim || {}));
             const anosSeries = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
             const disciplinasBase = ["Arte", "Ciências", "Educação Física", "Ensino Religioso", "Geografia", "História", "Inglês", "Língua Portuguesa", "Matemática"];
 
             const getRandomWithStep = (min: number, max: number, step: number = 0.5) => {
                 const steps = Math.round((max - min) / step);
-                const randomStep = Math.floor(Math.random() * (steps + 1));
-                const value = min + (randomStep * step);
-                return value.toFixed(1).replace('.', ',');
+                return (min + (Math.floor(Math.random() * (steps + 1)) * step)).toFixed(1).replace('.', ',');
             };
 
             const getSubjectBaseline = (disc: string) => {
                 const normKey = normalizeAcademicString(disc);
-                const existingGrades: number[] = [];
-                Object.values(newBoletim).forEach((year: any) => {
-                    const val = year.notas?.[normKey]?.mediaFinal;
-                    if (val !== undefined && val !== null) existingGrades.push(Number(val));
-                });
-                return existingGrades.length > 0 ? existingGrades.reduce((a,b) => a+b, 0) / existingGrades.length : 7.0;
+                const grades: number[] = [];
+                Object.values(newBoletim).forEach((y: any) => { if (y.notas?.[normKey]?.mediaFinal) grades.push(Number(y.notas[normKey].mediaFinal)); });
+                return grades.length > 0 ? grades.reduce((a,b) => a+b, 0) / grades.length : 7.0;
             };
 
             anosSeries.forEach((serie, sIndex) => {
-                const traj = prev.trajectoryData?.find((t: any) => t.anoSerie === serie);
-                const year = traj?.anoCivil;
+                const year = prev.trajectoryData?.find((t: any) => t.anoSerie === serie)?.anoCivil;
                 if (!year) return;
-
                 if (!newBoletim[year]) newBoletim[year] = { info: { serie }, notas: {} };
-                if (!newBoletim[year].notas) newBoletim[year].notas = {};
-
                 disciplinasBase.forEach(disc => {
                     const normKey = normalizeAcademicString(disc);
                     if (normKey === 'ingles' && sIndex < 5) return;
                     if (!newBoletim[year].notas[normKey]) newBoletim[year].notas[normKey] = {};
                     
-                    // PROTEÇÃO CRÍTICA: Nunca substitui notas já preenchidas
-                    const currentGrade = newBoletim[year].notas[normKey].mediaFinal;
-                    const isAlreadyFilled = currentGrade !== undefined && 
-                                           currentGrade !== null && 
-                                           currentGrade !== '' && 
-                                           !isNaN(Number(currentGrade));
-                                           
-                    if (isAlreadyFilled) return;
+                    // PROTEÇÃO RÍGIDA: Ignora campos com qualquer valor (incluindo "0,0" ou "-")
+                    const current = newBoletim[year].notas[normKey].mediaFinal;
+                    if (current !== undefined && current !== null && current !== '') return;
 
                     let finalVal = "0,0";
                     switch(profile) {
@@ -445,156 +359,56 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         case 'random': finalVal = getRandomWithStep(6.0, 10.0); break;
                         case 'smart': 
                             const base = getSubjectBaseline(disc);
-                            const minSmart = Math.max(0, Math.round((base - 1.0) * 2) / 2);
-                            const maxSmart = Math.min(10, Math.round((base + 1.0) * 2) / 2);
-                            finalVal = getRandomWithStep(minSmart, maxSmart);
+                            finalVal = getRandomWithStep(Math.max(6, Math.round((base - 1.0) * 2) / 2), Math.min(10, Math.round((base + 1.0) * 2) / 2));
                             break;
                     }
                     newBoletim[year].notas[normKey].mediaFinal = parseFloat(finalVal.replace(',', '.'));
                 });
             });
-
             return { ...prev, boletim: newBoletim };
         });
-    }, [onStudentChange]);
+    }, [onStudentChange, onIaAction]);
 
     return (
-        <div className="flex flex-col gap-6">
-            <div id="transcript-page" className="bg-white text-black font-sans shadow-md" style={{ width: '210mm', height: '297mm', padding: '10mm 15mm', boxSizing: 'border-box' }}>
-                <div className="flex flex-col h-full space-y-2">
-                    <header className="flex flex-col items-center text-center text-[9px] font-bold mb-1">
-                        <div className="flex items-center gap-4 mb-1">
-                            <img src="/logoyuri.png" alt="Logo" width="45" height="45" crossOrigin="anonymous" />
-                            <div className="h-8 border-l border-gray-400"></div>
-                            <span className="text-lg font-semibold">EDUCAÇÃO</span>
-                        </div>
-                        <p className="text-[10px] font-black uppercase text-gray-900">ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES - EI / EF</p>
-                        <p className="text-[7px] font-bold">Ato de Criação: Portaria Nº 105/2021 de 31/12/2021 | INEP: 23070188</p>
-                        <p className="text-[7px] text-gray-500 uppercase">AVENIDA PROFESSOR JOSE ARTHUR DE CARVALHO, Nº 1540, LAGOA REDONDA - FORTALEZA/CE</p>
-                    </header>
-
-                    <div className="text-center bg-gray-100 py-1 border-y border-black">
-                        <h1 className="text-[10px] font-black tracking-[0.05em] uppercase">HISTÓRICO ESCOLAR DO ENSINO FUNDAMENTAL (9 ANOS)</h1>
+        <div id="transcript-page" className="bg-white text-black font-sans shadow-md" style={{ width: '210mm', height: '297mm', padding: '10mm 15mm', boxSizing: 'border-box' }}>
+            <div className="flex flex-col h-full space-y-2">
+                <header className="flex flex-col items-center text-center text-[9px] font-bold mb-1">
+                    <div className="flex items-center gap-4 mb-1">
+                        <img src="/logoyuri.png" alt="Logo" width="45" height="45" crossOrigin="anonymous" />
+                        <div className="h-8 border-l border-gray-400"></div>
+                        <span className="text-lg font-semibold">EDUCAÇÃO</span>
                     </div>
-
-                    <section className="grid grid-cols-2 gap-x-6 gap-y-1.5 border-b border-black pb-2 pt-1">
-                        <DetailItem label="Nome do Aluno(a)" value={student.nome} isEditing={isEditing} field="nome" onUpdate={handleUpdateField} />
-                        <DetailItem label="Registro Acadêmico (RM)" value={student.rm} isEditing={isEditing} field="rm" onUpdate={handleUpdateField} />
-                        <DetailItem label="Data de Nascimento" value={student.data_nascimento} isEditing={isEditing} field="data_nascimento" onUpdate={handleUpdateField} />
-                        <DetailItem label="CPF Aluno" value={student.cpf_aluno} isEditing={isEditing} field="cpf_aluno" onUpdate={handleUpdateField} />
-                        <DetailItem label="Filiação 1 (Mãe/Responsável)" value={student.filiacao_1} isEditing={isEditing} field="filiacao_1" onUpdate={handleUpdateField} />
-                        <DetailItem label="Filiação 2" value={student.filiacao_2} isEditing={isEditing} field="filiacao_2" onUpdate={handleUpdateField} />
-                    </section>
-                    
-                    <section className="space-y-1">
-                        <h2 className="text-[8px] font-black uppercase flex items-center gap-1"><CheckCircle2 className="h-2.5 w-2.5 text-primary" /> Histórico de Unidades Escolares</h2>
-                        <TrajectoryTable 
-                            student={student} 
-                            isEditing={isEditing} 
-                            onTrajectoryChange={handleTrajectoryChange}
-                        />
-                    </section>
-                    
-                    <section className="space-y-1">
-                        <h2 className="text-[8px] font-black uppercase flex items-center gap-1"><CheckCircle2 className="h-2.5 w-2.5 text-primary" /> Matriz Curricular e Rendimento Académico</h2>
-                        <GradeMatrix 
-                            student={student} 
-                            isEditing={isEditing} 
-                            onGradeChange={handleGradeChange} 
-                            onSmartFill={handleSmartFill}
-                        />
-                    </section>
-
-                    {isNinthGradeApproved && (
-                        <div className="my-1 p-2 bg-gray-50 border border-dashed border-gray-300 text-center rounded-md">
-                            <p className="text-[8px] font-black uppercase tracking-tight text-primary leading-tight">
-                                Certificamos que o(a) aluno(a) acima qualificado(a) concluiu o Ensino Fundamental e está apto(a) a cursar o Ensino Médio.
-                            </p>
-                        </div>
-                    )}
-
-                    <footer className="flex flex-col items-center justify-center text-center pt-1 mt-auto text-[8px]">
-                        <div className="text-center w-full mb-2 px-6">
-                            <p className="text-[7px] leading-tight text-gray-500 italic"><span className="font-bold">Base Legal:</span> Curso de Ensino Fundamental de 9 (nove) anos, com base na Lei Federal 9.394/96. Escala de Avaliação: Notas de 0 a 10, com média para aprovação 6.0. No 1º e 2º ANO, utiliza-se Relatório Pedagógico de Avaliação Descritiva.</p>
-                        </div>
-                        <p className="text-[9px] font-bold mb-4">Fortaleza, {formattedDate}.</p>
-                        <div className="flex justify-center w-full items-end mb-2">
-                            <div className="w-full max-w-[180px] mx-auto text-center">
-                                <div className="relative h-12 w-full mb-1">
-                                    <img src="/assinatura.png" alt="Assinatura" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
-                                </div>
-                                <div className="border-t border-black w-full pt-0.5">
-                                    <p className="font-bold text-[8px]">DIRETOR(A) / SECRETÁRIO(A)</p>
-                                </div>
-                            </div>
-                        </div>
-                        <OfficialFooter />
-                    </footer>
-                </div>
-            </div>
-
-            {isNinthGradeApproved && (
-                <div id="certificate-page-wrapper" className="relative mx-auto shadow-xl" style={{ width: '297mm', height: '210mm' }}>
-                    <ConclusionCertificate student={student} date={formattedDate} />
-                </div>
-            )}
-        </div>
-    );
-}
-
-const ConclusionCertificate = ({ student, date }: { student: any, date: string }) => {
-    const ninthGradeYear = student?.trajectoryData?.find((t: any) => t.anoSerie === '9º ANO')?.anoCivil || new Date().getFullYear();
-
-    return (
-        <div 
-            className="bg-white text-black font-serif p-10 flex flex-col justify-between relative" 
-            style={{ width: '297mm', height: '210mm', boxSizing: 'border-box' }}
-        >
-            <div className="absolute inset-0 border-[15px]" style={{ borderColor: '#00564d' }}>
-                 <div className="absolute inset-3 border-4" style={{ borderColor: '#b2945b' }}></div>
-            </div>
-
-            <div className="relative z-10 flex flex-col h-full bg-white/40 p-10">
-                <header className="flex justify-between items-center text-black mb-10">
-                    <div className="w-20 h-20 relative">
-                        <img src="/logoyuri.png" alt="Logo" width="80" height="80" style={{ objectFit: 'contain' }} crossOrigin="anonymous" />
-                    </div>
-                    <div className="text-center">
-                        <h1 className="text-2xl font-black tracking-tight" style={{ color: '#00564d' }}>ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES</h1>
-                        <p className="text-xs font-bold uppercase tracking-widest mt-1">Reconhecida pela Portaria Municipal Nº 105/2021 de 31/12/2021</p>
-                    </div>
-                    <div className="w-20 h-20 relative">
-                        <img src="/selo.png" alt="Selo da Escola" width="80" height="80" style={{ objectFit: 'contain' }} crossOrigin="anonymous" />
-                    </div>
+                    <p className="text-[10px] font-black uppercase text-gray-900">ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES</p>
+                    <p className="text-[7px]">Portaria Nº 105/2021 | INEP: 23070188 | FORTALEZA-CE</p>
                 </header>
-                <main className="text-center flex-grow flex flex-col justify-center items-center">
-                    <h2 className="text-7xl font-black tracking-[0.2em] uppercase mb-10" style={{ color: '#b2945b' }}>Certificado</h2>
-                    <p className="text-xl font-medium mb-6">Certificamos que o(a) graduado(a)</p>
-                    <p className="text-5xl font-bold italic mb-10" style={{ fontFamily: 'Brush Script MT, cursive' }}>
-                        {student?.nome || '__________________________________________'}
-                    </p>
-                    <p className="text-lg max-w-3xl mx-auto leading-relaxed text-gray-700">
-                        concluiu com aproveitamento o <strong className="font-black text-black">ENSINO FUNDAMENTAL</strong>,
-                        em plena conformidade com a legislação educacional vigente, nesta instituição de ensino no ano letivo de <span className="font-bold underline">{ninthGradeYear}</span>.
-                    </p>
-                </main>
-                <footer className="flex justify-around items-end text-center text-xs mt-12 pb-6">
-                    <div className="w-1/3">
-                        <div className="border-t border-dashed border-gray-400 mx-auto w-4/5 pt-2">
-                            <p className="font-bold text-sm text-gray-800">{date}</p>
-                            <p className="font-black uppercase tracking-tighter text-[9px] mt-1" style={{ color: '#00564d' }}>Data de Emissão</p>
-                        </div>
+                <div className="text-center bg-gray-100 py-1 border-y border-black">
+                    <h1 className="text-[10px] font-black uppercase">HISTÓRICO ESCOLAR DO ENSINO FUNDAMENTAL (9 ANOS)</h1>
+                </div>
+                <section className="grid grid-cols-2 gap-x-6 gap-y-1.5 border-b border-black pb-2 pt-1">
+                    <DetailItem label="Nome do Aluno(a)" value={student.nome} isEditing={isEditing} field="nome" onUpdate={handleUpdateField} />
+                    <DetailItem label="Registro Acadêmico (RM)" value={student.rm} isEditing={isEditing} field="rm" onUpdate={handleUpdateField} />
+                    <DetailItem label="Data de Nascimento" value={student.data_nascimento} isEditing={isEditing} field="data_nascimento" onUpdate={handleUpdateField} />
+                    <DetailItem label="CPF Aluno" value={student.cpf_aluno} isEditing={isEditing} field="cpf_aluno" onUpdate={handleUpdateField} />
+                    <DetailItem label="Filiação 1 (Mãe/Responsável)" value={student.filiacao_1} isEditing={isEditing} field="filiacao_1" onUpdate={handleUpdateField} />
+                    <DetailItem label="Filiação 2" value={student.filiacao_2} isEditing={isEditing} field="filiacao_2" onUpdate={handleUpdateField} />
+                </section>
+                <section className="space-y-1">
+                    <h2 className="text-[8px] font-black uppercase flex items-center gap-1"><CheckCircle2 className="h-2.5 w-2.5 text-primary" /> Trajetória Escolar</h2>
+                    <TrajectoryTable student={student} isEditing={isEditing} onTrajectoryChange={handleTrajectoryChange} />
+                </section>
+                <section className="space-y-1">
+                    <h2 className="text-[8px] font-black uppercase flex items-center gap-1"><CheckCircle2 className="h-2.5 w-2.5 text-primary" /> Rendimento Académico</h2>
+                    <GradeMatrix student={student} isEditing={isEditing} onGradeChange={handleGradeChange} onSmartFill={handleSmartFill} />
+                </section>
+                <footer className="flex flex-col items-center justify-center text-center pt-1 mt-auto text-[8px]">
+                    <p className="text-[9px] font-bold mb-4">Fortaleza, {formattedDate}.</p>
+                    <div className="w-full max-w-[180px] mx-auto text-center">
+                        <div className="relative h-12 w-full mb-1"><img src="/assinatura.png" alt="Assinatura" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" /></div>
+                        <div className="border-t border-black w-full pt-0.5"><p className="font-bold text-[8px]">DIRETOR(A) / SECRETÁRIO(A)</p></div>
                     </div>
-                    <div className="w-1/3">
-                        <div className="relative h-20 w-full mx-auto mb-1">
-                            <img src="/assinatura.png" alt="Assinatura" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
-                        </div>
-                        <div className="border-t border-gray-800 mx-auto w-4/5 pt-2">
-                            <p className="font-black uppercase tracking-tighter text-[9px]" style={{ color: '#00564d' }}>Direção Escolar</p>
-                        </div>
-                    </div>
+                    <OfficialFooter />
                 </footer>
             </div>
         </div>
     );
-};
+}
