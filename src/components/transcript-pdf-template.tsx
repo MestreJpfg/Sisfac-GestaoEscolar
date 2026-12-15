@@ -335,25 +335,35 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             const newTrajectory = [...(prev.trajectoryData || [])];
             newTrajectory[index] = { ...newTrajectory[index], [field]: value };
 
-            // Propagação Inteligente de Anos Civis
-            if (field === 'anoCivil' && value.length === 4 && !isNaN(parseInt(value))) {
-                const baseYear = parseInt(value);
-                const currentYear = new Date().getFullYear();
-                newTrajectory.forEach((row, idx) => {
-                    const diff = idx - index;
-                    const calculatedYear = baseYear + diff;
-                    if (calculatedYear <= currentYear) {
-                        row.anoCivil = String(calculatedYear);
-                        if (!row.estabelecimento) row.estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
-                        if (!row.municipioUF) row.municipioUF = 'Fortaleza/CE';
-                        if (!row.resultado) row.resultado = 'Aprovado';
-                    } else {
-                        row.anoCivil = '';
-                        row.estabelecimento = '';
-                        row.municipioUF = '';
-                        row.resultado = '';
+            // Propagação Inteligente / Limpeza em Cascata
+            if (field === 'anoCivil') {
+                if (value.length === 4 && !isNaN(parseInt(value))) {
+                    const baseYear = parseInt(value);
+                    const currentYear = new Date().getFullYear();
+                    newTrajectory.forEach((row, idx) => {
+                        const diff = idx - index;
+                        const calculatedYear = baseYear + diff;
+                        if (calculatedYear <= currentYear) {
+                            row.anoCivil = String(calculatedYear);
+                            if (!row.estabelecimento) row.estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
+                            if (!row.municipioUF) row.municipioUF = 'Fortaleza/CE';
+                            if (!row.resultado) row.resultado = 'Aprovado';
+                        } else {
+                            row.anoCivil = '';
+                            row.estabelecimento = '';
+                            row.municipioUF = '';
+                            row.resultado = '';
+                        }
+                    });
+                } else if (value === '') {
+                    // SE APAGAR O ANO, LIMPA TUDO SUBSEQUENTE (Conforme solicitado)
+                    for (let i = index + 1; i < newTrajectory.length; i++) {
+                        newTrajectory[i].anoCivil = '';
+                        newTrajectory[i].estabelecimento = '';
+                        newTrajectory[i].municipioUF = '';
+                        newTrajectory[i].resultado = '';
                     }
-                });
+                }
             }
 
             return { ...prev, trajectoryData: newTrajectory };
@@ -419,7 +429,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     if (normKey === 'ingles' && sIndex < 5) return;
                     if (!newBoletim[year].notas[normKey]) newBoletim[year].notas[normKey] = {};
                     
-                    // PROTEÇÃO CRÍTICA: Nunca substitui notas já preenchidas (seja por importação ou boletim oficial)
+                    // PROTEÇÃO CRÍTICA: Nunca substitui notas já preenchidas
                     const currentGrade = newBoletim[year].notas[normKey].mediaFinal;
                     const isAlreadyFilled = currentGrade !== undefined && 
                                            currentGrade !== null && 
