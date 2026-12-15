@@ -21,6 +21,22 @@ interface TranscriptPDFTemplateProps {
     canUndo?: boolean;
 }
 
+// Mapeamento universal para identificar disciplinas em diferentes formatos de texto
+const mapDbKeyToDiscipline = (dbKey: string): string | null => {
+    if (!dbKey) return null;
+    const n = dbKey.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, '');
+    if (n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp') return "Língua Portuguesa";
+    if (n === 'matematica' || n === 'mat') return "Matemática";
+    if (n === 'ciencias' || n === 'cien' || n === 'cn' || n === 'ci') return "Ciências";
+    if (n === 'geografia' || n === 'geo') return "Geografia";
+    if (n === 'historia' || n === 'his') return "História";
+    if (n === 'ingles' || n === 'ing' || n.includes('inglesa')) return "Inglês";
+    if (n.includes('fisica') || n === 'edf' || n === 'edfis') return "Educação Física";
+    if (n.includes('religioso') || n === 'rel' || n === 'er' || n === 'ensrel') return "Ensino Religioso";
+    if (n.includes('arte') || n.includes('artes') || n.includes('literatura')) return "Arte";
+    return null;
+};
+
 const DetailItem = ({ label, value, isEditing, field, onUpdate }: { label: string, value: any, isEditing?: boolean, field: string, onUpdate: (field: string, val: string) => void }) => {
     if (!isEditing && (value === null || value === undefined || value === '')) return null;
     return (
@@ -55,20 +71,6 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
     ];
     const anosSeries = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
 
-    const getNormalizedRow = (dbKey: string): string | null => {
-        const n = dbKey.toLowerCase().replace(/[^a-z]/g, '');
-        if (n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp') return "Língua Portuguesa";
-        if (n === 'matematica' || n === 'mat') return "Matemática";
-        if (n === 'ciencias' || n === 'cien' || n === 'cn' || n === 'ci') return "Ciências";
-        if (n === 'geografia' || n === 'geo') return "Geografia";
-        if (n === 'historia' || n === 'his') return "História";
-        if (n === 'ingles' || n === 'ing' || n.includes('inglesa')) return "Inglês";
-        if (n.includes('fisica') || n === 'edf' || n === 'edfis') return "Educação Física";
-        if (n.includes('religioso') || n === 'rel' || n === 'er' || n === 'ensrel') return "Ensino Religioso";
-        if (n.includes('arte') || n.includes('artes') || n.includes('literatura')) return "Arte";
-        return null;
-    };
-
     const gradeData = useMemo(() => {
         const matrix: { [disciplina: string]: { [serie: string]: string } } = {};
         disciplinasBase.forEach(disc => {
@@ -84,7 +86,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
             if (yearKey && student.boletim?.[yearKey]?.notas) {
                 const yearNotas = student.boletim[yearKey].notas;
                 Object.keys(yearNotas).forEach(dbKey => {
-                    const targetRow = getNormalizedRow(dbKey);
+                    const targetRow = mapDbKeyToDiscipline(dbKey);
                     if (targetRow) {
                         const notas = yearNotas[dbKey];
                         const media = calculateSubjectAverage(notas);
@@ -113,7 +115,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                         <TrendingDown className="h-3 w-3" /> Básico
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Notas 6,0-7,5 (Campos vazios)</p></TooltipContent>
+                                <TooltipContent><p>Notas 6,0-7,5 (Apenas campos vazios)</p></TooltipContent>
                             </Tooltip>
                             <Tooltip>
                                 <TooltipTrigger asChild>
@@ -121,7 +123,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                         <TrendingUp className="h-3 w-3" /> Superior
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Notas 8,0-10,0 (Campos vazios)</p></TooltipContent>
+                                <TooltipContent><p>Notas 8,0-10,0 (Apenas campos vazios)</p></TooltipContent>
                             </Tooltip>
                             <Tooltip>
                                 <TooltipTrigger asChild>
@@ -129,7 +131,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                         <Shuffle className="h-3 w-3" /> Aleatório
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Notas 6,0-10,0 (Campos vazios)</p></TooltipContent>
+                                <TooltipContent><p>Notas 6,0-10,0 (Apenas campos vazios)</p></TooltipContent>
                             </Tooltip>
                             <Tooltip>
                                 <TooltipTrigger asChild>
@@ -137,7 +139,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                         <Zap className="h-3 w-3" /> Smart
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Baseado no histórico do aluno</p></TooltipContent>
+                                <TooltipContent><p>Baseado no perfil do aluno (Campos vazios)</p></TooltipContent>
                             </Tooltip>
                             
                             {canUndo && (
@@ -147,13 +149,13 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                             <RotateCcw className="h-3 w-3 mr-1" /> Desfazer IA
                                         </Button>
                                     </TooltipTrigger>
-                                    <TooltipContent><p>Reverter última ação da IA</p></TooltipContent>
+                                    <TooltipContent><p>Reverter última sugestão da IA</p></TooltipContent>
                                 </Tooltip>
                             )}
                         </div>
                     </TooltipProvider>
                     <div className="ml-auto flex items-center gap-1.5 text-[8px] font-black text-blue-600/60 uppercase">
-                        <ShieldCheck className="h-3 w-3" /> Proteção Ativa
+                        <ShieldCheck className="h-3 w-3" /> Proteção Ativa de Dados
                     </div>
                 </div>
             )}
@@ -303,14 +305,12 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             
             if (field === 'anoCivil') {
                 if (value === '') {
-                    // Limpeza cirúrgica: apaga apenas esta linha
                     newTrajectory[index].estabelecimento = '';
                     newTrajectory[index].municipioUF = '';
                     newTrajectory[index].resultado = '';
                 } else if (value.length === 4) {
                     const yearNum = parseInt(value);
                     if (!isNaN(yearNum)) {
-                        // PROPAGAÇÃO UNIVERSAL (Bidirecional)
                         for (let i = 0; i < newTrajectory.length; i++) {
                             const diff = i - index;
                             const calculatedYear = yearNum + diff;
@@ -332,10 +332,15 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             const traj = prev.trajectoryData?.find((row: any) => row.anoSerie === serie);
             const year = traj?.anoCivil || new Date().getFullYear().toString();
             if (!newBoletim[year]) newBoletim[year] = { info: { serie }, notas: {} };
-            const discKey = normalizeAcademicString(disciplina);
-            if (!newBoletim[year].notas[discKey]) newBoletim[year].notas[discKey] = {};
+            
+            // Localiza a chave correta no boletim (seja ela padronizada ou importada)
+            const yearNotas = newBoletim[year].notas;
+            const existingKey = Object.keys(yearNotas).find(k => mapDbKeyToDiscipline(k) === disciplina) || normalizeAcademicString(disciplina);
+            
+            if (!yearNotas[existingKey]) yearNotas[existingKey] = {};
             const num = parseFloat(value.replace(',', '.'));
-            newBoletim[year].notas[discKey].mediaFinal = isNaN(num) ? null : num;
+            yearNotas[existingKey].mediaFinal = isNaN(num) ? null : num;
+            
             return { ...prev, boletim: newBoletim };
         });
     }, [onStudentChange]);
@@ -345,7 +350,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
         onStudentChange?.((prev: any) => {
             const newBoletim = JSON.parse(JSON.stringify(prev.boletim || {}));
             const anosSeries = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
-            const disciplinasBase = ["Arte", "Ciências", "Educação Física", "Ensino Religioso", "Geografia", "História", "Inglês", "Língua Portuguesa", "Matemática"];
+            const disciplinasBase = ["Língua Portuguesa", "Matemática", "Ciências", "História", "Geografia", "Inglês", "Arte", "Educação Física", "Ensino Religioso"];
 
             const getRandomWithStep = (min: number, max: number, step: number = 0.5) => {
                 const steps = Math.round((max - min) / step);
@@ -357,13 +362,25 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                 if (!year) return;
                 if (!newBoletim[year]) newBoletim[year] = { info: { serie }, notas: {} };
                 
-                disciplinasBase.forEach(disc => {
-                    const normKey = normalizeAcademicString(disc);
+                disciplinasBase.forEach(disciplina => {
+                    const normKey = normalizeAcademicString(disciplina);
                     if (normKey === 'ingles' && sIndex < 5) return;
-                    if (!newBoletim[year].notas[normKey]) newBoletim[year].notas[normKey] = {};
+
+                    // VERIFICAÇÃO CRÍTICA: Busca por qualquer chave que mapeie para esta disciplina
+                    const yearNotas = newBoletim[year].notas;
+                    const existingKey = Object.keys(yearNotas).find(k => mapDbKeyToDiscipline(k) === disciplina);
                     
-                    const current = newBoletim[year].notas[normKey].mediaFinal;
-                    if (current !== undefined && current !== null && String(current).trim() !== '') return;
+                    // Se encontrou uma chave existente e ela tem valor, NÃO SUBSTITUI
+                    if (existingKey) {
+                        const currentVal = yearNotas[existingKey].mediaFinal;
+                        if (currentVal !== undefined && currentVal !== null && String(currentVal).trim() !== '') {
+                            return;
+                        }
+                    }
+
+                    // Se não existe a chave ou está vazia, preenche na chave padronizada
+                    const targetKey = existingKey || normKey;
+                    if (!yearNotas[targetKey]) yearNotas[targetKey] = {};
 
                     let finalVal = "0,0";
                     switch(profile) {
@@ -372,7 +389,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         case 'random': finalVal = getRandomWithStep(6.0, 10.0); break;
                         case 'smart': finalVal = getRandomWithStep(7.0, 9.0); break;
                     }
-                    newBoletim[year].notas[normKey].mediaFinal = parseFloat(finalVal.replace(',', '.'));
+                    yearNotas[targetKey].mediaFinal = parseFloat(finalVal.replace(',', '.'));
                 });
             });
             return { ...prev, boletim: newBoletim };
