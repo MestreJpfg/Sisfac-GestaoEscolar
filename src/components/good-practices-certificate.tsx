@@ -25,7 +25,7 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
             className="bg-white text-black p-0 flex flex-col relative overflow-hidden" 
             style={{ width: '297mm', height: '210mm', boxSizing: 'border-box' }}
         >
-            {/* IMAGEM DE FUNDO OFICIAL */}
+            {/* IMAGEM DE FUNDO OFICIAL - Garante preenchimento total sem bordas brancas extras */}
             <img 
                 src="/background-certificado.jpg" 
                 alt="Background Certificado" 
@@ -35,7 +35,7 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
             />
 
             {/* ÁREA DE TEXTO PRINCIPAL (CENTRALIZADA) */}
-            <div className="absolute inset-x-0 top-[28%] bottom-[42%] flex flex-col items-center justify-center text-center px-44">
+            <div className="absolute inset-x-0 top-[28%] bottom-[45%] flex flex-col items-center justify-center text-center px-44">
                 <div className="w-full space-y-4">
                     <p className="text-[18px] text-gray-800 tracking-wide uppercase leading-snug font-serif font-medium">
                         A ESCOLA PROFESSORA FERNANDA Mª DE<br/>
@@ -59,17 +59,16 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                 </div>
             </div>
 
-            {/* CAMPO DE IDENTIFICAÇÃO NO RODAPÉ (ABAIXO DA MEDALHA) */}
-            {/* Alinhado horizontalmente com a linha da Coordenadora à esquerda */}
-            {/* A máscara bg-white cobre o texto estático "#ALUNO:" que pode vir no BG */}
-            <div className="absolute bottom-[48px] right-[75px] w-[220px] text-center">
-                 <div className="bg-white px-2 py-1 inline-block">
-                    <p className="text-[12px] font-black uppercase text-gray-900 truncate tracking-tight leading-none">
+            {/* CAMPO DE IDENTIFICAÇÃO ABAIXO DA MEDALHA */}
+            {/* Subimos a posição de 48px para 82px para aproximar do brasão e afastar do rodapé */}
+            <div className="absolute bottom-[82px] right-[75px] w-[220px] text-center">
+                 <div className="bg-white px-3 py-1 inline-block shadow-sm">
+                    <p className="text-[13px] font-black uppercase text-gray-900 truncate tracking-tight leading-none">
                         {studentName}
                     </p>
                  </div>
-                 <div className="mt-1">
-                    <p className="text-[8px] font-black uppercase text-gray-400 tracking-widest">
+                 <div className="mt-1.5">
+                    <p className="text-[8px] font-black uppercase text-gray-400 tracking-[0.2em] opacity-80">
                         Estudante Homenageado
                     </p>
                  </div>
@@ -77,7 +76,7 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
             
             {/* MARCADOR DE RODAPÉ ADICIONAL (ESTÉTICO) */}
             <div className="absolute bottom-[15px] right-[40px]">
-                <p className="text-[6px] font-bold text-gray-300 uppercase tracking-widest opacity-40">
+                <p className="text-[6px] font-bold text-gray-300 uppercase tracking-widest opacity-30">
                     CERTIFICADO DE MÉRITO • SISFAC • {new Date().getFullYear()}
                 </p>
             </div>
