@@ -8,7 +8,7 @@ import escolasData from "@/lib/escolas.json";
 import { Card, CardContent } from "./ui/card";
 import { calculateSubjectAverage, normalizeAcademicString } from "@/lib/academic-utils";
 import { Button } from "./ui/button";
-import { Wand2, Zap, TrendingUp, TrendingDown, Shuffle, CheckCircle2, ShieldCheck } from "lucide-react";
+import { Wand2, Zap, TrendingUp, TrendingDown, Shuffle, CheckCircle2, ShieldCheck, RotateCcw } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import OfficialFooter from "./official-footer";
 
@@ -17,6 +17,8 @@ interface TranscriptPDFTemplateProps {
     isEditing?: boolean;
     onStudentChange?: React.Dispatch<React.SetStateAction<any>>;
     onIaAction?: () => void;
+    onUndoIA?: () => void;
+    canUndo?: boolean;
 }
 
 const DetailItem = ({ label, value, isEditing, field, onUpdate }: { label: string, value: any, isEditing?: boolean, field: string, onUpdate: (field: string, val: string) => void }) => {
@@ -40,11 +42,13 @@ const DetailItem = ({ label, value, isEditing, field, onUpdate }: { label: strin
     );
 };
 
-const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill }: { 
+const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill, onUndoIA, canUndo }: { 
     student: any, 
     isEditing?: boolean, 
     onGradeChange?: (serie: string, disc: string, value: string) => void,
-    onSmartFill?: (profile: 'weak' | 'average' | 'random' | 'smart') => void
+    onSmartFill?: (profile: 'weak' | 'average' | 'random' | 'smart') => void,
+    onUndoIA?: () => void,
+    canUndo?: boolean
 }) => {
     const disciplinasBase = [
         "Língua Portuguesa", "Matemática", "Ciências", "História", "Geografia", "Inglês", "Arte", "Educação Física", "Ensino Religioso"
@@ -135,6 +139,17 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                 </TooltipTrigger>
                                 <TooltipContent><p>Baseado no histórico do aluno</p></TooltipContent>
                             </Tooltip>
+                            
+                            {canUndo && (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button size="sm" variant="ghost" className="h-7 text-[8px] font-bold uppercase px-2 text-blue-600 hover:bg-blue-100" onClick={onUndoIA}>
+                                            <RotateCcw className="h-3 w-3 mr-1" /> Desfazer IA
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent><p>Reverter última ação da IA</p></TooltipContent>
+                                </Tooltip>
+                            )}
                         </div>
                     </TooltipProvider>
                     <div className="ml-auto flex items-center gap-1.5 text-[8px] font-black text-blue-600/60 uppercase">
@@ -186,13 +201,15 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
 
     const handleInputChange = (index: number, field: string, value: string) => {
         onTrajectoryChange?.(index, field, value);
-        if (value.length > 1) {
+        if (value.length > 0) {
             let filteredSuggestions: string[] = [];
             const searchLower = value.toLowerCase();
             if (field === 'municipioUF') {
                 filteredSuggestions = municipios.map(m => `${m.nome}/${m.uf}`).filter(m => m.toLowerCase().includes(searchLower)).slice(0, 5);
             } else if (field === 'estabelecimento') {
                 filteredSuggestions = escolasData.escolas.map(e => e.nome).filter(s => s.toLowerCase().includes(searchLower)).slice(0, 8);
+            } else if (field === 'resultado') {
+                filteredSuggestions = ["APROVADO", "REPROVADO", "CURSANDO", "TRANSFERIDO"].filter(s => s.toLowerCase().includes(searchLower));
             }
             setSuggestions(filteredSuggestions);
             setActiveAutocomplete({ index, field });
@@ -234,10 +251,9 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
                                             value={row[field as keyof typeof row] || ''}
                                             onChange={(e) => handleInputChange(index, field, e.target.value)}
                                             onFocus={() => {
-                                                if(field === 'municipioUF' || field === 'estabelecimento') {
+                                                if(field === 'municipioUF' || field === 'estabelecimento' || field === 'resultado') {
                                                     const currentVal = row[field as keyof typeof row] || '';
-                                                    if(currentVal.length > 1) handleInputChange(index, field, currentVal);
-                                                    else setActiveAutocomplete({index, field});
+                                                    handleInputChange(index, field, currentVal);
                                                 }
                                             }}
                                             onBlur={() => setTimeout(() => setActiveAutocomplete(null), 200)}
@@ -266,7 +282,7 @@ const TrajectoryTable = React.memo(({ student, isEditing, onTrajectoryChange }: 
 });
 TrajectoryTable.displayName = 'TrajectoryTable';
 
-export default function TranscriptPDFTemplate({ student, isEditing = false, onStudentChange, onIaAction }: TranscriptPDFTemplateProps) {
+export default function TranscriptPDFTemplate({ student, isEditing = false, onStudentChange, onIaAction, onUndoIA, canUndo }: TranscriptPDFTemplateProps) {
     if (!student) return null;
 
     const today = new Date();
@@ -287,27 +303,21 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             
             if (field === 'anoCivil') {
                 if (value === '') {
-                    // Limpeza seletiva da linha atual apenas
                     newTrajectory[index].estabelecimento = '';
                     newTrajectory[index].municipioUF = '';
                     newTrajectory[index].resultado = '';
                 } else if (value.length === 4) {
                     const yearNum = parseInt(value);
                     if (!isNaN(yearNum)) {
-                        // Preenche linha atual com dados padrão
-                        newTrajectory[index].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
-                        newTrajectory[index].municipioUF = 'Fortaleza/CE';
-                        if (!newTrajectory[index].resultado) newTrajectory[index].resultado = 'APROVADO';
-
-                        // PROPAGAÇÃO INTELIGENTE para trás (séries anteriores vazias)
-                        for (let i = index - 1; i >= 0; i--) {
-                            if (!newTrajectory[i].anoCivil) {
-                                const calculatedYear = yearNum - (index - i);
-                                newTrajectory[i].anoCivil = String(calculatedYear);
-                                newTrajectory[i].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
-                                newTrajectory[i].municipioUF = 'Fortaleza/CE';
-                                newTrajectory[i].resultado = 'APROVADO';
-                            }
+                        // PROPAGAÇÃO UNIVERSAL: Preenche TODOS os anos baseados neste
+                        for (let i = 0; i < newTrajectory.length; i++) {
+                            const diff = i - index;
+                            const calculatedYear = yearNum + diff;
+                            
+                            newTrajectory[i].anoCivil = String(calculatedYear);
+                            newTrajectory[i].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
+                            newTrajectory[i].municipioUF = 'Fortaleza/CE';
+                            if (!newTrajectory[i].resultado) newTrajectory[i].resultado = 'APROVADO';
                         }
                     }
                 }
@@ -353,7 +363,6 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     if (normKey === 'ingles' && sIndex < 5) return;
                     if (!newBoletim[year].notas[normKey]) newBoletim[year].notas[normKey] = {};
                     
-                    // PROTEÇÃO ABSOLUTA: Nunca substitui notas existentes
                     const current = newBoletim[year].notas[normKey].mediaFinal;
                     if (current !== undefined && current !== null && String(current).trim() !== '') return;
 
@@ -402,7 +411,14 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                 </section>
                 <section className="space-y-1">
                     <h2 className="text-[8px] font-black uppercase flex items-center gap-1"><CheckCircle2 className="h-2.5 w-2.5 text-primary" /> Rendimento Académico</h2>
-                    <GradeMatrix student={student} isEditing={isEditing} onGradeChange={handleGradeChange} onSmartFill={handleSmartFill} />
+                    <GradeMatrix 
+                        student={student} 
+                        isEditing={isEditing} 
+                        onGradeChange={handleGradeChange} 
+                        onSmartFill={handleSmartFill} 
+                        onUndoIA={onUndoIA}
+                        canUndo={canUndo}
+                    />
                 </section>
                 <footer className="flex flex-col items-center justify-center text-center pt-1 mt-auto text-[8px]">
                     <p className="text-[9px] font-bold mb-4">Fortaleza, {formattedDate}.</p>

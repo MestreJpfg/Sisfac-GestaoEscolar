@@ -153,8 +153,8 @@ export default function TranscriptGenerator() {
 
             const trajectory = anosSeriesTemplate.map((serie, index) => {
                 let anoCivil = '';
-                // Propaga anos civis apenas para a série atual e anteriores
-                if (serieIndex !== -1 && index <= serieIndex) {
+                // Propaga anos civis para toda a trajetória baseada na série atual
+                if (serieIndex !== -1) {
                     const diff = index - serieIndex;
                     anoCivil = String(currentYear + diff);
                 }
@@ -164,7 +164,7 @@ export default function TranscriptGenerator() {
                     anoCivil: anoCivil,
                     estabelecimento: anoCivil ? 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES' : '',
                     municipioUF: anoCivil ? 'Fortaleza/CE' : '',
-                    resultado: anoCivil ? (index === serieIndex ? 'CURSANDO' : 'APROVADO') : ''
+                    resultado: anoCivil ? 'APROVADO' : ''
                 };
             });
 
@@ -334,11 +334,6 @@ export default function TranscriptGenerator() {
                             <div className="flex items-center gap-3">
                                 {isEditing ? (
                                     <>
-                                        {iaSnapshot && (
-                                            <Button variant="outline" onClick={handleUndoIA} className="h-10 px-6 border-orange-200 text-orange-700 hover:bg-orange-50">
-                                                <ZapOff className="mr-2 h-4 w-4" /> Desfazer IA
-                                            </Button>
-                                        )}
                                         <Button variant="outline" onClick={() => { setIsEditing(false); setIaSnapshot(null); }} className="h-10 px-6">
                                             <X className="mr-2 h-4 w-4" /> Cancelar
                                         </Button>
@@ -369,6 +364,8 @@ export default function TranscriptGenerator() {
                                     isEditing={isEditing} 
                                     onStudentChange={setSelectedStudent} 
                                     onIaAction={handleIaActionTriggered}
+                                    onUndoIA={handleUndoIA}
+                                    canUndo={!!iaSnapshot}
                                 />
                             </div>
                         </div>
@@ -412,7 +409,7 @@ export default function TranscriptGenerator() {
                 </DialogContent>
             </Dialog>
 
-            <AlertDialog open={!!deletingTranscript} onOpenChange={() => setDeletingTranscript(null)}>
+            <AlertDialog open={!!deletingTranscript} onOpenChange={setDeletingTranscript}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>Eliminar Histórico Salvo?</AlertDialogTitle>
