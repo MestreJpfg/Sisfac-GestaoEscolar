@@ -469,8 +469,12 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         <p className="text-gray-700 italic">
                             O rendimento escolar e a frequência foram apurados conforme o regimento escolar interno e a legislação vigente (LDB 9.394/96). 
                             Este documento oficial exprime o histórico fidedigno do discente nesta instituição. Nos 1º e 2º anos o rendimento é apurado através de Relatórios Escolares; nas demais séries vigora o sistema de notas por média.
-                            {student.manualObservations && <span className="not-italic font-bold"> {student.manualObservations.toUpperCase()}</span>}
                         </p>
+                        {student.manualObservations && (
+                            <p className="font-black uppercase mt-1">
+                                {student.manualObservations.toUpperCase()}
+                            </p>
+                        )}
                         {isEditing && (
                             <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-md">
                                 <span className="text-[7px] font-black uppercase text-blue-600 block mb-1">Acrescentar Observação Manual:</span>
