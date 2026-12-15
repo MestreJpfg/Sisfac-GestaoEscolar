@@ -292,16 +292,20 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
         onStudentChange?.((prev: any) => {
             const newTrajectory = [...(prev.trajectoryData || [])];
             newTrajectory[index] = { ...newTrajectory[index], [field]: value };
-            // AJUSTE: Ao apagar o ano, apaga APENAS as infos desse ano, não subsequentes (Selective Clearing)
+            
+            // GATILHO: Se o campo for Ano Civil e for apagado, limpa APENAS essa linha (Selective Clearing)
             if (field === 'anoCivil' && value === '') {
                 newTrajectory[index].estabelecimento = '';
                 newTrajectory[index].municipioUF = '';
                 newTrajectory[index].resultado = '';
-            } else if (field === 'anoCivil' && value.length === 4) {
+            } 
+            // GATILHO: Se o campo for Ano Civil e tiver 4 dígitos, AUTO-PREENCHE os campos dessa linha
+            else if (field === 'anoCivil' && value.length === 4) {
                  if (!newTrajectory[index].estabelecimento) newTrajectory[index].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
                  if (!newTrajectory[index].municipioUF) newTrajectory[index].municipioUF = 'Fortaleza/CE';
                  if (!newTrajectory[index].resultado) newTrajectory[index].resultado = 'Aprovado';
             }
+            
             return { ...prev, trajectoryData: newTrajectory };
         });
     }, [onStudentChange]);
