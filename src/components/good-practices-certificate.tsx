@@ -19,6 +19,7 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
     const serie = selection.serie?.toUpperCase() || '';
     const classe = selection.classe?.toUpperCase() || '';
     const turno = selection.turno?.toUpperCase() || '';
+    const currentYear = new Date().getFullYear();
 
     return (
         <div 
@@ -38,9 +39,9 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
             <div className="absolute inset-x-0 top-[28%] bottom-[45%] flex flex-col items-center justify-center text-center px-44">
                 <div className="w-full space-y-4">
                     <p className="text-[18px] text-gray-800 tracking-wide uppercase leading-snug font-serif font-medium">
-                        A ESCOLA PROFESSORA FERNANDA Mª DE<br/>
+                        A ESCOLA MUNICIPAL PROFESSORA FERNANDA Mª DE<br/>
                         ALENCAR COLARES TEM A HONRA DE<br/>
-                        HOMENAGEAR A (O) ESTUDANTE
+                        HOMENAGEAR O(A) ESTUDANTE
                     </p>
 
                     <div className="py-2">
@@ -54,13 +55,13 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
 
                     <p className="text-[18px] text-gray-800 tracking-wide uppercase leading-snug font-serif font-medium">
                         DO <strong className="font-black">{serie} {classe} {turno}</strong> EM RECONHECIMENTO<br/>
-                        À SUA MUDANÇA SIGNIFICATIVA E POSITIVA
+                        ÀS SUAS BOAS PRÁTICAS E ATITUDES EXEMPLARES<br/>
+                        DURANTE O ANO LETIVO DE <strong className="font-black">{currentYear}</strong>
                     </p>
                 </div>
             </div>
 
-            {/* NOME DO ALUNO ABAIXO DA MEDALHA */}
-            {/* Posicionado sem máscaras, com tipografia preta nítida para contraste máximo */}
+            {/* NOME DO ALUNO NO CAMPO TÉCNICO (ABAIXO DA MEDALHA) */}
             <div className="absolute bottom-[115px] right-[75px] w-[220px] text-center z-30">
                 <p className="text-[15px] font-black uppercase text-black tracking-tight leading-tight">
                     {studentName}
@@ -70,7 +71,7 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
             {/* MARCADOR DE RODAPÉ ADICIONAL (ESTÉTICO) */}
             <div className="absolute bottom-[15px] right-[40px]">
                 <p className="text-[6px] font-bold text-gray-300 uppercase tracking-widest opacity-30">
-                    CERTIFICADO DE MÉRITO • SISFAC • {new Date().getFullYear()}
+                    CERTIFICADO DE MÉRITO • SISFAC • {currentYear}
                 </p>
             </div>
         </div>
