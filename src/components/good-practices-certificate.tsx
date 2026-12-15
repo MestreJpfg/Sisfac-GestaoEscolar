@@ -47,23 +47,18 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                 <div className="absolute top-6 left-6 right-6 bottom-6 border border-[#b2945b] opacity-40"></div>
                 
                 {/* Cantos Geométricos Específicos */}
-                {/* Topo Esquerdo */}
                 <div className="absolute top-4 left-4 w-32 h-16 border-t-4 border-l-4 border-[#b2945b]"></div>
                 <div className="absolute top-10 left-10 w-24 h-8 border-t border-l border-[#b2945b]"></div>
                 
-                {/* Topo Direito */}
                 <div className="absolute top-4 right-4 w-32 h-16 border-t-4 border-r-4 border-[#b2945b]"></div>
                 <div className="absolute top-10 right-10 w-24 h-8 border-t border-r border-[#b2945b]"></div>
                 
-                {/* Base Esquerda */}
                 <div className="absolute bottom-4 left-4 w-32 h-16 border-b-4 border-l-4 border-[#b2945b]"></div>
                 <div className="absolute bottom-10 left-10 w-16 h-16 border-b border-l border-[#b2945b]"></div>
                 
-                {/* Base Direita */}
                 <div className="absolute bottom-4 right-4 w-32 h-16 border-b-4 border-r-4 border-[#b2945b]"></div>
                 <div className="absolute bottom-10 right-10 w-16 h-16 border-b border-r border-[#b2945b]"></div>
 
-                {/* Blocos de Acabamento nos Cantos */}
                 <div className="absolute top-6 left-6 w-4 h-4 bg-[#b2945b] opacity-20"></div>
                 <div className="absolute bottom-6 right-6 w-4 h-4 bg-[#b2945b] opacity-20"></div>
             </div>
@@ -73,7 +68,6 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                 
                 {/* CABEÇALHO COM LOGOS */}
                 <header className="flex justify-between items-start w-full mb-4">
-                    {/* Logo Fortaleza / Educação (Lado Esquerdo) */}
                     <div className="flex flex-col items-center">
                         <div className="p-1 border border-[#b2945b] rounded-full">
                            <img src="/logoyuri.png" alt="Selo Escola" width="80" height="80" className="object-contain" crossOrigin="anonymous" />
@@ -85,7 +79,6 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                         </div>
                     </div>
 
-                    {/* Título Principal (Centralizado/Direita conforme modelo) */}
                     <div className="flex-1 flex flex-col items-center justify-center pt-8">
                         <h1 className="text-[52px] font-serif text-[#b2945b] font-black tracking-widest italic leading-none">
                             MEDALHA DE BOAS
@@ -95,7 +88,6 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                         </h1>
                     </div>
 
-                    {/* Escudo FC (Lado Direito) */}
                     <div className="pt-2">
                         <div className="w-24 h-28 bg-[#00a651] rounded-b-[40%] rounded-t-sm border-2 border-black flex flex-col items-center justify-center shadow-lg relative overflow-hidden">
                             <div className="absolute top-0 w-full h-1 bg-black/20"></div>
@@ -108,7 +100,7 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                     </div>
                 </header>
 
-                {/* CORPO DO TEXTO (CENTRALIZADO) */}
+                {/* CORPO DO TEXTO */}
                 <main className="flex-grow flex flex-col items-center justify-center text-center space-y-6">
                     <div className="space-y-4 max-w-[85%]">
                         <p className="text-[22px] text-gray-800 tracking-wide uppercase leading-relaxed font-serif">
@@ -118,8 +110,11 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                         </p>
 
                         <div className="py-2 border-b-2 border-[#b2945b]/30 inline-block px-10">
-                            <h2 className="text-[34px] font-sans font-black text-black tracking-tight uppercase">
-                                {studentName} ,
+                            <h2 
+                                className="text-[48px] text-black font-dancing-script" 
+                                style={{ fontFamily: 'var(--font-dancing-script), cursive' }}
+                            >
+                                {selection.studentName}
                             </h2>
                         </div>
 
@@ -138,12 +133,24 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                     </div>
                 </main>
 
-                {/* RODAPÉ (ASSINATURAS OCULTAS CONFORME MODELO, MAS ADICIONADAS PARA VALIDADE) */}
-                <footer className="mt-auto flex justify-center items-end pb-4">
-                     <div className="flex flex-col items-center opacity-40">
-                         <div className="w-64 border-t border-gray-400"></div>
-                         <p className="text-[8px] font-bold uppercase tracking-widest mt-1">Secretaria Municipal de Educação</p>
-                     </div>
+                {/* ASSINATURAS NO RODAPÉ */}
+                <footer className="mt-auto grid grid-cols-2 gap-24 px-12 pb-6">
+                    <div className="flex flex-col items-center text-center">
+                        <div className="h-14 w-full relative mb-1 flex items-end justify-center">
+                            <img src="/assinatura.png" alt="Assinatura Direção" width="130" className="opacity-90" crossOrigin="anonymous" />
+                        </div>
+                        <div className="w-full border-t border-gray-400 pt-1.5">
+                            <p className="text-[10px] font-black uppercase text-gray-700 tracking-widest">DIREÇÃO GERAL</p>
+                        </div>
+                    </div>
+                    <div className="flex flex-col items-center text-center">
+                        <div className="h-14 w-full relative mb-1 flex items-end justify-center">
+                            {/* Espaço para assinatura manual ou carimbo */}
+                        </div>
+                        <div className="w-full border-t border-gray-400 pt-1.5">
+                            <p className="text-[10px] font-black uppercase text-gray-700 tracking-widest">COORDENAÇÃO PEDAGÓGICA</p>
+                        </div>
+                    </div>
                 </footer>
             </div>
         </div>
