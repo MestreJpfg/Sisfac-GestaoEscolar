@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Badge } from './ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import TranscriptPdfImporter from './transcript-pdf-importer';
+import { normalizeAcademicString } from '@/lib/academic-utils';
 
 export default function TranscriptGenerator() {
     const firestore = useFirestore();
@@ -33,7 +34,7 @@ export default function TranscriptGenerator() {
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState<any[]>([]);
     const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
-    const [iaSnapshot, setIaSnapshot] = useState<any | null>(null); // Guarda estado antes da IA
+    const [iaSnapshot, setIaSnapshot] = useState<any | null>(null); 
     const [isGenerating, setIsGenerating] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -143,14 +144,30 @@ export default function TranscriptGenerator() {
         if (existing) {
             handleSelectSavedTranscript(existing);
         } else {
+            const currentYear = new Date().getFullYear();
             const anosSeriesTemplate = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
-            const trajectory = anosSeriesTemplate.map(serie => ({
-                anoSerie: serie,
-                anoCivil: '',
-                estabelecimento: '',
-                municipioUF: '',
-                resultado: ''
-            }));
+            
+            // Tenta encontrar a série atual do aluno para propagar anos
+            const currentSerieNorm = (student.serie || '').trim().toUpperCase();
+            const serieIndex = anosSeriesTemplate.findIndex(s => currentSerieNorm.includes(s));
+
+            const trajectory = anosSeriesTemplate.map((serie, index) => {
+                let anoCivil = '';
+                // Propaga anos civis apenas para a série atual e anteriores
+                if (serieIndex !== -1 && index <= serieIndex) {
+                    const diff = index - serieIndex;
+                    anoCivil = String(currentYear + diff);
+                }
+
+                return {
+                    anoSerie: serie,
+                    anoCivil: anoCivil,
+                    estabelecimento: anoCivil ? 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES' : '',
+                    municipioUF: anoCivil ? 'Fortaleza/CE' : '',
+                    resultado: anoCivil ? (index === serieIndex ? 'CURSANDO' : 'APROVADO') : ''
+                };
+            });
+
             const transcript = {
                 ...student,
                 id: String(student.rm || `ID_${Date.now()}`),
@@ -236,7 +253,6 @@ export default function TranscriptGenerator() {
     };
 
     const handleIaActionTriggered = () => {
-        // Captura o estado IMEDIATAMENTE antes da IA rodar
         setIaSnapshot(JSON.parse(JSON.stringify(selectedStudent)));
     };
 

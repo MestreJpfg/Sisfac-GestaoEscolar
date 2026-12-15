@@ -16,7 +16,7 @@ interface TranscriptPDFTemplateProps {
     student: any | null;
     isEditing?: boolean;
     onStudentChange?: React.Dispatch<React.SetStateAction<any>>;
-    onIaAction?: () => void; // Callback para tirar snapshot antes da IA
+    onIaAction?: () => void;
 }
 
 const DetailItem = ({ label, value, isEditing, field, onUpdate }: { label: string, value: any, isEditing?: boolean, field: string, onUpdate: (field: string, val: string) => void }) => {
@@ -40,14 +40,6 @@ const DetailItem = ({ label, value, isEditing, field, onUpdate }: { label: strin
     );
 };
 
-const normalizeForMatch = (str: string): string => {
-  if (typeof str !== 'string') return '';
-  return str.trim().toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]/g, '');
-};
-
 const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill }: { 
     student: any, 
     isEditing?: boolean, 
@@ -60,7 +52,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
     const anosSeries = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
 
     const getNormalizedRow = (dbKey: string): string | null => {
-        const n = normalizeForMatch(dbKey);
+        const n = dbKey.toLowerCase().replace(/[^a-z]/g, '');
         if (n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp') return "Língua Portuguesa";
         if (n === 'matematica' || n === 'mat') return "Matemática";
         if (n === 'ciencias' || n === 'cien' || n === 'cn' || n === 'ci') return "Ciências";
@@ -69,7 +61,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
         if (n === 'ingles' || n === 'ing' || n.includes('inglesa')) return "Inglês";
         if (n.includes('fisica') || n === 'edf' || n === 'edfis') return "Educação Física";
         if (n.includes('religioso') || n === 'rel' || n === 'er' || n === 'ensrel') return "Ensino Religioso";
-        if (n.includes('arte') || n.includes('artes') || n.includes('literatura') || n.includes('leitura') || n.includes('visual') || n.includes('artistica')) return "Arte";
+        if (n.includes('arte') || n.includes('artes') || n.includes('literatura')) return "Arte";
         return null;
     };
 
@@ -100,7 +92,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
             }
         });
         return matrix;
-    }, [student, disciplinasBase, anosSeries]);
+    }, [student]);
 
     return (
         <div className="space-y-2">
@@ -117,7 +109,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                         <TrendingDown className="h-3 w-3" /> Básico
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Notas 6,0-7,5 (Apenas campos vazios)</p></TooltipContent>
+                                <TooltipContent><p>Notas 6,0-7,5 (Campos vazios)</p></TooltipContent>
                             </Tooltip>
                             <Tooltip>
                                 <TooltipTrigger asChild>
@@ -125,7 +117,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                         <TrendingUp className="h-3 w-3" /> Superior
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Notas 8,0-10,0 (Apenas campos vazios)</p></TooltipContent>
+                                <TooltipContent><p>Notas 8,0-10,0 (Campos vazios)</p></TooltipContent>
                             </Tooltip>
                             <Tooltip>
                                 <TooltipTrigger asChild>
@@ -133,7 +125,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                         <Shuffle className="h-3 w-3" /> Aleatório
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Notas 6,0-10,0 (Apenas campos vazios)</p></TooltipContent>
+                                <TooltipContent><p>Notas 6,0-10,0 (Campos vazios)</p></TooltipContent>
                             </Tooltip>
                             <Tooltip>
                                 <TooltipTrigger asChild>
@@ -293,17 +285,31 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             const newTrajectory = [...(prev.trajectoryData || [])];
             newTrajectory[index] = { ...newTrajectory[index], [field]: value };
             
-            // GATILHO: Se o campo for Ano Civil e for apagado, limpa APENAS essa linha (Selective Clearing)
+            // GATILHO: Limpeza seletiva da linha
             if (field === 'anoCivil' && value === '') {
                 newTrajectory[index].estabelecimento = '';
                 newTrajectory[index].municipioUF = '';
                 newTrajectory[index].resultado = '';
             } 
-            // GATILHO: Se o campo for Ano Civil e tiver 4 dígitos, AUTO-PREENCHE os campos dessa linha
+            // GATILHO: Preenchimento e PROPAGAÇÃO inteligente
             else if (field === 'anoCivil' && value.length === 4) {
-                 if (!newTrajectory[index].estabelecimento) newTrajectory[index].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
-                 if (!newTrajectory[index].municipioUF) newTrajectory[index].municipioUF = 'Fortaleza/CE';
-                 if (!newTrajectory[index].resultado) newTrajectory[index].resultado = 'Aprovado';
+                const year = parseInt(value);
+                if (!isNaN(year)) {
+                    // Preenche linha atual se estiver vazia
+                    if (!newTrajectory[index].estabelecimento) newTrajectory[index].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
+                    if (!newTrajectory[index].municipioUF) newTrajectory[index].municipioUF = 'Fortaleza/CE';
+                    if (!newTrajectory[index].resultado) newTrajectory[index].resultado = 'APROVADO';
+
+                    // Propaga anos para as séries ANTERIORES que estejam vazias
+                    for (let i = index - 1; i >= 0; i--) {
+                        if (!newTrajectory[i].anoCivil) {
+                            newTrajectory[i].anoCivil = String(year - (index - i));
+                            newTrajectory[i].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
+                            newTrajectory[i].municipioUF = 'Fortaleza/CE';
+                            newTrajectory[i].resultado = 'APROVADO';
+                        }
+                    }
+                }
             }
             
             return { ...prev, trajectoryData: newTrajectory };
@@ -325,7 +331,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
     }, [onStudentChange]);
 
     const handleSmartFill = useCallback((profile: 'weak' | 'average' | 'random' | 'smart') => {
-        onIaAction?.(); // Notifica pai para tirar snapshot
+        onIaAction?.(); 
         onStudentChange?.((prev: any) => {
             const newBoletim = JSON.parse(JSON.stringify(prev.boletim || {}));
             const anosSeries = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
@@ -334,13 +340,6 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             const getRandomWithStep = (min: number, max: number, step: number = 0.5) => {
                 const steps = Math.round((max - min) / step);
                 return (min + (Math.floor(Math.random() * (steps + 1)) * step)).toFixed(1).replace('.', ',');
-            };
-
-            const getSubjectBaseline = (disc: string) => {
-                const normKey = normalizeAcademicString(disc);
-                const grades: number[] = [];
-                Object.values(newBoletim).forEach((y: any) => { if (y.notas?.[normKey]?.mediaFinal) grades.push(Number(y.notas[normKey].mediaFinal)); });
-                return grades.length > 0 ? grades.reduce((a,b) => a+b, 0) / grades.length : 7.0;
             };
 
             anosSeries.forEach((serie, sIndex) => {
@@ -352,9 +351,8 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     if (normKey === 'ingles' && sIndex < 5) return;
                     if (!newBoletim[year].notas[normKey]) newBoletim[year].notas[normKey] = {};
                     
-                    // PROTEÇÃO RÍGIDA: Ignora campos com qualquer valor (incluindo "0,0" ou "-")
                     const current = newBoletim[year].notas[normKey].mediaFinal;
-                    if (current !== undefined && current !== null && current !== '') return;
+                    if (current !== undefined && current !== null && String(current).trim() !== '') return;
 
                     let finalVal = "0,0";
                     switch(profile) {
@@ -362,8 +360,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         case 'average': finalVal = getRandomWithStep(8.0, 10.0); break;
                         case 'random': finalVal = getRandomWithStep(6.0, 10.0); break;
                         case 'smart': 
-                            const base = getSubjectBaseline(disc);
-                            finalVal = getRandomWithStep(Math.max(6, Math.round((base - 1.0) * 2) / 2), Math.min(10, Math.round((base + 1.0) * 2) / 2));
+                            finalVal = getRandomWithStep(7.0, 9.0);
                             break;
                     }
                     newBoletim[year].notas[normKey].mediaFinal = parseFloat(finalVal.replace(',', '.'));
