@@ -285,28 +285,29 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             const newTrajectory = [...(prev.trajectoryData || [])];
             newTrajectory[index] = { ...newTrajectory[index], [field]: value };
             
-            // GATILHO: Limpeza seletiva da linha
-            if (field === 'anoCivil' && value === '') {
-                newTrajectory[index].estabelecimento = '';
-                newTrajectory[index].municipioUF = '';
-                newTrajectory[index].resultado = '';
-            } 
-            // GATILHO: Preenchimento e PROPAGAÇÃO inteligente
-            else if (field === 'anoCivil' && value.length === 4) {
-                const year = parseInt(value);
-                if (!isNaN(year)) {
-                    // Preenche linha atual se estiver vazia
-                    if (!newTrajectory[index].estabelecimento) newTrajectory[index].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
-                    if (!newTrajectory[index].municipioUF) newTrajectory[index].municipioUF = 'Fortaleza/CE';
-                    if (!newTrajectory[index].resultado) newTrajectory[index].resultado = 'APROVADO';
+            if (field === 'anoCivil') {
+                if (value === '') {
+                    // Limpeza seletiva da linha atual apenas
+                    newTrajectory[index].estabelecimento = '';
+                    newTrajectory[index].municipioUF = '';
+                    newTrajectory[index].resultado = '';
+                } else if (value.length === 4) {
+                    const yearNum = parseInt(value);
+                    if (!isNaN(yearNum)) {
+                        // Preenche linha atual com dados padrão
+                        newTrajectory[index].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
+                        newTrajectory[index].municipioUF = 'Fortaleza/CE';
+                        if (!newTrajectory[index].resultado) newTrajectory[index].resultado = 'APROVADO';
 
-                    // Propaga anos para as séries ANTERIORES que estejam vazias
-                    for (let i = index - 1; i >= 0; i--) {
-                        if (!newTrajectory[i].anoCivil) {
-                            newTrajectory[i].anoCivil = String(year - (index - i));
-                            newTrajectory[i].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
-                            newTrajectory[i].municipioUF = 'Fortaleza/CE';
-                            newTrajectory[i].resultado = 'APROVADO';
+                        // PROPAGAÇÃO INTELIGENTE para trás (séries anteriores vazias)
+                        for (let i = index - 1; i >= 0; i--) {
+                            if (!newTrajectory[i].anoCivil) {
+                                const calculatedYear = yearNum - (index - i);
+                                newTrajectory[i].anoCivil = String(calculatedYear);
+                                newTrajectory[i].estabelecimento = 'E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES';
+                                newTrajectory[i].municipioUF = 'Fortaleza/CE';
+                                newTrajectory[i].resultado = 'APROVADO';
+                            }
                         }
                     }
                 }
@@ -346,11 +347,13 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                 const year = prev.trajectoryData?.find((t: any) => t.anoSerie === serie)?.anoCivil;
                 if (!year) return;
                 if (!newBoletim[year]) newBoletim[year] = { info: { serie }, notas: {} };
+                
                 disciplinasBase.forEach(disc => {
                     const normKey = normalizeAcademicString(disc);
                     if (normKey === 'ingles' && sIndex < 5) return;
                     if (!newBoletim[year].notas[normKey]) newBoletim[year].notas[normKey] = {};
                     
+                    // PROTEÇÃO ABSOLUTA: Nunca substitui notas existentes
                     const current = newBoletim[year].notas[normKey].mediaFinal;
                     if (current !== undefined && current !== null && String(current).trim() !== '') return;
 
