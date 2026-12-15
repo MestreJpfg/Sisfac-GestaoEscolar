@@ -313,7 +313,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     const yearNum = parseInt(value);
                     if (!isNaN(yearNum)) {
                         for (let i = 0; i < newTrajectory.length; i++) {
-                            // Propagação APENAS retroativa conforme solicitado
+                            // Propagação APENAS retroativa
                             if (i <= index) {
                                 const diff = i - index;
                                 const calculatedYear = yearNum + diff;
@@ -355,7 +355,6 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             const anosSeries = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
             const disciplinasBase = ["Língua Portuguesa", "Matemática", "Ciências", "História", "Geografia", "Inglês", "Arte", "Educação Física", "Ensino Religioso"];
 
-            // Lógica Smart: Descobrir o perfil real do aluno com base nas notas que ele já possui
             let totalSum = 0;
             let totalCount = 0;
             Object.values(newBoletim).forEach((yearData: any) => {
@@ -404,7 +403,6 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         case 'average': finalVal = getRandomWithStep(8.0, 10.0); break;
                         case 'random': finalVal = getRandomWithStep(6.0, 10.0); break;
                         case 'smart': 
-                            // O perfil smart gera notas próximas à média real do aluno (+/- 0.7)
                             finalVal = getRandomWithStep(studentBaseAvg - 0.7, studentBaseAvg + 0.7, 0.1); 
                             break;
                     }
@@ -416,7 +414,11 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
     }, [onStudentChange, onIaAction]);
 
     const isNinthGradeApproved = useMemo(() => {
-        return student.trajectoryData?.some((t: any) => t.anoSerie === '9º ANO' && t.resultado === 'APROVADO');
+        // Correção: Verificação insensível a maiúsculas para suportar dados salvos com capitalização diferente
+        return student.trajectoryData?.some((t: any) => 
+            t.anoSerie === '9º ANO' && 
+            t.resultado?.toString().toUpperCase() === 'APROVADO'
+        );
     }, [student.trajectoryData]);
 
     const conclusionYear = useMemo(() => {
