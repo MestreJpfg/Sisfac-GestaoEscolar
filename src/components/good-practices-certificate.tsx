@@ -60,11 +60,13 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
             </div>
 
             {/* CAMPO DE IDENTIFICAÇÃO NO RODAPÉ (#ALUNO:) */}
-            {/* Posicionado exatamente sobre a linha de identificação do canto inferior direito */}
-            <div className="absolute bottom-[46px] right-[78px] w-[210px] text-left">
-                 <p className="text-[10px] font-black uppercase text-gray-700 truncate tracking-tighter">
-                    {studentName}
-                 </p>
+            {/* Ajustado para subir e cobrir o texto fixo #ALUNO: da imagem e aproximar da medalha FC */}
+            <div className="absolute bottom-[84px] right-[78px] w-[210px] text-left">
+                 <div className="bg-white px-2 py-0.5 inline-block">
+                    <p className="text-[13px] font-black uppercase text-gray-900 truncate tracking-tighter leading-none">
+                        {studentName}
+                    </p>
+                 </div>
             </div>
             
             {/* MARCADOR DE RODAPÉ ADICIONAL (OPCIONAL/ESTÉTICO) */}
