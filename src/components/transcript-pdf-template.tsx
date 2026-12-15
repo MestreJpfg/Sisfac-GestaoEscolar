@@ -1,7 +1,7 @@
-
 'use client';
 
 import { Input } from "./ui/input";
+import { Textarea } from "./ui/textarea";
 import { cn } from "@/lib/utils";
 import React, { useState, useCallback, useMemo } from "react";
 import { municipios } from "@/lib/municipios";
@@ -415,6 +415,10 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
         });
     }, [onStudentChange, onIaAction]);
 
+    const isNinthGradeApproved = useMemo(() => {
+        return student.trajectoryData?.some((t: any) => t.anoSerie === '9º ANO' && t.resultado === 'APROVADO');
+    }, [student.trajectoryData]);
+
     const conclusionYear = useMemo(() => {
         const ninthYear = student.trajectoryData?.find((t: any) => t.anoSerie === '9º ANO');
         return ninthYear?.anoCivil || '____';
@@ -465,17 +469,31 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         <p className="text-gray-700 italic">
                             O rendimento escolar e a frequência foram apurados conforme o regimento escolar interno e a legislação vigente (LDB 9.394/96). 
                             Este documento oficial exprime o histórico fidedigno do discente nesta instituição. Nos 1º e 2º anos o rendimento é apurado através de Relatórios Escolares; nas demais séries vigora o sistema de notas por média.
+                            {student.manualObservations && <span className="not-italic font-bold"> {student.manualObservations.toUpperCase()}</span>}
                         </p>
+                        {isEditing && (
+                            <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-md">
+                                <span className="text-[7px] font-black uppercase text-blue-600 block mb-1">Acrescentar Observação Manual:</span>
+                                <Textarea 
+                                    className="min-h-[40px] text-[9px] p-1 uppercase font-bold bg-white" 
+                                    value={student.manualObservations || ''} 
+                                    onChange={(e) => handleUpdateField('manualObservations', e.target.value)}
+                                    placeholder="Digite aqui observações adicionais para o histórico..."
+                                />
+                            </div>
+                        )}
                     </div>
-                    <div className="bg-gray-50 p-2 border border-black rounded-sm">
-                        <p className="text-[8px] font-black uppercase mb-1 text-center">Certificação de Conclusão de Estudos</p>
-                        <p className="text-[9px] text-justify leading-snug">
-                            Certificamos que o(a) aluno(a) acima nominado(a) 
-                            <strong className="uppercase"> concluiu o Ensino Fundamental </strong> 
-                            no ano civil de <strong> {conclusionYear} </strong>, conforme a legislação de ensino em vigor, estando 
-                            <span className="font-black uppercase"> apto(a) a prosseguir seus estudos no Ensino Médio</span>.
-                        </p>
-                    </div>
+                    {isNinthGradeApproved && (
+                        <div className="bg-gray-50 p-2 border border-black rounded-sm animate-in fade-in zoom-in-95">
+                            <p className="text-[8px] font-black uppercase mb-1 text-center">Certificação de Conclusão de Estudos</p>
+                            <p className="text-[9px] text-justify leading-snug">
+                                Certificamos que o(a) aluno(a) acima nominado(a) 
+                                <strong className="uppercase"> concluiu o Ensino Fundamental </strong> 
+                                no ano civil de <strong> {conclusionYear} </strong>, conforme a legislação de ensino em vigor, estando 
+                                <span className="font-black uppercase"> apto(a) a prosseguir seus estudos no Ensino Médio</span>.
+                            </p>
+                        </div>
+                    )}
                 </section>
 
                 <footer className="flex flex-col items-center justify-center text-center pt-1 mt-auto text-[8px]">

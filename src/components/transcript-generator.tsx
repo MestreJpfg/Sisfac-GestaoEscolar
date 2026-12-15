@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -139,6 +138,7 @@ export default function TranscriptGenerator() {
             filiacao_1: '',
             filiacao_2: '',
             cpf_aluno: '',
+            manualObservations: '',
             trajectoryData: [
                 "1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"
             ].map(serie => ({
@@ -188,6 +188,7 @@ export default function TranscriptGenerator() {
                 ...student,
                 id: String(student.rm || `ID_${Date.now()}`),
                 rm: String(student.rm || ''),
+                manualObservations: '',
                 trajectoryData: trajectory,
                 updatedAt: new Date().toISOString()
             };
