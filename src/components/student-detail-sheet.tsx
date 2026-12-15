@@ -19,6 +19,7 @@ import StudentDeclaration from "./student-declaration";
 import StudentTransferDeclaration from "./student-transfer-declaration";
 import ParentAttendanceDeclaration from "./parent-attendance-declaration";
 import StudentEditDialog from "./student-edit-dialog";
+import StudentConclusionCertificate from "./student-conclusion-certificate";
 import { 
   User, Calendar, Book, Clock, Users, Phone, Bus, 
   CreditCard, AlertTriangle, FileText, Hash, Loader2, 
@@ -59,7 +60,7 @@ const formatPhoneNumber = (phone: string): string => {
   return phone; 
 };
 
-type PdfType = 'declaration' | 'transfer' | 'parentAttendance' | 'declarationWithReport' | 'detailedReport' | 'compact' | 'grid' | 'transcript';
+type PdfType = 'declaration' | 'transfer' | 'parentAttendance' | 'declarationWithReport' | 'detailedReport' | 'compact' | 'grid' | 'transcript' | 'conclusion';
 
 interface StudentDetailSheetProps {
   student: any | null;
@@ -232,6 +233,7 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
         case 'compact': componentToRender = <ReportCardGrid students={[student]} />; pdfOptions.orientation = 'l'; break;
         case 'grid': componentToRender = <ReportCardGrid students={[student, student, student, student]} />; pdfOptions.orientation = 'l'; break;
         case 'transcript': componentToRender = <StudentTranscript student={student} />; break;
+        case 'conclusion': componentToRender = <StudentConclusionCertificate student={student} />; pdfOptions.orientation = 'l'; break;
         default: return null;
     }
     
@@ -239,7 +241,7 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
     container.appendChild(elementToRender);
     document.body.appendChild(container);
     const reactRoot = await import('react-dom/client').then(m => m.createRoot(elementToRender));
-    await new Promise<void>(resolve => { reactRoot.render(componentToRender); setTimeout(resolve, 500); });
+    await new Promise<void>(resolve => { reactRoot.render(componentToRender); setTimeout(resolve, 800); });
 
     try {
         const canvas = await html2canvas(elementToRender, { scale: 2, useCORS: true });
@@ -417,6 +419,9 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
                     </Tooltip>
                     <DropdownMenuContent align="center" className="w-64">
                         <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">Emissão de Documentos</DropdownMenuLabel>
+                        <DropdownMenuItem onClick={() => handleGeneratePdf('conclusion')} className="text-primary font-bold">
+                            <GraduationCap className="mr-2 h-4 w-4" /> Certificado de Conclusão
+                        </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleGeneratePdf('transcript')} disabled={!hasAnyBoletim}>
                             <FileText className="mr-2 h-4 w-4" /> Histórico Escolar
                         </DropdownMenuItem>
@@ -448,6 +453,7 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
                         <TooltipContent><p>Enviar via WhatsApp</p></TooltipContent>
                     </Tooltip>
                     <DropdownMenuContent align="center" className="w-56">
+                        <DropdownMenuItem onClick={() => handleShare('conclusion')}>Certificado de Conclusão</DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleShare('transcript')} disabled={!hasAnyBoletim}>Histórico Escolar</DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleShare('detailedReport')} disabled={!currentYearData}>Boletim Escolar</DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleShare('parentAttendance')}>Declaração de Pais</DropdownMenuItem>

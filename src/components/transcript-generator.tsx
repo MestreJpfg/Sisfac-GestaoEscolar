@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -9,8 +10,9 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
-import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, FileUp, FilePlus, Clock, RotateCcw, ZapOff } from 'lucide-react';
+import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, FileUp, FilePlus, Clock, RotateCcw, GraduationCap } from 'lucide-react';
 import TranscriptPDFTemplate from './transcript-pdf-template';
+import StudentConclusionCertificate from './student-conclusion-certificate';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -35,7 +37,7 @@ export default function TranscriptGenerator() {
     const [searchResults, setSearchResults] = useState<any[]>([]);
     const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
     const [iaSnapshot, setIaSnapshot] = useState<any | null>(null); 
-    const [isGenerating, setIsGenerating] = useState(false);
+    const [isGenerating, setIsGenerating] = useState<string | null>(null);
     const [isEditing, setIsEditing] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [deletingTranscript, setDeletingTranscript] = useState<any | null>(null);
@@ -147,13 +149,11 @@ export default function TranscriptGenerator() {
             const currentYear = new Date().getFullYear();
             const anosSeriesTemplate = ["1º ANO", "2º ANO", "3º ANO", "4º ANO", "5º ANO", "6º ANO", "7º ANO", "8º ANO", "9º ANO"];
             
-            // Tenta encontrar a série atual do aluno para propagar anos
             const currentSerieNorm = (student.serie || '').trim().toUpperCase();
             const serieIndex = anosSeriesTemplate.findIndex(s => currentSerieNorm.includes(s));
 
             const trajectory = anosSeriesTemplate.map((serie, index) => {
                 let anoCivil = '';
-                // Propaga anos civis para toda a trajetória baseada na série atual
                 if (serieIndex !== -1) {
                     const diff = index - serieIndex;
                     anoCivil = String(currentYear + diff);
@@ -226,29 +226,48 @@ export default function TranscriptGenerator() {
         if (iaSnapshot) {
             setSelectedStudent(JSON.parse(JSON.stringify(iaSnapshot)));
             setIaSnapshot(null);
-            toast({ title: "Ação de IA Desfeita", description: "O histórico voltou ao estado anterior ao preenchimento automático." });
+            toast({ title: "Ação de IA Desfeita" });
         }
     };
 
-    const handleGeneratePDF = async () => {
+    const handleGeneratePDF = async (type: 'transcript' | 'conclusion') => {
         if (!selectedStudent || isEditing) return;
-        setIsGenerating(true);
-        const transcriptElement = document.getElementById('transcript-page');
-        if (!transcriptElement) {
-            setIsGenerating(false);
-            return;
-        }
+        setIsGenerating(type);
+        
+        const container = document.createElement('div');
+        container.style.position = 'absolute';
+        container.style.left = '-9999px';
+        container.style.top = '0';
+        document.body.appendChild(container);
+        
+        const elementToRender = document.createElement('div');
+        container.appendChild(elementToRender);
+
         try {
-            const transcriptCanvas = await html2canvas(transcriptElement, { scale: 2, useCORS: true });
-            const transcriptImgData = transcriptCanvas.toDataURL('image/jpeg', 0.98);
-            const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
-            pdf.addImage(transcriptImgData, 'JPEG', 0, 0, 210, 297);
-            pdf.save(`Historico_${selectedStudent.nome.replace(/\s+/g, '_')}.pdf`);
+            const reactRoot = await import('react-dom/client').then(m => m.createRoot(elementToRender));
+            
+            const component = type === 'transcript' 
+                ? <TranscriptPDFTemplate student={selectedStudent} />
+                : <StudentConclusionCertificate student={selectedStudent} />;
+
+            await new Promise<void>(resolve => {
+                reactRoot.render(component);
+                setTimeout(resolve, 800);
+            });
+
+            const canvas = await html2canvas(elementToRender, { scale: 2, useCORS: true });
+            const imgData = canvas.toDataURL('image/jpeg', 0.98);
+            const pdf = new jsPDF({ orientation: type === 'conclusion' ? 'l' : 'p', unit: 'mm', format: 'a4' });
+            pdf.addImage(imgData, 'JPEG', 0, 0, pdf.internal.pageSize.getWidth(), pdf.internal.pageSize.getHeight());
+            pdf.save(`${type === 'transcript' ? 'Historico' : 'Certificado'}_${selectedStudent.nome.replace(/\s+/g, '_')}.pdf`);
+            
+            reactRoot.unmount();
             toast({ title: "PDF Gerado com sucesso!" });
         } catch (error) {
             toast({ variant: "destructive", title: "Erro ao Gerar PDF" });
         } finally {
-            setIsGenerating(false);
+            document.body.removeChild(container);
+            setIsGenerating(null);
         }
     };
 
@@ -288,13 +307,8 @@ export default function TranscriptGenerator() {
                                                         Atualizado em: {s.updatedAt ? new Date(s.updatedAt).toLocaleDateString() : 'N/A'}
                                                     </p>
                                                 </div>
-                                                <Button 
-                                                    variant="ghost" 
-                                                    size="icon" 
-                                                    className="h-9 w-9 text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-opacity"
-                                                    onMouseDown={(e) => { e.stopPropagation(); setDeletingTranscript(s); }}
-                                                >
-                                                    <Trash2 className="h-4 w-4" />
+                                                <Button variant="ghost" size="icon" onMouseDown={(e) => { e.stopPropagation(); setDeletingTranscript(s); }}>
+                                                    <Trash2 className="h-4 w-4 text-destructive" />
                                                 </Button>
                                             </div>
                                         ))}
@@ -347,10 +361,22 @@ export default function TranscriptGenerator() {
                                         <Button variant="secondary" onClick={() => setIsEditing(true)} className="h-10 px-6">
                                             <Edit className="mr-2 h-4 w-4" /> Editar Dados
                                         </Button>
-                                        <Button size="lg" onClick={handleGeneratePDF} disabled={isGenerating} className="h-10 px-8 shadow-lg shadow-primary/20">
-                                            {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4"/>} 
-                                            Gerar PDF
-                                        </Button>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button size="lg" className="h-10 px-8 shadow-lg shadow-primary/20">
+                                                    {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4"/>} 
+                                                    Gerar Documentos
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end" className="w-56">
+                                                <DropdownMenuItem onClick={() => handleGeneratePDF('transcript')}>
+                                                    <FileText className="mr-2 h-4 w-4" /> Histórico Escolar
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => handleGeneratePDF('conclusion')}>
+                                                    <GraduationCap className="mr-2 h-4 w-4" /> Certificado de Conclusão
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
                                      </>
                                 )}
                             </div>
@@ -358,7 +384,7 @@ export default function TranscriptGenerator() {
                     </CardHeader>
                     <CardContent className="p-0">
                         <div className="p-10 bg-gray-100/50 dark:bg-gray-900/50 overflow-auto flex justify-center">
-                            <div className="shadow-2xl scale-90 sm:scale-100 origin-top">
+                            <div className="shadow-2xl scale-90 sm:scale-100 origin-top bg-white">
                                 <TranscriptPDFTemplate 
                                     student={selectedStudent} 
                                     isEditing={isEditing} 
