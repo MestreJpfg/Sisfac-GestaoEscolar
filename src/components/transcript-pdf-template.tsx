@@ -303,13 +303,14 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
             
             if (field === 'anoCivil') {
                 if (value === '') {
+                    // Limpeza cirúrgica: apaga apenas esta linha
                     newTrajectory[index].estabelecimento = '';
                     newTrajectory[index].municipioUF = '';
                     newTrajectory[index].resultado = '';
                 } else if (value.length === 4) {
                     const yearNum = parseInt(value);
                     if (!isNaN(yearNum)) {
-                        // PROPAGAÇÃO UNIVERSAL
+                        // PROPAGAÇÃO UNIVERSAL (Bidirecional)
                         for (let i = 0; i < newTrajectory.length; i++) {
                             const diff = i - index;
                             const calculatedYear = yearNum + diff;
@@ -427,7 +428,7 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                         <p className="font-black uppercase mb-1">Observações:</p>
                         <p className="text-gray-700 italic">
                             O rendimento escolar e a frequência foram apurados conforme o regimento escolar interno e a legislação vigente (LDB 9.394/96). 
-                            Este documento oficial exprime o histórico fidedigno do discente nesta instituição. Frequência global: 100%.
+                            Este documento oficial exprime o histórico fidedigno do discente nesta instituição. Nos 1º e 2º anos o rendimento é apurado através de Relatórios Escolares; nas demais séries vigora o sistema de notas por média.
                         </p>
                     </div>
                     <div className="bg-gray-50 p-2 border border-black rounded-sm">

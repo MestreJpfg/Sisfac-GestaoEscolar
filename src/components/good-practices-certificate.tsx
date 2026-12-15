@@ -52,7 +52,7 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                     <div className="space-y-4">
                         <p className="text-xl font-medium text-gray-600">Concedemos este título de mérito ao discente:</p>
                         <p 
-                          className="text-7xl text-black border-b-4 border-[#F38A00] pb-2 inline-block" 
+                          className="text-7xl text-black border-b-4 border-[#F38A00] pb-2 inline-block font-dancing-script" 
                           style={{ fontFamily: 'var(--font-dancing-script), cursive', textTransform: 'none' }}
                         >
                             {selection.studentName}
