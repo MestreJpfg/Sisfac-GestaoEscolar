@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
-import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, FileUp, FilePlus, RefreshCcw, Clock } from 'lucide-react';
+import { UserPlus, Search, Loader2, Edit, Download, X, Save, History, FileText, Trash2, FileUp, FilePlus, RefreshCcw, Clock, RotateCcw } from 'lucide-react';
 import TranscriptPDFTemplate from './transcript-pdf-template';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -33,6 +33,7 @@ export default function TranscriptGenerator() {
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState<any[]>([]);
     const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
+    const [originalTranscript, setOriginalTranscript] = useState<any | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -187,6 +188,7 @@ export default function TranscriptGenerator() {
             updatedAt: new Date().toISOString()
         };
         setSelectedStudent(blankStudent);
+        setOriginalTranscript(JSON.parse(JSON.stringify(blankStudent)));
         setIsEditing(true);
     };
 
@@ -205,6 +207,7 @@ export default function TranscriptGenerator() {
                 updatedAt: new Date().toISOString()
             };
             setSelectedStudent(transcript);
+            setOriginalTranscript(JSON.parse(JSON.stringify(transcript)));
             setIsEditing(true);
         }
         setIsNewTranscriptDialogOpen(false);
@@ -226,6 +229,7 @@ export default function TranscriptGenerator() {
             setDocumentNonBlocking(docRef, saveData, { merge: true });
             toast({ title: "Histórico Guardado", description: "O documento foi salvo no banco de dados." });
             setIsEditing(false);
+            setOriginalTranscript(null);
         } catch (error) {
             toast({ variant: 'destructive', title: "Erro ao salvar" });
         } finally {
@@ -253,8 +257,16 @@ export default function TranscriptGenerator() {
         if (selectedStudent) {
             const refreshed = await refreshGradesFromBulletin(selectedStudent);
             setSelectedStudent(refreshed);
+            setOriginalTranscript(JSON.parse(JSON.stringify(refreshed)));
         }
         setIsEditing(true);
+    };
+
+    const handleResetTranscript = () => {
+        if (originalTranscript) {
+            setSelectedStudent(JSON.parse(JSON.stringify(originalTranscript)));
+            toast({ title: "Histórico Restaurado", description: "Voltamos ao estado inicial desta edição." });
+        }
     };
 
     const handleGeneratePDF = async () => {
@@ -395,7 +407,10 @@ export default function TranscriptGenerator() {
                             <div className="flex items-center gap-3">
                                 {isEditing ? (
                                     <>
-                                        <Button variant="outline" onClick={() => setIsEditing(false)} className="h-10 px-6">
+                                        <Button variant="outline" onClick={handleResetTranscript} className="h-10 px-6 border-orange-200 text-orange-700 hover:bg-orange-50">
+                                            <RotateCcw className="mr-2 h-4 w-4" /> Restaurar Original
+                                        </Button>
+                                        <Button variant="outline" onClick={() => { setIsEditing(false); setOriginalTranscript(null); }} className="h-10 px-6">
                                             <X className="mr-2 h-4 w-4" /> Cancelar
                                         </Button>
                                         <Button size="lg" onClick={handleSaveTranscript} disabled={isSaving} className="h-10 px-8 shadow-lg shadow-primary/20">

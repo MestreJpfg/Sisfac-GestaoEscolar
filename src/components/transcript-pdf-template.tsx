@@ -8,7 +8,7 @@ import escolasData from "@/lib/escolas.json";
 import { Card, CardContent } from "./ui/card";
 import { calculateSubjectAverage, normalizeAcademicString } from "@/lib/academic-utils";
 import { Button } from "./ui/button";
-import { Wand2, Zap, TrendingUp, TrendingDown, Shuffle, CheckCircle2 } from "lucide-react";
+import { Wand2, Zap, TrendingUp, TrendingDown, Shuffle, CheckCircle2, ShieldCheck } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import OfficialFooter from "./official-footer";
 
@@ -109,7 +109,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
             {isEditing && (
                 <div className="flex items-center gap-2 mb-2 p-2 bg-blue-50 border border-blue-200 rounded-lg shadow-sm">
                     <span className="text-[9px] font-black text-blue-800 uppercase flex items-center gap-1">
-                        <Wand2 className="h-3 w-3 text-blue-600" /> IA:
+                        <Wand2 className="h-3 w-3 text-blue-600" /> IA Smart Fill:
                     </span>
                     <TooltipProvider>
                         <div className="flex gap-1">
@@ -119,7 +119,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                         <TrendingDown className="h-3 w-3" /> Básico
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Notas 6,0-7,5</p></TooltipContent>
+                                <TooltipContent><p>Notas 6,0-7,5 (Apenas campos vazios)</p></TooltipContent>
                             </Tooltip>
 
                             <Tooltip>
@@ -128,7 +128,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                         <TrendingUp className="h-3 w-3" /> Superior
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Notas 8,0-10,0</p></TooltipContent>
+                                <TooltipContent><p>Notas 8,0-10,0 (Apenas campos vazios)</p></TooltipContent>
                             </Tooltip>
 
                             <Tooltip>
@@ -137,7 +137,7 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                         <Shuffle className="h-3 w-3" /> Aleatório
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Notas 6,0-10,0</p></TooltipContent>
+                                <TooltipContent><p>Notas 6,0-10,0 (Apenas campos vazios)</p></TooltipContent>
                             </Tooltip>
 
                             <Tooltip>
@@ -146,10 +146,13 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                                         <Zap className="h-3 w-3" /> Smart
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Baseado no histórico</p></TooltipContent>
+                                <TooltipContent><p>Baseado no histórico do aluno</p></TooltipContent>
                             </Tooltip>
                         </div>
                     </TooltipProvider>
+                    <div className="ml-auto flex items-center gap-1.5 text-[8px] font-black text-blue-600/60 uppercase">
+                        <ShieldCheck className="h-3 w-3" /> Proteção Ativa
+                    </div>
                 </div>
             )}
             <table className="w-full text-[9px] border-collapse" style={{ border: '1px solid black' }}>
@@ -416,9 +419,14 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     if (normKey === 'ingles' && sIndex < 5) return;
                     if (!newBoletim[year].notas[normKey]) newBoletim[year].notas[normKey] = {};
                     
-                    // SEGURANÇA: Não substitui notas já existentes
+                    // PROTEÇÃO CRÍTICA: Nunca substitui notas já preenchidas (seja por importação ou boletim oficial)
                     const currentGrade = newBoletim[year].notas[normKey].mediaFinal;
-                    if (currentGrade !== undefined && currentGrade !== null && !isNaN(Number(currentGrade))) return;
+                    const isAlreadyFilled = currentGrade !== undefined && 
+                                           currentGrade !== null && 
+                                           currentGrade !== '' && 
+                                           !isNaN(Number(currentGrade));
+                                           
+                    if (isAlreadyFilled) return;
 
                     let finalVal = "0,0";
                     switch(profile) {
