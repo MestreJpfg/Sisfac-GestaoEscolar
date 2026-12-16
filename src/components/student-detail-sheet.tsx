@@ -214,8 +214,123 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
         setIsPermanentDeleteAlertOpen(false);
     }
   };
+
+  /**
+   * Gera uma versão do PDF com texto real e pesquisável usando jsPDF nativo.
+   * Ideal para declarações de texto simples.
+   */
+  const generateSearchablePdf = async (type: PdfType): Promise<Blob | null> => {
+    const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 20;
+    const contentWidth = pageWidth - (margin * 2);
+    const today = new Date();
+    const currentYear = today.getFullYear().toString();
+    const formattedDate = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).format(today);
+    const formattedTime = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(today);
+
+    // Função auxiliar para desenhar o cabeçalho oficial
+    const drawHeader = async () => {
+        try {
+            doc.addImage('/logoyuri.png', 'PNG', margin, 15, 18, 18);
+        } catch (e) {}
+        
+        doc.setDrawColor(200, 200, 200);
+        doc.line(margin + 25, 16, margin + 25, 32);
+        
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(16);
+        doc.text('EDUCAÇÃO', margin + 30, 22);
+        
+        doc.setFontSize(8);
+        doc.text('ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', margin, 38);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.text('COORDENADORIA DO DISTRITO DE EDUCAÇÃO 6', margin, 42);
+        doc.text('AVENIDA PROFESSOR JOSÉ ARTHUR DE CARVALHO, Nº 1540, LAGOA REDONDA | INEP: 23070188', margin, 45);
+    };
+
+    // Função auxiliar para desenhar o rodapé oficial
+    const drawFooter = async () => {
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const footerY = pageHeight - 20;
+
+        // Barras coloridas
+        doc.setFillColor(0, 133, 127);
+        doc.rect(margin, footerY, contentWidth * 0.8, 1, 'F');
+        doc.setFillColor(243, 138, 0);
+        doc.rect(margin + (contentWidth * 0.8), footerY, contentWidth * 0.2, 1, 'F');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7);
+        doc.text('EDUCAÇÃO', margin, footerY + 5);
+        doc.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', margin + 25, footerY + 5);
+        doc.setFont('helvetica', 'normal');
+        doc.text('INEP 23070188 | FORTALEZA-CE', margin + 25, footerY + 8);
+
+        // Assinatura (Simulada ou via imagem se disponível)
+        try {
+            doc.addImage('/assinatura.png', 'PNG', (pageWidth/2) - 30, footerY - 25, 60, 15);
+        } catch (e) {}
+        doc.line((pageWidth/2) - 35, footerY - 10, (pageWidth/2) + 35, footerY - 10);
+        doc.setFontSize(8);
+        doc.text('DIREÇÃO GERAL', pageWidth/2, footerY - 6, { align: 'center' });
+    };
+
+    await drawHeader();
+
+    let title = "";
+    let body = "";
+
+    if (type === 'declaration') {
+        title = "DECLARAÇÃO DE MATRÍCULA";
+        body = `Declaramos, para os devidos fins, que ${student.nome || 'N/A'}, filho(a) de ${student.filiacao_1 || 'N/A'} e ${student.filiacao_2 || 'N/A'}, com data de nascimento em ${student.data_nascimento || 'N/A'}, está regularmente matriculado(a) nesta instituição de ensino no ano letivo de ${currentYear}.
+
+O(A) aluno(a) está cursando a ${student.serie || 'N/A'} do ${student.ensino || 'N/A'}, na classe ${student.classe || 'N/A'}, no turno da ${student.turno || 'N/A'}, e possui o Registro do Aluno (RM) nº ${student.rm || 'N/A'} e ID Censo nº ${student.id_censo || 'N/A'}.
+
+${student.nee ? `Consta em nossos registros que o(a) aluno(a) possui a seguinte necessidade educacional especial: ${student.nee}.` : ''}
+
+A presente declaração é a expressão da verdade e tem validade de 30 dias a partir da data de emissão.
+
+Observações: Frequência Bimestral em 100%.`;
+    } else if (type === 'transfer') {
+        title = "DECLARAÇÃO DE TRANSFERÊNCIA";
+        body = `Declaramos, para os devidos fins, que o(a) aluno(a) ${student.nome || 'N/A'}, nascido(a) em ${student.data_nascimento || 'N/A'}, filho(a) de ${student.filiacao_1 || 'N/A'} e ${student.filiacao_2 || 'N/A'}, esteve regularmente matriculado(a) nesta instituição de ensino no ano letivo de ${currentYear}, cursando o(a) ${student.serie || 'N/A'} do ${student.ensino || 'N/A'}, na classe ${student.classe || 'N/A'}, no turno da ${student.turno || 'N/A'}.
+
+Informamos que foi solicitada a TRANSFERÊNCIA do(a) referido(a) aluno(a) para outra unidade escolar na data de hoje, estando o seu histórico escolar em fase de preparação.`;
+    } else if (type === 'parentAttendance') {
+        title = "DECLARAÇÃO DE COMPARECIMENTO";
+        body = `Declaramos, para os devidos fins de comprovação junto ao trabalho, que o(a) Sr(a). ${student.filiacao_1 || '________________________________'}, portador(a) do CPF nº ${student.cpffiliacao1 || '________________'}, compareceu a esta Instituição de Ensino na data de hoje, ${formattedDate}, às ${formattedTime}, para tratar de assuntos de interesse de seu(sua) filho(a) e nosso(a) aluno(a) ${student.nome}, devidamente matriculado(a) nesta unidade escolar.
+
+A presente declaração é a expressão da verdade e visa justificar a ausência temporária do(a) referido(a) responsável em suas atividades laborais.`;
+    }
+
+    // Título
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(18);
+    doc.text(title, pageWidth / 2, 70, { align: 'center' });
+
+    // Texto Central
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(12);
+    const splitBody = doc.splitTextToSize(body, contentWidth);
+    doc.text(splitBody, margin, 90, { align: 'justify', lineHeightFactor: 1.5 });
+
+    // Data final
+    doc.text(`Fortaleza, ${formattedDate}.`, pageWidth / 2, 180, { align: 'center' });
+
+    await drawFooter();
+    
+    return doc.output('blob');
+  };
   
   const generatePdfBlob = async (type: PdfType): Promise<Blob | null> => {
+    // Declarações agora usam o modo pesquisável (nativo jsPDF)
+    if (['declaration', 'transfer', 'parentAttendance'].includes(type)) {
+        return generateSearchablePdf(type);
+    }
+
+    // Outros documentos gráficos continuam usando html2canvas para fidelidade de layout
     const container = document.createElement('div');
     container.style.position = 'absolute';
     container.style.left = '-9999px';
@@ -225,9 +340,6 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
     const currentBoletim = student.boletim?.[currentYear]?.notas || {};
     
     switch (type) {
-        case 'declaration': componentToRender = <StudentDeclaration student={student} />; break;
-        case 'transfer': componentToRender = <StudentTransferDeclaration student={student} />; break;
-        case 'parentAttendance': componentToRender = <ParentAttendanceDeclaration student={student} />; break;
         case 'declarationWithReport': componentToRender = <ReportCardWithDeclaration student={student} boletim={currentBoletim} />; break;
         case 'detailedReport': componentToRender = <ReportCardDetailed student={student} boletim={currentBoletim} ranking={classRanking} />; break;
         case 'compact': componentToRender = <ReportCardGrid students={[student]} />; pdfOptions.orientation = 'l'; break;
@@ -426,13 +538,13 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
                             <FileText className="mr-2 h-4 w-4" /> Histórico Escolar
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleGeneratePdf('declaration')}>
-                            <FileText className="mr-2 h-4 w-4" /> Declaração de Matrícula
+                            <FileText className="mr-2 h-4 w-4" /> Declaração de Matrícula (PDF Pesquisável)
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleGeneratePdf('transfer')}>
-                            <FileText className="mr-2 h-4 w-4" /> Declaração de Transferência
+                            <FileText className="mr-2 h-4 w-4" /> Declaração de Transferência (PDF Pesquisável)
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleGeneratePdf('parentAttendance')}>
-                            <Clock9 className="mr-2 h-4 w-4" /> Declaração de Pais
+                            <Clock9 className="mr-2 h-4 w-4" /> Declaração de Pais (PDF Pesquisável)
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => handleGeneratePdf('detailedReport')} disabled={!currentYearData}>
