@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useFirestore } from '@/firebase';
 import { collection, query, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Award, Download, Trophy, Medal, Search, Filter, TrendingUp } from 'lucide-react';
+import { Loader2, Award, Download, Trophy, Medal, Search, Filter, TrendingUp, FileStack, Printer, CheckCircle2, Star } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -84,7 +84,6 @@ const PodiumCard = ({ student, rank }: { student: RankedStudent, rank: number })
 
 const RankingTable = ({ title, students, isLoading, onExport }: { title: string, students: RankedStudent[], isLoading: boolean, onExport: () => void }) => {
     const top3 = students.slice(0, 3);
-    const others = students.slice(3);
 
     return (
         <div className="space-y-6 animate-in fade-in duration-500">
@@ -199,6 +198,7 @@ export default function StudentRankingView() {
     const { toast } = useToast();
     const [allStudents, setAllStudents] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
 
     const [filtersFund1, setFiltersFund1] = useState({ serie: 'all', classe: 'all', turno: 'all' });
     const [filtersFund2, setFiltersFund2] = useState({ serie: 'all', classe: 'all', turno: 'all' });
@@ -219,7 +219,7 @@ export default function StudentRankingView() {
                 setAllStudents(studentsData);
             } catch (error) {
                 console.error("Error fetching students for ranking:", error);
-                toast({ variant: "destructive", title: "Erro de Conexão", description: "Não foi possível carregar os dados de avaliação." });
+                toast({ variant: "destructive", title: "Erro de Conexão" });
             } finally {
                 setIsLoading(false);
             }
@@ -328,6 +328,67 @@ export default function StudentRankingView() {
         doc.save(`Ranking_${title.replace(/\s+/g, '_')}_${currentYear}.pdf`);
     };
 
+    const handleBatchTop3PDF = async (category: 'fund1' | 'fund2') => {
+        setIsGeneratingBatch(true);
+        const baseStudents = category === 'fund1' ? fundamental1 : fundamental2;
+        const doc = new jsPDF();
+        
+        // Agrupar por Turma/Turno
+        const grouped = baseStudents.reduce((acc, s) => {
+            const key = `${s.serie} ${s.classe} (${s.turno})`;
+            if (!acc[key]) acc[key] = [];
+            acc[key].push(s);
+            return acc;
+        }, {} as Record<string, RankedStudent[]>);
+
+        const groupKeys = Object.keys(grouped).sort();
+        let isFirst = true;
+
+        for (const key of groupKeys) {
+            if (!isFirst) doc.addPage();
+            isFirst = false;
+
+            const top3 = grouped[key].slice(0, 3);
+            
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'bold');
+            doc.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', doc.internal.pageSize.getWidth() / 2, 12, { align: 'center' });
+            
+            doc.setFontSize(14);
+            doc.text(`QUADRO DE HONRA - TOP 3 EXCELÊNCIA`, doc.internal.pageSize.getWidth() / 2, 22, { align: 'center' });
+            
+            doc.setFontSize(10);
+            doc.text(`${key}`.toUpperCase(), doc.internal.pageSize.getWidth() / 2, 30, { align: 'center' });
+
+            const body = top3.map((s, i) => [
+                i === 0 ? 'TROFÉU OURO' : (i === 1 ? 'MEDALHA PRATA' : 'MEDALHA BRONZE'),
+                `${i + 1}º`,
+                s.name.toUpperCase(),
+                s.average.toFixed(2).replace('.', ',')
+            ]);
+
+            autoTable(doc, {
+                startY: 38,
+                head: [['RECONHECIMENTO', 'POS.', 'ESTUDANTE', 'MÉDIA']],
+                body: body,
+                theme: 'grid',
+                headStyles: { fillColor: [0, 133, 127], textColor: [255, 255, 255], halign: 'center' },
+                styles: { fontSize: 9, cellPadding: 4 },
+                columnStyles: {
+                    0: { halign: 'center', fontStyle: 'bold' },
+                    1: { halign: 'center' },
+                    2: { halign: 'left' },
+                    3: { halign: 'center', fontStyle: 'bold' }
+                },
+                didDrawPage: () => drawOfficialFooter(doc)
+            });
+        }
+
+        doc.save(`Top3_Excelencia_${category === 'fund1' ? 'Fund1' : 'Fund2'}_${currentYear}.pdf`);
+        setIsGeneratingBatch(false);
+        toast({ title: "Documento Gerado", description: "O Top 3 de todas as turmas foi processado." });
+    };
+
     const getFilterText = (f: { serie: string, classe: string, turno: string }) => {
         const parts = [];
         if (f.serie !== 'all') parts.push(`Série: ${f.serie}`);
@@ -350,8 +411,58 @@ export default function StudentRankingView() {
             (filtersFund2.turno === 'all' || s.turno === filtersFund2.turno)
         ), [fundamental2, filtersFund2]);
 
+    const stats = useMemo(() => {
+        const highPerformers = allStudents.filter(s => {
+            const avg = calculateAnnualAverage(s.boletim?.[currentYear]);
+            return avg >= 9.0;
+        }).length;
+
+        return {
+            highPerformers,
+            evaluatedCount: allStudents.filter(s => Object.keys(s.boletim || {}).length > 0).length,
+            totalStudents: allStudents.length
+        };
+    }, [allStudents, currentYear]);
+
     return (
         <div className="space-y-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                <QuickStatCard icon={TrendingUp} label="Excelência (Média 9+)" value={stats.highPerformers} color="text-yellow-500" />
+                <QuickStatCard icon={CheckCircle2} label="Alunos Avaliados" value={stats.evaluatedCount} color="text-primary" />
+                <QuickStatCard icon={Award} label="Elite Académica" value={((stats.highPerformers / (stats.totalStudents || 1)) * 100).toFixed(1) + '%'} color="text-orange-500" />
+            </div>
+
+            <Card className="border-primary/20 bg-primary/5 shadow-sm mb-10">
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                        <Printer className="h-4 w-4 text-primary" /> Impressão de Honraria em Massa
+                    </CardTitle>
+                    <CardDescription className="text-[10px] uppercase font-bold">Emissão automática dos 3 primeiros de cada turma individualmente</CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-wrap gap-3">
+                    <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
+                        disabled={isGeneratingBatch || isLoading}
+                        onClick={() => handleBatchTop3PDF('fund1')}
+                    >
+                        {isGeneratingBatch ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileStack className="h-3 w-3" />}
+                        Top 3 Fund. I (Coletivo)
+                    </Button>
+                    <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
+                        disabled={isGeneratingBatch || isLoading}
+                        onClick={() => handleBatchTop3PDF('fund2')}
+                    >
+                        {isGeneratingBatch ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileStack className="h-3 w-3" />}
+                        Top 3 Fund. II (Coletivo)
+                    </Button>
+                </CardContent>
+            </Card>
+
             <Tabs defaultValue="fund1" className="w-full">
                 <TabsList className="grid w-full grid-cols-2 max-w-md mx-auto h-12 bg-muted/50 p-1 mb-8">
                     <TabsTrigger value="fund1" className="data-[state=active]:bg-primary data-[state=active]:text-white font-black uppercase text-[10px] tracking-widest">
@@ -455,5 +566,21 @@ export default function StudentRankingView() {
                 </TabsContent>
             </Tabs>
         </div>
+    );
+}
+
+function QuickStatCard({ icon: Icon, label, value, color }: { icon: any, label: string, value: string | number, color: string }) {
+    return (
+        <Card className="border-primary/5 bg-background shadow-sm overflow-hidden relative group hover:border-primary/20 transition-all">
+            <CardContent className="p-4 flex items-center gap-4">
+                <div className={cn("p-2.5 rounded-xl bg-muted/50 group-hover:scale-110 transition-transform", color)}>
+                    <Icon className="h-5 w-5" />
+                </div>
+                <div>
+                    <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">{label}</p>
+                    <p className="text-xl font-black">{value}</p>
+                </div>
+            </CardContent>
+        </Card>
     );
 }
