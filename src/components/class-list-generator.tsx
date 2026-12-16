@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo, useEffect } from 'react';
@@ -114,8 +115,8 @@ export default function ClassListGenerator() {
   const [filters, setFilters] = useState({
     ensino: '',
     serie: '',
-    turno: '',
     classe: '',
+    turno: '',
   });
 
   const normalize = (val: any) => 
@@ -158,12 +159,12 @@ export default function ClassListGenerator() {
       const series = getUniqueValues('serie', filtered);
       
       if (filters.serie) filtered = filtered.filter(s => normalize(s.serie) === normalize(filters.serie));
-      const turnos = getUniqueValues('turno', filtered);
-      
-      if (filters.turno) filtered = filtered.filter(s => normalize(s.turno) === normalize(filters.turno));
       const classes = getUniqueValues('classe', filtered);
+      
+      if (filters.classe) filtered = filtered.filter(s => normalize(s.classe) === normalize(filters.classe));
+      const turnos = getUniqueValues('turno', filtered);
 
-      return { ensinos, series, turnos, classes };
+      return { ensinos, series, classes, turnos };
   }, [allStudents, filters]);
 
   const handleFilterChange = (name: string, value: string) => {
@@ -172,13 +173,13 @@ export default function ClassListGenerator() {
         const newFilters = { ...prev, [name]: newValue };
         if (name === 'ensino') {
             newFilters.serie = '';
-            newFilters.turno = '';
             newFilters.classe = '';
+            newFilters.turno = '';
         } else if (name === 'serie') {
+            newFilters.classe = '';
             newFilters.turno = '';
-            newFilters.classe = '';
-        } else if (name === 'turno') {
-            newFilters.classe = '';
+        } else if (name === 'classe') {
+            newFilters.turno = '';
         }
         return newFilters;
     });
@@ -193,8 +194,8 @@ export default function ClassListGenerator() {
     let studentsData = allStudents.filter(student => {
         if (filters.ensino && normalize(student.ensino) !== normalize(filters.ensino)) return false;
         if (filters.serie && normalize(student.serie) !== normalize(filters.serie)) return false;
-        if (filters.turno && normalize(student.turno) !== normalize(filters.turno)) return false;
         if (filters.classe && normalize(student.classe) !== normalize(filters.classe)) return false;
+        if (filters.turno && normalize(student.turno) !== normalize(filters.turno)) return false;
         return true;
     });
 
@@ -518,7 +519,7 @@ export default function ClassListGenerator() {
   };
 
   const clearFiltersAndResults = () => {
-    setFilters({ ensino: '', serie: '', turno: '', classe: '' });
+    setFilters({ ensino: '', serie: '', classe: '', turno: '' });
     setStudents([]);
     setActiveAccordion("item-1"); 
   };
@@ -570,22 +571,22 @@ export default function ClassListGenerator() {
                                 </Select>
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Turno</Label>
-                                <Select value={filters.turno} onValueChange={(value) => handleFilterChange('turno', value)} disabled={isLoadingAllStudents || !filters.serie}>
-                                    <SelectTrigger className="bg-background"><SelectValue placeholder="Escolha..." /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">Todos</SelectItem>
-                                        {uniqueOptions.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-1.5">
                                 <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Classe / Turma</Label>
-                                <Select value={filters.classe} onValueChange={(value) => handleFilterChange('classe', value)} disabled={isLoadingAllStudents || !filters.turno}>
+                                <Select value={filters.classe} onValueChange={(value) => handleFilterChange('classe', value)} disabled={isLoadingAllStudents || !filters.serie}>
                                     <SelectTrigger className="bg-background"><SelectValue placeholder="Escolha..." /></SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">Todas</SelectItem>
                                         {uniqueOptions.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Turno</Label>
+                                <Select value={filters.turno} onValueChange={(value) => handleFilterChange('turno', value)} disabled={isLoadingAllStudents || !filters.classe}>
+                                    <SelectTrigger className="bg-background"><SelectValue placeholder="Escolha..." /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todos</SelectItem>
+                                        {uniqueOptions.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -740,11 +741,11 @@ export default function ClassListGenerator() {
                                         </CardHeader>
                                         <CardContent className="p-4 space-y-2">
                                             <Button onClick={handleDownload} disabled={isDownloading} variant="default" className="w-full h-10 font-bold uppercase text-[10px] justify-start shadow-md shadow-primary/10">
-                                                {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ClipboardList className="mr-2 h-4 w-4" />}
+                                                {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin mr-2" /> : <ClipboardList className="mr-2 h-4 w-4" />}
                                                 Lista de Chamada Simples
                                             </Button>
                                             <Button onClick={handleDownloadSubjectGrid} disabled={isDownloadingSubjects} className="w-full h-10 font-bold uppercase text-[10px] justify-start" variant="outline">
-                                                {isDownloadingSubjects ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Grid3x3 className="mr-2 h-4 w-4" />}
+                                                {isDownloadingSubjects ? <Loader2 className="mr-2 h-4 w-4 animate-spin mr-2" /> : <Grid3x3 className="mr-2 h-4 w-4" />}
                                                 Grelha de Avaliação (Disciplinas)
                                             </Button>
                                         </CardContent>
@@ -763,12 +764,12 @@ export default function ClassListGenerator() {
                                                   <SelectContent>{availableYears.map(y => <SelectItem key={y} value={y}>Ciclo {y}</SelectItem>)}</SelectContent>
                                               </Select>
                                               <Button onClick={handleDownloadWithAverages} disabled={isDownloadingAverages || !selectedYear} variant="secondary" className="flex-1 h-10 font-bold uppercase text-[10px]">
-                                                  {isDownloadingAverages ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TrendingUp className="mr-2 h-4 w-4" />}
+                                                  {isDownloadingAverages ? <Loader2 className="mr-2 h-4 w-4 animate-spin mr-2" /> : <TrendingUp className="mr-2 h-4 w-4" />}
                                                   Lista c/ Médias
                                               </Button>
                                             </div>
                                             <Button onClick={handleDownloadGrid} disabled={isDownloadingGrid} variant="outline" className="w-full h-10 font-bold uppercase text-[10px] justify-start text-orange-600 border-orange-200 hover:bg-orange-50">
-                                                {isDownloadingGrid ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <BookCheck className="mr-2 h-4 w-4" />}
+                                                {isDownloadingGrid ? <Loader2 className="mr-2 h-4 w-4 animate-spin mr-2" /> : <BookCheck className="mr-2 h-4 w-4" />}
                                                 Boletins em Grade (Coletivo)
                                             </Button>
                                         </CardContent>

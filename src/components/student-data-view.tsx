@@ -93,16 +93,8 @@ export default function StudentDataView() {
     return debouncedNome.trim().length >= 1 || filters.ensino || filters.serie || filters.classe || filters.turno || filters.nee;
   }, [debouncedNome, filters]);
 
-  const isSearchValid = useMemo(() => {
-      // Se não houver nome, os outros filtros podem ser usados.
-      // Se houver nome, precisa de pelo menos 3 chars para uma busca de qualidade.
-      if (debouncedNome.trim().length > 0 && debouncedNome.trim().length < 3) return false;
-      return true;
-  }, [debouncedNome]);
-
-  
   const filteredAndSortedStudents = useMemo(() => {
-    if (!isAnyFilterActive || !isSearchValid) return [];
+    if (!isAnyFilterActive) return [];
     
     const searchLower = normalize(debouncedNome);
 
@@ -112,7 +104,10 @@ export default function StudentDataView() {
         if (filters.classe && normalize(student.classe) !== normalize(filters.classe)) return false;
         if (filters.turno && normalize(student.turno) !== normalize(filters.turno)) return false;
         if (filters.nee && !student.nee) return false;
-        if (searchLower.length >= 3 && !normalize(student.nome).includes(searchLower)) return false;
+        
+        // Aplica o filtro de nome apenas se houver pelo menos 2 caracteres
+        if (searchLower.length >= 2 && !normalize(student.nome).includes(searchLower)) return false;
+        
         return true;
     });
     
@@ -124,7 +119,7 @@ export default function StudentDataView() {
       return 0;
     });
 
-  }, [allStudents, isAnyFilterActive, isSearchValid, debouncedNome, filters, sortConfig]);
+  }, [allStudents, isAnyFilterActive, debouncedNome, filters, sortConfig]);
 
   const handleSort = (key: string) => {
     setSortConfig(prevConfig => ({
@@ -279,7 +274,7 @@ export default function StudentDataView() {
       <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-3">
             <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Resultados</h2>
-            {!isLoadingAllStudents && isAnyFilterActive && isSearchValid && (
+            {!isLoadingAllStudents && isAnyFilterActive && (
                 <Badge variant="secondary" className="bg-primary/10 text-primary border-none font-bold">
                     {filteredAndSortedStudents.length} Alunos
                 </Badge>
@@ -290,10 +285,10 @@ export default function StudentDataView() {
           </div>
       </div>
 
-      {!isSearchValid && filters.nome.length > 0 && (
+      {!isLoadingAllStudents && isAnyFilterActive && filters.nome.length > 0 && filters.nome.length < 2 && (
           <div className="flex items-center gap-3 p-4 bg-primary/5 border border-primary/20 rounded-lg text-sm text-primary animate-pulse">
               <Info className="h-4 w-4 shrink-0" />
-              <p>Continue a digitar... A pesquisa por nome requer pelo menos <strong>3 caracteres</strong> para obter resultados.</p>
+              <p>O filtro por nome será aplicado assim que digitar o 2º caractere. Outros filtros já estão ativos.</p>
           </div>
       )}
       
