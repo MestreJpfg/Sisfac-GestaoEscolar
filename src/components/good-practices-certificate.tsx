@@ -1,34 +1,42 @@
-
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 
 interface GoodPracticesCertificateProps {
     selection: any;
 }
 
 /**
- * Este componente utiliza a imagem 'public/background-certificado.jpg' como base.
- * O texto é sobreposto em coordenadas específicas para harmonizar com o design.
+ * Este componente utiliza imagens de fundo dinâmicas baseadas na série do aluno.
+ * - Fundamental 2 (6º ao 9º): background-certificate.jpg
+ * - Infantil e Fundamental 1: background-certificate1.jpg
  */
 export default function GoodPracticesCertificate({ selection }: GoodPracticesCertificateProps) {
     if (!selection) return null;
 
-    // Normalização dos dados para exibição
+    // Normalização dos dados para exibição e lógica
     const studentName = selection.studentName || '';
     const serie = selection.serie?.toUpperCase() || '';
     const classe = selection.classe?.toUpperCase() || '';
     const turno = selection.turno?.toUpperCase() || '';
     const currentYear = new Date().getFullYear();
 
+    // Lógica de Seleção de Background
+    const backgroundPath = useMemo(() => {
+        const fund2Series = ["6º ANO", "7º ANO", "8º ANO", "9º ANO"];
+        const isFund2 = fund2Series.some(s => serie.includes(s));
+        
+        return isFund2 ? "/background-certificate.jpg" : "/background-certificate1.jpg";
+    }, [serie]);
+
     return (
         <div 
             className="bg-white text-black p-0 flex flex-col relative overflow-hidden" 
             style={{ width: '297mm', height: '210mm', boxSizing: 'border-box' }}
         >
-            {/* IMAGEM DE FUNDO OFICIAL */}
+            {/* IMAGEM DE FUNDO DINÂMICA */}
             <img 
-                src="/background-certificado.jpg" 
+                src={backgroundPath}
                 alt="Background Certificado" 
                 className="absolute inset-0 w-full h-full object-fill"
                 style={{ width: '297mm', height: '210mm' }}
@@ -61,8 +69,8 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                 </div>
             </div>
 
-            {/* NOME DO ALUNO NO CAMPO TÉCNICO (ABAIXO DA MEDALHA) */}
-            <div className="absolute bottom-[115px] right-[75px] w-[220px] text-center z-30">
+            {/* NOME DO ALUNO NO CAMPO TÉCNICO (ÁREA DA IDENTIFICAÇÃO DO RODAPÉ) */}
+            <div className="absolute bottom-[118px] right-[75px] w-[220px] text-center z-30">
                 <p className="text-[15px] font-black uppercase text-black tracking-tight leading-tight">
                     {studentName}
                 </p>
