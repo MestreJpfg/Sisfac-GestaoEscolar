@@ -75,12 +75,24 @@ export default function StudentTranscript({ student }: StudentTranscriptProps) {
                 {/* Rodapé Padronizado */}
                 <footer className="flex flex-col items-center justify-center text-center pt-2 mt-auto">
                     <p className="text-xs my-4 uppercase">Gerado em: {formattedDate}</p>
-                    <div className="w-full max-w-[220px] mx-auto text-center mb-4">
-                        <div className="relative h-16 w-full mb-1">
-                            <img src="/assinatura.png" alt="Assinatura Gestão Escolar" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
+                    <div className="w-full flex justify-around items-end gap-20 px-20 mb-4">
+                        {/* Direção */}
+                        <div className="flex flex-col items-center text-center w-56">
+                            <div className="relative h-16 w-full mb-1">
+                                <img src="/assinatura.png" alt="Assinatura Direção" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
+                            </div>
+                            <div className="border-t border-black w-full pt-1">
+                                <p className="font-bold text-xs uppercase">Diretor(a)</p>
+                            </div>
                         </div>
-                        <div className="border-t border-black w-full pt-1">
-                            <p className="font-bold text-xs">DIRETOR(A)</p>
+                        {/* Secretário */}
+                        <div className="flex flex-col items-center text-center w-56">
+                            <div className="relative h-16 w-full mb-1">
+                                <img src="/JpCarimbo.png" alt="Assinatura Secretário" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
+                            </div>
+                            <div className="border-t border-black w-full pt-1">
+                                <p className="font-bold text-xs uppercase">Secretário(a) Escolar</p>
+                            </div>
                         </div>
                     </div>
                     <OfficialFooter />

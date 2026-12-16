@@ -504,11 +504,29 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
 
                 <footer className="flex flex-col items-center justify-center text-center pt-1 mt-auto text-[8px]">
                     <p className="text-[9px] font-bold mb-4">Fortaleza, {formattedDate}.</p>
-                    <div className="w-full max-w-[180px] mx-auto text-center">
-                        <div className="relative h-12 w-full mb-1"><img src="/assinatura.png" alt="Assinatura" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" /></div>
-                        <div className="border-t border-black w-full pt-0.5"><p className="font-bold text-[8px]">DIRETOR(A) / SECRETÁRIO(A)</p></div>
+                    <div className="w-full flex justify-around items-end gap-12 px-12">
+                        {/* Direção */}
+                        <div className="flex flex-col items-center text-center w-full max-w-[180px]">
+                            <div className="h-12 w-full relative mb-1 flex items-end justify-center">
+                                <img src="/assinatura.png" alt="Assinatura Direção" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
+                            </div>
+                            <div className="w-full border-t border-black pt-0.5">
+                                <p className="font-bold text-[8px] uppercase">Diretor(a)</p>
+                            </div>
+                        </div>
+                        {/* Secretário */}
+                        <div className="flex flex-col items-center text-center w-full max-w-[180px]">
+                            <div className="h-12 w-full relative mb-1 flex items-end justify-center">
+                                <img src="/JpCarimbo.png" alt="Assinatura Secretário" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
+                            </div>
+                            <div className="w-full border-t border-black pt-0.5">
+                                <p className="font-bold text-[8px] uppercase">Secretário(a) Escolar</p>
+                            </div>
+                        </div>
                     </div>
-                    <OfficialFooter />
+                    <div className="w-full mt-4">
+                        <OfficialFooter />
+                    </div>
                 </footer>
             </div>
         </div>
