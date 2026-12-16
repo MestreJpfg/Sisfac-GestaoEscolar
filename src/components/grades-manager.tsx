@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -104,11 +105,12 @@ export default function GradesManager() {
         if (isReadyToLoad && allStudents.length > 0) {
             setIsLoadingStudents(true);
             const filtered = allStudents.filter(s => 
+                s &&
                 normalize(s.ensino) === normalize(filters.ensino) &&
                 normalize(s.serie) === normalize(filters.serie) &&
                 normalize(s.classe) === normalize(filters.classe) &&
                 normalize(s.turno) === normalize(filters.turno)
-            ).sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+            ).sort((a,b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR'));
             setStudentsInClass(filtered);
             setIsLoadingStudents(false);
         } else {
@@ -136,6 +138,7 @@ export default function GradesManager() {
         if (studentsInClass.length > 0 && disciplineId && selectedYear) {
             const newGrades: Grades = {};
             studentsInClass.forEach(student => {
+                if (!student) return;
                 const disciplineGrades = student.boletim?.[selectedYear]?.notas?.[disciplineId];
                 newGrades[student.id] = {
                     etapa1: disciplineGrades?.etapa1 ?? null,
@@ -167,7 +170,7 @@ export default function GradesManager() {
     const handleGradeChange = (studentId: string, etapa: keyof EtapaGrade, value: string) => {
         const numericValue = value === '' ? null : parseFloat(value.replace(',', '.'));
         if (value !== '' && (isNaN(numericValue!) || numericValue! < 0 || numericValue! > 10)) {
-            return; // Silently ignore invalid input while typing, validation on save
+            return; 
         }
         setGrades(prev => ({
             ...prev,
@@ -200,6 +203,7 @@ export default function GradesManager() {
             const batch = writeBatch(firestore);
             
             for (const student of studentsInClass) {
+                if (!student) continue;
                 const studentId = student.id;
                 const studentDocRef = doc(firestore, 'alunos', studentId);
                 const studentGrades = grades[studentId];

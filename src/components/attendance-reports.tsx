@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -56,7 +57,7 @@ export default function AttendanceReports() {
     const { data: allStudentsData, isLoading: isLoadingStudentsOptions } = useCollection(studentsQuery);
     
     const allStudents = useMemo(() => {
-        return (allStudentsData || []).filter(s => !s.status || s.status === 'ATIVO');
+        return (allStudentsData || []).filter(s => s && (!s.status || s.status === 'ATIVO'));
     }, [allStudentsData]);
     
     // Daily Report State
@@ -166,7 +167,7 @@ export default function AttendanceReports() {
             });
         }
         
-        records.sort((a, b) => (a.studentName || '').localeCompare(b.studentName || ''));
+        records.sort((a, b) => (a.studentName || '').localeCompare(b.studentName || '', 'pt-BR'));
 
         setDailyReportData(records);
         setIsLoadingDaily(false);
@@ -189,8 +190,8 @@ export default function AttendanceReports() {
         const q = query(
             collection(firestore, 'attendance'),
             where('studentId', '==', selectedStudent.id),
-            where('date', '>=', startDate),
-            where('date', '<=', endDate),
+            where('date', >=, startDate),
+            where('date', <=, endDate),
             orderBy('date', 'asc')
         );
 
@@ -209,16 +210,15 @@ export default function AttendanceReports() {
             setSearchedStudents([]);
             return;
         }
-        const searchLower = debouncedSearch.toLowerCase();
+        const searchLower = normalize(debouncedSearch).toLowerCase();
         setSearchedStudents(
-            allStudents?.filter(s => s.nome.toLowerCase().includes(searchLower)).slice(0, 5) || []
+            allStudents?.filter(s => s && normalize(s.nome).toLowerCase().includes(searchLower)).slice(0, 5) || []
         );
     }, [debouncedSearch, allStudents]);
 
     const exportToPDF = (data: any[], title: string, head: string[][], body: any[][], subtitle?: string) => {
         const doc = new jsPDF();
         
-        // Desenha rodapé institucional via código jsPDF
         const drawOfficialFooterJS = (pdf: jsPDF) => {
             const pageWidth = pdf.internal.pageSize.getWidth();
             const pageHeight = pdf.internal.pageSize.getHeight();

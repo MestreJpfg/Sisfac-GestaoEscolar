@@ -47,7 +47,7 @@ export default function StudentDataView() {
   const { data: allStudentsData, isLoading: isLoadingAllStudents } = useCollection(studentsQuery);
 
   const allStudents = useMemo(() => {
-    return (allStudentsData || []).filter(s => !s.status || s.status === 'ATIVO');
+    return (allStudentsData || []).filter(s => s && (!s.status || s.status === 'ATIVO'));
   }, [allStudentsData]);
 
   const normalize = (val: any) => 
@@ -63,7 +63,7 @@ export default function StudentDataView() {
     }
 
     const getUniqueValues = (key: string, data: any[]) =>
-      [...new Set(data.map(s => String(s[key] || '').trim().toUpperCase()).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
+      [...new Set(data.map(s => normalize(s[key])).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
 
     const ensinos = getUniqueValues('ensino', allStudents);
     
@@ -99,24 +99,24 @@ export default function StudentDataView() {
     const searchLower = normalize(debouncedNome);
 
     const filtered = allStudents.filter(student => {
+        if (!student) return false;
         if (filters.ensino && normalize(student.ensino) !== normalize(filters.ensino)) return false;
         if (filters.serie && normalize(student.serie) !== normalize(filters.serie)) return false;
         if (filters.classe && normalize(student.classe) !== normalize(filters.classe)) return false;
         if (filters.turno && normalize(student.turno) !== normalize(filters.turno)) return false;
         if (filters.nee && !student.nee) return false;
         
-        // Aplica o filtro de nome apenas se houver pelo menos 2 caracteres
         if (searchLower.length >= 2 && !normalize(student.nome).includes(searchLower)) return false;
         
         return true;
     });
     
     return [...filtered].sort((a, b) => {
-      const aValue = a[sortConfig.key] || '';
-      const bValue = b[sortConfig.key] || '';
-      if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
-      if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
-      return 0;
+      const aValue = normalize(a[sortConfig.key]);
+      const bValue = normalize(b[sortConfig.key]);
+      return sortConfig.direction === 'ascending' 
+        ? aValue.localeCompare(bValue, 'pt-BR', { numeric: true }) 
+        : bValue.localeCompare(aValue, 'pt-BR', { numeric: true });
     });
 
   }, [allStudents, isAnyFilterActive, debouncedNome, filters, sortConfig]);
