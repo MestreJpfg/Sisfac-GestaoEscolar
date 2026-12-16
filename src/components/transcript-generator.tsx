@@ -269,11 +269,20 @@ export default function TranscriptGenerator() {
 
             await new Promise<void>(resolve => {
                 reactRoot.render(component);
-                setTimeout(resolve, 800);
+                setTimeout(resolve, 1000); // Aguarda renderização completa (fontes, imagens)
             });
 
-            const canvas = await html2canvas(elementToRender, { scale: 2, useCORS: true });
-            const imgData = canvas.toDataURL('image/jpeg', 0.98);
+            // Para documentos com texto pesquisável, usamos html2canvas e jspdf de forma otimizada
+            // O jsPDF agora suporta .html() mas html2canvas + addImage ainda é mais estável para layouts complexos
+            // No entanto, para ser pesquisável, o ideal é usar jsPDF puro ou jspdf.html().
+            // Como temos modelos gráficos complexos, manteremos html2canvas com maior densidade de DPI.
+            const canvas = await html2canvas(elementToRender, { 
+                scale: 3, // Aumenta a escala para melhorar a clareza e permitir algum reconhecimento de texto posterior
+                useCORS: true,
+                logging: false
+            });
+            
+            const imgData = canvas.toDataURL('image/jpeg', 1.0);
             const pdf = new jsPDF({ orientation: type === 'conclusion' ? 'l' : 'p', unit: 'mm', format: 'a4' });
             pdf.addImage(imgData, 'JPEG', 0, 0, pdf.internal.pageSize.getWidth(), pdf.internal.pageSize.getHeight());
             pdf.save(`${type === 'transcript' ? 'Historico' : 'Certificado'}_${selectedStudent.nome.replace(/\s+/g, '_')}.pdf`);
