@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 
 interface GoodPracticesCertificateProps {
     selection: any;
+    semester: number;
 }
 
 /**
@@ -11,7 +12,7 @@ interface GoodPracticesCertificateProps {
  * - Fundamental 2 (6º ao 9º): background-certificate.jpg
  * - Infantil e Fundamental 1: background-certificate1.jpg
  */
-export default function GoodPracticesCertificate({ selection }: GoodPracticesCertificateProps) {
+export default function GoodPracticesCertificate({ selection, semester }: GoodPracticesCertificateProps) {
     if (!selection) return null;
 
     // Normalização dos dados para exibição e lógica
@@ -64,7 +65,7 @@ export default function GoodPracticesCertificate({ selection }: GoodPracticesCer
                     <p className="text-[18px] text-gray-800 tracking-wide uppercase leading-snug font-serif font-medium">
                         DO <strong className="font-black">{serie} {classe} {turno}</strong> EM RECONHECIMENTO<br/>
                         ÀS SUAS BOAS PRÁTICAS E ATITUDES EXEMPLARES<br/>
-                        DURANTE O ANO LETIVO DE <strong className="font-black">{currentYear}</strong>
+                        DURANTE O <strong className="font-black">{semester === 1 ? '1º SEMESTRE' : '2º SEMESTRE'}</strong> DE <strong className="font-black">{currentYear}</strong>
                     </p>
                 </div>
             </div>

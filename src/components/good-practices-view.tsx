@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, FileStack, Layers, Users, Eraser, AlertTriangle, Baby, CheckCircle2 } from 'lucide-react';
+import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, FileStack, Layers, Users, Eraser, AlertTriangle, Baby, CheckCircle2, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Label } from './ui/label';
@@ -33,6 +33,7 @@ export default function GoodPracticesView() {
     const [selectedSerie, setSelectedSerie] = useState<string>('');
     const [selectedClasse, setSelectedClasse] = useState<string>('');
     const [selectedTurno, setSelectedTurno] = useState<string>('');
+    const [selectedSemester, setSelectedSemester] = useState<string>(new Date().getMonth() < 6 ? "1" : "2");
 
     const [savedSelections, setSavedSelections] = useState<any[]>([]);
     const [allSelections, setAllSelections] = useState<any[]>([]);
@@ -328,8 +329,8 @@ export default function GoodPracticesView() {
                 setBatchProgress({ current: i + 1, total: selections.length });
                 
                 await new Promise<void>(resolve => {
-                    reactRoot.render(<GoodPracticesCertificate selection={selections[i]} />);
-                    setTimeout(resolve, 1200); // Maior tempo para garantir renderização de fontes e imagens
+                    reactRoot.render(<GoodPracticesCertificate selection={selections[i]} semester={parseInt(selectedSemester)} />);
+                    setTimeout(resolve, 1200); 
                 });
 
                 const canvas = await html2canvas(container, { 
@@ -368,7 +369,7 @@ export default function GoodPracticesView() {
         try {
             const reactRoot = await import('react-dom/client').then(m => m.createRoot(container));
             await new Promise<void>(resolve => {
-                reactRoot.render(<GoodPracticesCertificate selection={selection} />);
+                reactRoot.render(<GoodPracticesCertificate selection={selection} semester={parseInt(selectedSemester)} />);
                 setTimeout(resolve, 1000);
             });
 
@@ -397,10 +398,27 @@ export default function GoodPracticesView() {
         <div className="space-y-8 max-w-5xl mx-auto">
             <Card className="border-primary/20 bg-primary/5 shadow-sm">
                 <CardHeader className="pb-3">
-                    <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
-                        <Printer className="h-4 w-4 text-primary" /> Painel de Impressão Coletiva
-                    </CardTitle>
-                    <CardDescription className="text-[10px] uppercase font-bold">Emissão de certificados em massa para o ciclo {currentYear}</CardDescription>
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div>
+                            <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                                <Printer className="h-4 w-4 text-primary" /> Painel de Impressão Coletiva
+                            </CardTitle>
+                            <CardDescription className="text-[10px] uppercase font-bold">Emissão de certificados em massa para o ciclo {currentYear}</CardDescription>
+                        </div>
+                        <div className="flex items-center gap-2 bg-background/50 p-1.5 rounded-lg border border-primary/10">
+                            <Clock className="h-3.5 w-3.5 text-primary" />
+                            <Label className="text-[9px] font-black uppercase mr-2">Período:</Label>
+                            <Select value={selectedSemester} onValueChange={setSelectedSemester}>
+                                <SelectTrigger className="h-7 w-28 text-[9px] font-bold uppercase bg-background">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="1" className="text-[9px] font-bold uppercase">1º Semestre</SelectItem>
+                                    <SelectItem value="2" className="text-[9px] font-bold uppercase">2º Semestre</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
                 </CardHeader>
                 <CardContent className="flex flex-wrap gap-3 items-center">
                     <Button 
@@ -529,7 +547,7 @@ export default function GoodPracticesView() {
                             disabled={!!isGenerating}
                             onClick={() => generateBatchPDF(savedSelections, `Certificados_${selectedSerie}_${selectedClasse}`)}
                         >
-                            <Printer className="h-4 w-4" /> Imprimir 3 Destaques desta Turma
+                            <Printer className="h-4 w-4" /> Imprimir 3 Destaques desta Turma ({selectedSemester}º Semestre)
                         </Button>
                     )}
                 </CardContent>
