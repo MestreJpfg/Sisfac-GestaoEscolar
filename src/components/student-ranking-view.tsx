@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useFirestore } from '@/firebase';
 import { collection, query, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Award, Download, Trophy, Medal, Search, Filter, TrendingUp, FileStack, Printer, CheckCircle2, Star } from 'lucide-react';
+import { Loader2, Award, Download, Trophy, Medal, Search, Filter, TrendingUp, FileStack, Printer, CheckCircle2, Star, Files } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -389,6 +389,70 @@ export default function StudentRankingView() {
         toast({ title: "Documento Gerado", description: "O Top 3 de todas as turmas foi processado." });
     };
 
+    const handleCompactTop3PDF = async (category: 'fund1' | 'fund2') => {
+        setIsGeneratingBatch(true);
+        const baseStudents = category === 'fund1' ? fundamental1 : fundamental2;
+        const doc = new jsPDF();
+        
+        const grouped = baseStudents.reduce((acc, s) => {
+            const key = `${s.serie} ${s.classe} (${s.turno})`;
+            if (!acc[key]) acc[key] = [];
+            acc[key].push(s);
+            return acc;
+        }, {} as Record<string, RankedStudent[]>);
+
+        const groupKeys = Object.keys(grouped).sort();
+        let currentY = 15;
+        const margin = 14;
+        const pageHeight = doc.internal.pageSize.getHeight();
+
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'bold');
+        doc.text(`QUADRO DE HONRA COLETIVO (${currentYear}) - TOP 3 POR TURMA`, doc.internal.pageSize.getWidth() / 2, currentY, { align: 'center' });
+        currentY += 10;
+
+        for (const key of groupKeys) {
+            const top3 = grouped[key].slice(0, 3);
+            if (top3.length === 0) continue;
+
+            // Verificação de espaço (Título + Tabela + Padding)
+            if (currentY + 50 > pageHeight - 20) {
+                drawOfficialFooter(doc);
+                doc.addPage();
+                currentY = 20;
+            }
+
+            doc.setFontSize(8);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(0, 133, 127);
+            doc.text(key.toUpperCase(), margin, currentY);
+            doc.setTextColor(0, 0, 0);
+            currentY += 4;
+
+            autoTable(doc, {
+                startY: currentY,
+                head: [['POS.', 'ESTUDANTE', 'MÉDIA']],
+                body: top3.map((s, i) => [`${i + 1}º`, s.name.toUpperCase(), s.average.toFixed(2).replace('.', ',')]),
+                theme: 'grid',
+                headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0], fontSize: 7, fontStyle: 'bold' },
+                styles: { fontSize: 7, cellPadding: 2 },
+                columnStyles: {
+                    0: { halign: 'center', cellWidth: 15 },
+                    1: { halign: 'left' },
+                    2: { halign: 'center', cellWidth: 20, fontStyle: 'bold' }
+                },
+                margin: { left: margin, right: margin },
+            });
+
+            currentY = (doc as any).lastAutoTable.finalY + 8;
+        }
+
+        drawOfficialFooter(doc);
+        doc.save(`Ranking_Compacto_${category === 'fund1' ? 'Fund1' : 'Fund2'}_${currentYear}.pdf`);
+        setIsGeneratingBatch(false);
+        toast({ title: "Impressão Compacta Gerada", description: "Otimização de páginas concluída." });
+    };
+
     const getFilterText = (f: { serie: string, classe: string, turno: string }) => {
         const parts = [];
         if (f.serie !== 'all') parts.push(`Série: ${f.serie}`);
@@ -437,29 +501,56 @@ export default function StudentRankingView() {
                     <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
                         <Printer className="h-4 w-4 text-primary" /> Impressão de Honraria em Massa
                     </CardTitle>
-                    <CardDescription className="text-[10px] uppercase font-bold">Emissão automática dos 3 primeiros de cada turma individualmente</CardDescription>
+                    <CardDescription className="text-[10px] uppercase font-bold">Emissão automática e otimizada de quadros de honra</CardDescription>
                 </CardHeader>
-                <CardContent className="flex flex-wrap gap-3">
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
-                        disabled={isGeneratingBatch || isLoading}
-                        onClick={() => handleBatchTop3PDF('fund1')}
-                    >
-                        {isGeneratingBatch ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileStack className="h-3 w-3" />}
-                        Top 3 Fund. I (Coletivo)
-                    </Button>
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
-                        disabled={isGeneratingBatch || isLoading}
-                        onClick={() => handleBatchTop3PDF('fund2')}
-                    >
-                        {isGeneratingBatch ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileStack className="h-3 w-3" />}
-                        Top 3 Fund. II (Coletivo)
-                    </Button>
+                <CardContent className="flex flex-wrap gap-4">
+                    <div className="space-y-2">
+                        <p className="text-[9px] font-black uppercase text-muted-foreground ml-1">Individual (1 por página)</p>
+                        <div className="flex gap-2">
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
+                                disabled={isGeneratingBatch || isLoading}
+                                onClick={() => handleBatchTop3PDF('fund1')}
+                            >
+                                <FileStack className="h-3 w-3" /> Fund. I
+                            </Button>
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
+                                disabled={isGeneratingBatch || isLoading}
+                                onClick={() => handleBatchTop3PDF('fund2')}
+                            >
+                                <FileStack className="h-3 w-3" /> Fund. II
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div className="space-y-2">
+                        <p className="text-[9px] font-black uppercase text-primary ml-1">Compacto (Vários por página)</p>
+                        <div className="flex gap-2">
+                            <Button 
+                                variant="secondary" 
+                                size="sm" 
+                                className="h-9 text-[10px] font-black uppercase gap-2 shadow-sm"
+                                disabled={isGeneratingBatch || isLoading}
+                                onClick={() => handleCompactTop3PDF('fund1')}
+                            >
+                                <Files className="h-3 w-3" /> Fund. I Compacto
+                            </Button>
+                            <Button 
+                                variant="secondary" 
+                                size="sm" 
+                                className="h-9 text-[10px] font-black uppercase gap-2 shadow-sm"
+                                disabled={isGeneratingBatch || isLoading}
+                                onClick={() => handleCompactTop3PDF('fund2')}
+                            >
+                                <Files className="h-3 w-3" /> Fund. II Compacto
+                            </Button>
+                        </div>
+                    </div>
                 </CardContent>
             </Card>
 
