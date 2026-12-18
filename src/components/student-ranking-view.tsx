@@ -14,9 +14,11 @@ import { cn } from '@/lib/utils';
 import { calculateAnnualAverage } from '@/lib/academic-utils';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Badge } from './ui/badge';
+import MeritCertificate from './merit-certificate';
 
 interface RankedStudent {
   id: string;
@@ -51,7 +53,7 @@ const drawOfficialFooter = (doc: jsPDF) => {
     doc.text('ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', margin + 22, footerY + 5);
 };
 
-const PodiumCard = ({ student, rank }: { student: RankedStudent, rank: number }) => {
+const PodiumCard = ({ student, rank, onPrint }: { student: RankedStudent, rank: number, onPrint?: (s: RankedStudent) => void }) => {
     const config = {
         1: { color: 'text-yellow-500', bg: 'bg-yellow-500/5', border: 'border-yellow-500/20', label: '1º Lugar', icon: Trophy },
         2: { color: 'text-gray-400', bg: 'bg-gray-400/5', border: 'border-gray-400/20', label: '2º Lugar', icon: Medal },
@@ -72,26 +74,34 @@ const PodiumCard = ({ student, rank }: { student: RankedStudent, rank: number })
                     <h3 className="font-bold text-sm uppercase leading-tight line-clamp-1">{student.name}</h3>
                     <p className="text-[10px] font-bold text-muted-foreground uppercase">{student.turma}</p>
                 </div>
-                <div className="pt-2">
+                <div className="pt-2 flex flex-col items-center gap-2">
                     <Badge variant="outline" className={cn("text-lg font-black border-none px-0", config.color)}>
                         {student.average.toFixed(2).replace('.', ',')}
                     </Badge>
+                    <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        className="h-6 text-[8px] font-black uppercase tracking-tighter text-muted-foreground hover:text-primary"
+                        onClick={() => onPrint?.(student)}
+                    >
+                        <Printer className="h-3 w-3 mr-1" /> Certificado
+                    </Button>
                 </div>
             </div>
         </Card>
     );
 };
 
-const RankingTable = ({ title, students, isLoading, onExport }: { title: string, students: RankedStudent[], isLoading: boolean, onExport: () => void }) => {
+const RankingTable = ({ title, students, isLoading, onExport, onPrintCert }: { title: string, students: RankedStudent[], isLoading: boolean, onExport: () => void, onPrintCert: (s: RankedStudent) => void }) => {
     const top3 = students.slice(0, 3);
 
     return (
         <div className="space-y-6 animate-in fade-in duration-500">
             {students.length > 0 && !isLoading && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {top3[0] && <div className="sm:order-2"><PodiumCard student={top3[0]} rank={1} /></div>}
-                    {top3[1] && <div className="sm:order-1"><PodiumCard student={top3[1]} rank={2} /></div>}
-                    {top3[2] && <div className="sm:order-3"><PodiumCard student={top3[2]} rank={3} /></div>}
+                    {top3[0] && <div className="sm:order-2"><PodiumCard student={top3[0]} rank={1} onPrint={onPrintCert} /></div>}
+                    {top3[1] && <div className="sm:order-1"><PodiumCard student={top3[1]} rank={2} onPrint={onPrintCert} /></div>}
+                    {top3[2] && <div className="sm:order-3"><PodiumCard student={top3[2]} rank={3} onPrint={onPrintCert} /></div>}
                 </div>
             )}
 
@@ -128,6 +138,7 @@ const RankingTable = ({ title, students, isLoading, onExport }: { title: string,
                                         <TableHead className="font-black uppercase text-[10px]">Aluno / Unidade</TableHead>
                                         <TableHead className="hidden sm:table-cell font-black uppercase text-[10px]">Turma / Turno</TableHead>
                                         <TableHead className="text-right pr-6 font-black uppercase text-[10px]">Média Geral</TableHead>
+                                        <TableHead className="w-10"></TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -171,6 +182,16 @@ const RankingTable = ({ title, students, isLoading, onExport }: { title: string,
                                                         {student.average.toFixed(2).replace('.', ',')}
                                                     </span>
                                                 </TableCell>
+                                                <TableCell>
+                                                    <Button 
+                                                        variant="ghost" 
+                                                        size="icon" 
+                                                        className="h-8 w-8 text-muted-foreground hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity"
+                                                        onClick={() => onPrintCert(student)}
+                                                    >
+                                                        <Printer className="h-4 w-4" />
+                                                    </Button>
+                                                </TableCell>
                                             </TableRow>
                                         );
                                     })}
@@ -198,7 +219,8 @@ export default function StudentRankingView() {
     const { toast } = useToast();
     const [allStudents, setAllStudents] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
+    const [isGeneratingBatch, setIsGeneratingBatch] = useState<string | null>(null);
+    const [batchProgress, setBatchProgress] = useState<{current: number, total: number} | null>(null);
 
     const [filtersFund1, setFiltersFund1] = useState({ serie: 'all', classe: 'all', turno: 'all' });
     const [filtersFund2, setFiltersFund2] = useState({ serie: 'all', classe: 'all', turno: 'all' });
@@ -328,8 +350,95 @@ export default function StudentRankingView() {
         doc.save(`Ranking_${title.replace(/\s+/g, '_')}_${currentYear}.pdf`);
     };
 
+    const handlePrintSingleCert = async (student: RankedStudent) => {
+        setIsGeneratingBatch(student.id);
+        const container = document.createElement('div');
+        container.style.position = 'absolute';
+        container.style.left = '-9999px';
+        container.style.top = '0';
+        document.body.appendChild(container);
+
+        try {
+            const reactRoot = await import('react-dom/client').then(m => m.createRoot(container));
+            await new Promise<void>(resolve => {
+                reactRoot.render(<MeritCertificate student={student} year={currentYear} />);
+                setTimeout(resolve, 1000);
+            });
+
+            const canvas = await html2canvas(container, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+            const imgData = canvas.toDataURL('image/jpeg', 0.98);
+            const pdf = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
+            pdf.addImage(imgData, 'JPEG', 0, 0, 297, 210);
+            pdf.save(`Certificado_Merito_${student.name.replace(/\s+/g, '_')}.pdf`);
+            reactRoot.unmount();
+        } catch (error) {
+            console.error(error);
+        } finally {
+            document.body.removeChild(container);
+            setIsGeneratingBatch(null);
+        }
+    };
+
+    const handleBatchMeritCertificates = async (category: 'fund1' | 'fund2') => {
+        setIsGeneratingBatch('batch-merit');
+        const baseStudents = category === 'fund1' ? fundamental1 : fundamental2;
+        
+        // Selecionar Top 3 de cada turma única
+        const groupedByClass = baseStudents.reduce((acc, s) => {
+            const key = `${s.serie}|${s.classe}|${s.turno}`;
+            if (!acc[key]) acc[key] = [];
+            acc[key].push(s);
+            return acc;
+        }, {} as Record<string, RankedStudent[]>);
+
+        const meritList: RankedStudent[] = [];
+        Object.keys(groupedByClass).forEach(key => {
+            meritList.push(...groupedByClass[key].slice(0, 3));
+        });
+
+        if (meritList.length === 0) {
+            toast({ variant: 'destructive', title: "Nada a imprimir" });
+            setIsGeneratingBatch(null);
+            return;
+        }
+
+        setBatchProgress({ current: 0, total: meritList.length });
+        const container = document.createElement('div');
+        container.style.position = 'absolute';
+        container.style.left = '-9999px';
+        container.style.top = '0';
+        document.body.appendChild(container);
+
+        try {
+            const pdf = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
+            const reactRoot = await import('react-dom/client').then(m => m.createRoot(container));
+
+            for (let i = 0; i < meritList.length; i++) {
+                setBatchProgress({ current: i + 1, total: meritList.length });
+                await new Promise<void>(resolve => {
+                    reactRoot.render(<MeritCertificate student={meritList[i]} year={currentYear} />);
+                    setTimeout(resolve, 1200);
+                });
+
+                const canvas = await html2canvas(container, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+                const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                if (i > 0) pdf.addPage();
+                pdf.addImage(imgData, 'JPEG', 0, 0, 297, 210);
+            }
+
+            pdf.save(`Certificados_Merito_Top3_${category === 'fund1' ? 'Fund1' : 'Fund2'}_${currentYear}.pdf`);
+            reactRoot.unmount();
+        } catch (error) {
+            console.error(error);
+        } finally {
+            document.body.removeChild(container);
+            setIsGeneratingBatch(null);
+            setBatchProgress(null);
+        }
+    };
+
     const handleBatchTop3PDF = async (category: 'fund1' | 'fund2') => {
-        setIsGeneratingBatch(true);
+        setIsGeneratingBatch('batch-honra');
         const baseStudents = category === 'fund1' ? fundamental1 : fundamental2;
         const doc = new jsPDF();
         
@@ -385,12 +494,12 @@ export default function StudentRankingView() {
         }
 
         doc.save(`Top3_Excelencia_${category === 'fund1' ? 'Fund1' : 'Fund2'}_${currentYear}.pdf`);
-        setIsGeneratingBatch(false);
+        setIsGeneratingBatch(null);
         toast({ title: "Documento Gerado", description: "O Top 3 de todas as turmas foi processado." });
     };
 
     const handleCompactTop3PDF = async (category: 'fund1' | 'fund2') => {
-        setIsGeneratingBatch(true);
+        setIsGeneratingBatch('batch-compact');
         const baseStudents = category === 'fund1' ? fundamental1 : fundamental2;
         const doc = new jsPDF();
         
@@ -415,7 +524,6 @@ export default function StudentRankingView() {
             const top3 = grouped[key].slice(0, 3);
             if (top3.length === 0) continue;
 
-            // Verificação de espaço (Título + Tabela + Padding)
             if (currentY + 50 > pageHeight - 20) {
                 drawOfficialFooter(doc);
                 doc.addPage();
@@ -449,7 +557,7 @@ export default function StudentRankingView() {
 
         drawOfficialFooter(doc);
         doc.save(`Ranking_Compacto_${category === 'fund1' ? 'Fund1' : 'Fund2'}_${currentYear}.pdf`);
-        setIsGeneratingBatch(false);
+        setIsGeneratingBatch(null);
         toast({ title: "Impressão Compacta Gerada", description: "Otimização de páginas concluída." });
     };
 
@@ -499,58 +607,93 @@ export default function StudentRankingView() {
             <Card className="border-primary/20 bg-primary/5 shadow-sm mb-10">
                 <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
-                        <Printer className="h-4 w-4 text-primary" /> Impressão de Honraria em Massa
+                        <Printer className="h-4 w-4 text-primary" /> Emissão de Certificados e Honrarias
                     </CardTitle>
-                    <CardDescription className="text-[10px] uppercase font-bold">Emissão automática e otimizada de quadros de honra</CardDescription>
+                    <CardDescription className="text-[10px] uppercase font-bold">Impressão otimizada de reconhecimentos académicos</CardDescription>
                 </CardHeader>
-                <CardContent className="flex flex-wrap gap-4">
-                    <div className="space-y-2">
-                        <p className="text-[9px] font-black uppercase text-muted-foreground ml-1">Individual (1 por página)</p>
-                        <div className="flex gap-2">
-                            <Button 
-                                variant="outline" 
-                                size="sm" 
-                                className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
-                                disabled={isGeneratingBatch || isLoading}
-                                onClick={() => handleBatchTop3PDF('fund1')}
-                            >
-                                <FileStack className="h-3 w-3" /> Fund. I
-                            </Button>
-                            <Button 
-                                variant="outline" 
-                                size="sm" 
-                                className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
-                                disabled={isGeneratingBatch || isLoading}
-                                onClick={() => handleBatchTop3PDF('fund2')}
-                            >
-                                <FileStack className="h-3 w-3" /> Fund. II
-                            </Button>
+                <CardContent className="space-y-6">
+                    <div className="flex flex-wrap gap-6">
+                        <div className="space-y-2">
+                            <p className="text-[9px] font-black uppercase text-muted-foreground ml-1">Certificados de Mérito (Top 3 p/ Turma)</p>
+                            <div className="flex gap-2">
+                                <Button 
+                                    variant="default" 
+                                    size="sm" 
+                                    className="h-9 text-[10px] font-black uppercase gap-2 shadow-lg shadow-primary/20"
+                                    disabled={!!isGeneratingBatch || isLoading}
+                                    onClick={() => handleBatchMeritCertificates('fund1')}
+                                >
+                                    <Award className="h-3.5 w-3.5" /> Mérito Fund. I
+                                </Button>
+                                <Button 
+                                    variant="default" 
+                                    size="sm" 
+                                    className="h-9 text-[10px] font-black uppercase gap-2 shadow-lg shadow-primary/20"
+                                    disabled={!!isGeneratingBatch || isLoading}
+                                    onClick={() => handleBatchMeritCertificates('fund2')}
+                                >
+                                    <Award className="h-3.5 w-3.5" /> Mérito Fund. II
+                                </Button>
+                            </div>
+                        </div>
+
+                        <div className="space-y-2">
+                            <p className="text-[9px] font-black uppercase text-muted-foreground ml-1">Quadros de Honra Individuais</p>
+                            <div className="flex gap-2">
+                                <Button 
+                                    variant="outline" 
+                                    size="sm" 
+                                    className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
+                                    disabled={!!isGeneratingBatch || isLoading}
+                                    onClick={() => handleBatchTop3PDF('fund1')}
+                                >
+                                    <FileStack className="h-3.5 w-3.5" /> Honra Fund. I
+                                </Button>
+                                <Button 
+                                    variant="outline" 
+                                    size="sm" 
+                                    className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
+                                    disabled={!!isGeneratingBatch || isLoading}
+                                    onClick={() => handleBatchTop3PDF('fund2')}
+                                >
+                                    <FileStack className="h-3.5 w-3.5" /> Honra Fund. II
+                                </Button>
+                            </div>
+                        </div>
+
+                        <div className="space-y-2">
+                            <p className="text-[9px] font-black uppercase text-primary ml-1">Impressão Compacta (Coletiva)</p>
+                            <div className="flex gap-2">
+                                <Button 
+                                    variant="secondary" 
+                                    size="sm" 
+                                    className="h-9 text-[10px] font-black uppercase gap-2 shadow-sm"
+                                    disabled={!!isGeneratingBatch || isLoading}
+                                    onClick={() => handleCompactTop3PDF('fund1')}
+                                >
+                                    <Files className="h-3.5 w-3.5" /> Compacto Fund. I
+                                </Button>
+                                <Button 
+                                    variant="secondary" 
+                                    size="sm" 
+                                    className="h-9 text-[10px] font-black uppercase gap-2 shadow-sm"
+                                    disabled={!!isGeneratingBatch || isLoading}
+                                    onClick={() => handleCompactTop3PDF('fund2')}
+                                >
+                                    <Files className="h-3.5 w-3.5" /> Compacto Fund. II
+                                </Button>
+                            </div>
                         </div>
                     </div>
 
-                    <div className="space-y-2">
-                        <p className="text-[9px] font-black uppercase text-primary ml-1">Compacto (Vários por página)</p>
-                        <div className="flex gap-2">
-                            <Button 
-                                variant="secondary" 
-                                size="sm" 
-                                className="h-9 text-[10px] font-black uppercase gap-2 shadow-sm"
-                                disabled={isGeneratingBatch || isLoading}
-                                onClick={() => handleCompactTop3PDF('fund1')}
-                            >
-                                <Files className="h-3 w-3" /> Fund. I Compacto
-                            </Button>
-                            <Button 
-                                variant="secondary" 
-                                size="sm" 
-                                className="h-9 text-[10px] font-black uppercase gap-2 shadow-sm"
-                                disabled={isGeneratingBatch || isLoading}
-                                onClick={() => handleCompactTop3PDF('fund2')}
-                            >
-                                <Files className="h-3 w-3" /> Fund. II Compacto
-                            </Button>
+                    {batchProgress && (
+                        <div className="flex items-center gap-3 animate-pulse pt-2 border-t border-primary/10">
+                            <span className="text-[10px] font-black text-primary uppercase">
+                                Processando Certificados: {batchProgress.current} / {batchProgress.total}
+                            </span>
+                            <Loader2 className="h-4 w-4 animate-spin text-primary" />
                         </div>
-                    </div>
+                    )}
                 </CardContent>
             </Card>
 
@@ -607,6 +750,7 @@ export default function StudentRankingView() {
                         students={filteredFund1} 
                         isLoading={isLoading} 
                         onExport={() => handleExportPDF("Ranking Fundamental I", filteredFund1, getFilterText(filtersFund1))}
+                        onPrintCert={handlePrintSingleCert}
                     />
                 </TabsContent>
 
@@ -653,6 +797,7 @@ export default function StudentRankingView() {
                         students={filteredFund2} 
                         isLoading={isLoading} 
                         onExport={() => handleExportPDF("Ranking Fundamental II", filteredFund2, getFilterText(filtersFund2))}
+                        onPrintCert={handlePrintSingleCert}
                     />
                 </TabsContent>
             </Tabs>
