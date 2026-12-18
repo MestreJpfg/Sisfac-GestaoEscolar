@@ -219,7 +219,7 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
     const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
-    const margin = 25; // Aumentado para maior segurança
+    const margin = 25; 
     const contentWidth = pageWidth - (margin * 2);
     const today = new Date();
     const currentYear = today.getFullYear().toString();
@@ -304,7 +304,6 @@ A presente declaração é a expressão da verdade e visa justificar a ausência
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(12);
     
-    // IMPORTANTE: Uso do maxWidth nativo do jsPDF em vez de splitTextToSize manual para justificação perfeita
     doc.text(body, margin, 90, { 
         align: 'justify', 
         maxWidth: contentWidth,
@@ -553,7 +552,7 @@ A presente declaração é a expressão da verdade e visa justificar a ausência
                                     {isSharing ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <Share2 className="h-4 w-4 text-primary" />}
                                 </Button>
                             </DropdownMenuTrigger>
-                        </Tooltip>
+                        </TooltipTrigger>
                         <TooltipContent><p>Enviar via WhatsApp</p></TooltipContent>
                     </Tooltip>
                     <DropdownMenuContent align="center" className="w-56">
