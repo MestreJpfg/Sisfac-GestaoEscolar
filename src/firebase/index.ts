@@ -41,6 +41,7 @@ export function getSdks(firebaseApp: FirebaseApp) {
   try {
     firestore = initializeFirestore(firebaseApp, {
       experimentalForceLongPolling: true,
+      experimentalAutoDetectLongPolling: true,
     });
   } catch (e) {
     firestore = getFirestore(firebaseApp);

@@ -1,4 +1,3 @@
-
 'use client';
     
 import {
@@ -21,13 +20,17 @@ import {FirestorePermissionError} from '@/firebase/errors';
  */
 export function commitBatchNonBlocking(batch: WriteBatch, entityPath: string) {
   batch.commit().catch(error => {
-    errorEmitter.emit(
-      'permission-error',
-      new FirestorePermissionError({
-        path: entityPath, // Use a representative path for batch operations
-        operation: 'write', // Batch can contain mixed operations
-      })
-    )
+    if (error.code === 'permission-denied') {
+      errorEmitter.emit(
+        'permission-error',
+        new FirestorePermissionError({
+          path: entityPath,
+          operation: 'write',
+        })
+      );
+    } else {
+      console.warn("Firestore non-blocking batch commit error:", error);
+    }
   });
 }
 
@@ -37,32 +40,32 @@ export function commitBatchNonBlocking(batch: WriteBatch, entityPath: string) {
  * Does NOT await the write operation internally.
  */
 export function setDocumentNonBlocking(docRef: DocumentReference, data: any, options?: SetOptions) {
-  // The 'merge' option is crucial for updates. If it's present, the operation is effectively an 'update'.
-  // If not, it's a 'create' or 'overwrite'.
   const operation = (options && 'merge' in options && options.merge) ? 'update' : 'create';
 
   setDoc(docRef, data, options || {}).catch(error => {
-    errorEmitter.emit(
-      'permission-error',
-      new FirestorePermissionError({
-        path: docRef.path,
-        operation: operation,
-        requestResourceData: data,
-      })
-    )
+    if (error.code === 'permission-denied') {
+      errorEmitter.emit(
+        'permission-error',
+        new FirestorePermissionError({
+          path: docRef.path,
+          operation: operation,
+          requestResourceData: data,
+        })
+      );
+    } else {
+      console.warn("Firestore non-blocking setDoc error:", error);
+    }
   });
-  // Execution continues immediately
 }
 
 
 /**
  * Initiates an addDoc operation for a collection reference.
  * Does NOT await the write operation internally.
- * Returns the Promise for the new doc ref, but typically not awaited by caller.
  */
 export function addDocumentNonBlocking(colRef: CollectionReference, data: any) {
-  const promise = addDoc(colRef, data)
-    .catch(error => {
+  return addDoc(colRef, data).catch(error => {
+    if (error.code === 'permission-denied') {
       errorEmitter.emit(
         'permission-error',
         new FirestorePermissionError({
@@ -70,9 +73,11 @@ export function addDocumentNonBlocking(colRef: CollectionReference, data: any) {
           operation: 'create',
           requestResourceData: data,
         })
-      )
-    });
-  return promise;
+      );
+    } else {
+      console.warn("Firestore non-blocking addDoc error:", error);
+    }
+  });
 }
 
 
@@ -81,8 +86,8 @@ export function addDocumentNonBlocking(colRef: CollectionReference, data: any) {
  * Does NOT await the write operation internally.
  */
 export function updateDocumentNonBlocking(docRef: DocumentReference, data: any) {
-  updateDoc(docRef, data)
-    .catch(error => {
+  updateDoc(docRef, data).catch(error => {
+    if (error.code === 'permission-denied') {
       errorEmitter.emit(
         'permission-error',
         new FirestorePermissionError({
@@ -90,8 +95,11 @@ export function updateDocumentNonBlocking(docRef: DocumentReference, data: any) 
           operation: 'update',
           requestResourceData: data,
         })
-      )
-    });
+      );
+    } else {
+      console.warn("Firestore non-blocking updateDoc error:", error);
+    }
+  });
 }
 
 
@@ -100,14 +108,17 @@ export function updateDocumentNonBlocking(docRef: DocumentReference, data: any) 
  * Does NOT await the write operation internally.
  */
 export function deleteDocumentNonBlocking(docRef: DocumentReference) {
-  deleteDoc(docRef)
-    .catch(error => {
+  deleteDoc(docRef).catch(error => {
+    if (error.code === 'permission-denied') {
       errorEmitter.emit(
         'permission-error',
         new FirestorePermissionError({
           path: docRef.path,
           operation: 'delete',
         })
-      )
-    });
+      );
+    } else {
+      console.warn("Firestore non-blocking deleteDoc error:", error);
+    }
+  });
 }

@@ -63,15 +63,21 @@ export function useCollection<T = any>(
       (err: FirestoreError) => {
         console.error("Firestore useCollection error:", err);
         
-        const contextualError = new FirestorePermissionError({
-          operation: 'list',
-          path: (targetRefOrQuery as any)?.path || "query",
-        });
+        // Only trigger global visual error if it's a permission issue.
+        // Connectivity issues should be handled gracefully by the local state.
+        if (err.code === 'permission-denied') {
+          const contextualError = new FirestorePermissionError({
+            operation: 'list',
+            path: (targetRefOrQuery as any)?.path || "query",
+          });
+          setError(contextualError);
+          errorEmitter.emit('permission-error', contextualError);
+        } else {
+          setError(err);
+        }
 
-        setError(contextualError);
         setData(null);
         setIsLoading(false);
-        errorEmitter.emit('permission-error', contextualError);
       }
     );
 
