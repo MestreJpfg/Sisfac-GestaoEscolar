@@ -112,7 +112,7 @@ const calculateAverage = (boletimAno: any): number => {
             allSubjectAverages.push(disciplina.mediaFinal);
         }
     });
-    return allSubjectAverages.length === 0 ? 0 : allSubjectAverages.reduce((a, b) => a + b, 0) / allSubjectAverages.length;
+    return allSubjectAverages.length === 0 ? 0 : allSubjectAverages.reduce((s, g) => s + g, 0) / allSubjectAverages.length;
 };
 
 export default function StudentDetailSheet({ student, allStudents, isOpen, onClose, onUpdate }: StudentDetailSheetProps) {
@@ -215,21 +215,17 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
     }
   };
 
-  /**
-   * Gera uma versão do PDF com texto real e pesquisável usando jsPDF nativo.
-   * Ideal para declarações de texto simples.
-   */
   const generateSearchablePdf = async (type: PdfType): Promise<Blob | null> => {
     const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
-    const margin = 20;
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 25; // Aumentado para maior segurança
     const contentWidth = pageWidth - (margin * 2);
     const today = new Date();
     const currentYear = today.getFullYear().toString();
     const formattedDate = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).format(today);
     const formattedTime = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(today);
 
-    // Função auxiliar para desenhar o cabeçalho oficial
     const drawHeader = async () => {
         try {
             doc.addImage('/logoyuri.png', 'PNG', margin, 15, 18, 18);
@@ -250,12 +246,8 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
         doc.text('AVENIDA PROFESSOR JOSÉ ARTHUR DE CARVALHO, Nº 1540, LAGOA REDONDA | INEP: 23070188', margin, 45);
     };
 
-    // Função auxiliar para desenhar o rodapé oficial
     const drawFooter = async () => {
-        const pageHeight = doc.internal.pageSize.getHeight();
         const footerY = pageHeight - 20;
-
-        // Barras coloridas
         doc.setFillColor(0, 133, 127);
         doc.rect(margin, footerY, contentWidth * 0.8, 1, 'F');
         doc.setFillColor(243, 138, 0);
@@ -268,10 +260,10 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
         doc.setFont('helvetica', 'normal');
         doc.text('INEP 23070188 | FORTALEZA-CE', margin + 25, footerY + 8);
 
-        // Assinatura (Simulada ou via imagem se disponível)
         try {
             doc.addImage('/assinatura.png', 'PNG', (pageWidth/2) - 30, footerY - 25, 60, 15);
         } catch (e) {}
+        doc.setDrawColor(0, 0, 0);
         doc.line((pageWidth/2) - 35, footerY - 10, (pageWidth/2) + 35, footerY - 10);
         doc.setFontSize(8);
         doc.text('DIREÇÃO GERAL', pageWidth/2, footerY - 6, { align: 'center' });
@@ -305,19 +297,21 @@ Informamos que foi solicitada a TRANSFERÊNCIA do(a) referido(a) aluno(a) para o
 A presente declaração é a expressão da verdade e visa justificar a ausência temporária do(a) referido(a) responsável em suas atividades laborais.`;
     }
 
-    // Título
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
     doc.text(title, pageWidth / 2, 70, { align: 'center' });
 
-    // Texto Central
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(12);
-    const splitBody = doc.splitTextToSize(body, contentWidth);
-    doc.text(splitBody, margin, 90, { align: 'justify', lineHeightFactor: 1.5 });
+    
+    // IMPORTANTE: Uso do maxWidth nativo do jsPDF em vez de splitTextToSize manual para justificação perfeita
+    doc.text(body, margin, 90, { 
+        align: 'justify', 
+        maxWidth: contentWidth,
+        lineHeightFactor: 1.5 
+    });
 
-    // Data final
-    doc.text(`Fortaleza, ${formattedDate}.`, pageWidth / 2, 180, { align: 'center' });
+    doc.text(`Fortaleza, ${formattedDate}.`, pageWidth / 2, 190, { align: 'center' });
 
     await drawFooter();
     
@@ -325,12 +319,10 @@ A presente declaração é a expressão da verdade e visa justificar a ausência
   };
   
   const generatePdfBlob = async (type: PdfType): Promise<Blob | null> => {
-    // Declarações agora usam o modo pesquisável (nativo jsPDF)
     if (['declaration', 'transfer', 'parentAttendance'].includes(type)) {
         return generateSearchablePdf(type);
     }
 
-    // Outros documentos gráficos continuam usando html2canvas para fidelidade de layout
     const container = document.createElement('div');
     container.style.position = 'absolute';
     container.style.left = '-9999px';
@@ -561,7 +553,7 @@ A presente declaração é a expressão da verdade e visa justificar a ausência
                                     {isSharing ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <Share2 className="h-4 w-4 text-primary" />}
                                 </Button>
                             </DropdownMenuTrigger>
-                        </TooltipTrigger>
+                        </Tooltip>
                         <TooltipContent><p>Enviar via WhatsApp</p></TooltipContent>
                     </Tooltip>
                     <DropdownMenuContent align="center" className="w-56">
@@ -580,7 +572,7 @@ A presente declaração é a expressão da verdade e visa justificar a ausência
                                     <MoreVertical className="h-4 w-4" />
                                 </Button>
                             </DropdownMenuTrigger>
-                        </TooltipTrigger>
+                        </Tooltip>
                         <TooltipContent><p>Mais Ações</p></TooltipContent>
                     </Tooltip>
                     <DropdownMenuContent align="end" className="w-48">
