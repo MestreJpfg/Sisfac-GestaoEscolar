@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -7,12 +6,13 @@ import { collection, query, doc, writeBatch, getDocs, getDoc } from 'firebase/fi
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Loader2, Save, Users, NotebookPen, TrendingUp, AlertTriangle, CheckCircle2, GraduationCap, BarChart3, ArrowRight, UserCheck } from 'lucide-react';
+import { Loader2, Save, Users, NotebookPen, TrendingUp, AlertTriangle, CheckCircle2, GraduationCap, BarChart3, ArrowRight, UserCheck, Info as InfoIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { disciplinas as availableDisciplines } from '@/lib/disciplinas.json';
-import { Badge } from './ui/badge';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { calculateAnnualAverage, calculateSubjectAverage } from '@/lib/academic-utils';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
@@ -388,7 +388,7 @@ export default function GradesManager() {
                                 {selectedDiscipline && (
                                     <CardFooter className="bg-muted/20 border-t py-3 flex justify-between items-center">
                                         <p className="text-[9px] font-bold text-muted-foreground italic flex items-center gap-1">
-                                            <Info className="h-3 w-3" /> Alterações feitas aqui serão sincronizadas no ato de salvar.
+                                            <InfoIcon className="h-3 w-3" /> Alterações feitas aqui serão sincronizadas no ato de salvar.
                                         </p>
                                         <Button onClick={handleSaveChanges} disabled={isSaving} size="sm" className="h-8 text-[10px] font-black uppercase px-6 shadow-lg shadow-primary/20">
                                             {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> : <Save className="h-3.5 w-3.5 mr-2" />}
@@ -431,12 +431,4 @@ function KpiCard({ icon: Icon, label, value, color }: { icon: any, label: string
             </CardContent>
         </Card>
     );
-}
-
-function Info({ className }: { className?: string }) {
-    return (
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-            <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
-        </svg>
-    )
 }
