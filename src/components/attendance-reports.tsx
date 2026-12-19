@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -12,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DateRange } from 'react-day-picker';
-import { Calendar as CalendarIcon, Loader2, Search, Download, User, Info, FileText } from 'lucide-react';
+import { Calendar as CalendarIcon, Loader2, Search, Download, User, Info, FileText, Layers, BookOpen, Clock, Users } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -272,44 +271,42 @@ export default function AttendanceReports() {
                 <CardDescription>Visualize quem faltou em uma data específica por turma.</CardDescription>
             </CardHeader>
             <CardContent className="pt-6 space-y-6">
-                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 bg-background p-4 rounded-lg border">
-                    <div className="space-y-1.5">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Ensino</Label>
+                 <div className="flex flex-wrap items-center gap-3 bg-muted/20 p-3 rounded-xl border">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Layers className="h-4 w-4 text-primary" />
                         <Select value={dailyFilters.ensino} onValueChange={(v) => handleDailyFilterChange('ensino', v)} disabled={isLoadingStudentsOptions}>
-                            <SelectTrigger><SelectValue placeholder="Todos..." /></SelectTrigger>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-32"><SelectValue placeholder="Ensino" /></SelectTrigger>
                             <SelectContent><SelectItem value="all">Todos</SelectItem>{uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
                     </div>
-                    <div className="space-y-1.5">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Série</Label>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <BookOpen className="h-4 w-4 text-primary" />
                         <Select value={dailyFilters.serie} onValueChange={(v) => handleDailyFilterChange('serie', v)} disabled={isLoadingStudentsOptions}>
-                            <SelectTrigger><SelectValue placeholder="Todas..." /></SelectTrigger>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Série" /></SelectTrigger>
                             <SelectContent><SelectItem value="all">Todas</SelectItem>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
                     </div>
-                    <div className="space-y-1.5">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Classe</Label>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Users className="h-4 w-4 text-primary" />
                         <Select value={dailyFilters.classe} onValueChange={(v) => handleDailyFilterChange('classe', v)} disabled={isLoadingStudentsOptions}>
-                            <SelectTrigger><SelectValue placeholder="Todas..." /></SelectTrigger>
-                            <SelectContent><SelectItem value="all">Todas</SelectItem>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-20"><SelectValue placeholder="Turma" /></SelectTrigger>
+                            <SelectContent><SelectItem value="all">Todas</SelectItem>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>TURMA {o}</SelectItem>)}</SelectContent>
                         </Select>
                     </div>
-                    <div className="space-y-1.5">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Turno</Label>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Clock className="h-4 w-4 text-primary" />
                         <Select value={dailyFilters.turno} onValueChange={(v) => handleDailyFilterChange('turno', v)} disabled={isLoadingStudentsOptions}>
-                            <SelectTrigger><SelectValue placeholder="Todos..." /></SelectTrigger>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Turno" /></SelectTrigger>
                             <SelectContent><SelectItem value="all">Todos</SelectItem>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
                     </div>
-                    <div className="space-y-1.5">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Data da Consulta</Label>
-                        <Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal bg-background"><CalendarIcon className="mr-2 h-4 w-4 text-primary" />{dailyDate ? format(dailyDate, "dd/MM/yyyy") : <span>Escolha...</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0" align="end"><Calendar mode="single" selected={dailyDate} onSelect={setDailyDate} initialFocus disabled={(date) => date > new Date()} /></PopoverContent></Popover>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <CalendarIcon className="h-4 w-4 text-primary" />
+                        <Popover><PopoverTrigger asChild><Button variant="ghost" className="h-7 p-0 focus:ring-0 text-[11px] font-black uppercase">{dailyDate ? format(dailyDate, "dd/MM/yyyy") : "Data"}</Button></PopoverTrigger><PopoverContent className="w-auto p-0" align="end"><Calendar mode="single" selected={dailyDate} onSelect={setDailyDate} initialFocus disabled={(date) => date > new Date()} /></PopoverContent></Popover>
                     </div>
-                </div>
-                <div className="flex justify-center">
-                    <Button onClick={generateDailyReport} disabled={isLoadingDaily} className="min-w-[200px]">
-                        {isLoadingDaily ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2 h-4 w-4"/>}
-                        Verificar Assiduidade
+                    <Button onClick={generateDailyReport} disabled={isLoadingDaily} size="sm" className="h-9 px-6 font-bold uppercase text-[10px] ml-auto shadow-lg shadow-primary/10">
+                        {isLoadingDaily ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin"/> : <Search className="mr-2 h-3.5 w-3.5"/>}
+                        Consultar
                     </Button>
                 </div>
                 
@@ -322,7 +319,7 @@ export default function AttendanceReports() {
                                 `Faltas em ${format(dailyDate!, 'dd/MM/yyyy')}`, 
                                 [['Aluno', 'Turma', 'Turno', 'Status']], 
                                 dailyReportData.map(r => [r.studentName, `${r.serie} ${r.classe}`, r.turno, r.status])
-                            )} variant="outline" size="sm"><Download className="mr-2 h-4 w-4"/>Exportar PDF</Button>
+                            )} variant="outline" size="sm" className="h-8 text-[10px] font-black uppercase"><Download className="mr-2 h-3.5 w-3.5"/>Exportar PDF</Button>
                         </div>
                         <div className="overflow-x-auto border rounded-md">
                             <Table>
@@ -373,41 +370,34 @@ export default function AttendanceReports() {
                 <CardDescription>Histórico detalhado de faltas de um estudante em um intervalo.</CardDescription>
             </CardHeader>
             <CardContent className="pt-6 space-y-6">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5 relative">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Pesquisar Aluno</Label>
-                        <div className="relative">
-                            <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input placeholder="Digite o nome..." value={individualSearch} onChange={e => {setIndividualSearch(e.target.value); setSelectedStudent(null);}} className="pl-9" />
-                        </div>
+                <div className="flex flex-wrap items-center gap-4 bg-muted/20 p-4 rounded-xl border">
+                    <div className="relative flex-1 min-w-[280px]">
+                        <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input placeholder="Pesquisar aluno por nome..." value={individualSearch} onChange={e => {setIndividualSearch(e.target.value); setSelectedStudent(null);}} className="pl-9 h-11 bg-background" />
                         {individualSearch && searchedStudents.length > 0 && !selectedStudent && (
-                            <Card className="absolute z-20 w-full mt-1 shadow-xl border-primary/20">
-                                <CardContent className="p-2">
+                            <Card className="absolute z-20 w-full mt-1 shadow-2xl border-primary/20 bg-background">
+                                <CardContent className="p-1">
                                     {searchedStudents.map(s => (
-                                        <div key={s.id} onClick={() => { setSelectedStudent(s); setIndividualSearch(s.nome); setSearchedStudents([]); }} className="p-2 hover:bg-primary/10 rounded-md cursor-pointer text-sm font-medium border-b last:border-0">{s.nome} <span className="text-[10px] text-muted-foreground ml-2">({s.serie} {s.classe})</span></div>
+                                        <div key={s.id} onClick={() => { setSelectedStudent(s); setIndividualSearch(s.nome); setSearchedStudents([]); }} className="p-3 hover:bg-primary/5 rounded-md cursor-pointer text-sm font-bold uppercase border-b last:border-0">{s.nome} <span className="text-[10px] text-muted-foreground ml-2">({s.serie} {s.classe})</span></div>
                                     ))}
                                 </CardContent>
                             </Card>
                         )}
                     </div>
-                    <div className="space-y-1.5">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Período</Label>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm min-w-[240px]">
+                        <CalendarIcon className="h-4 w-4 text-primary" />
                         <Popover>
                             <PopoverTrigger asChild>
-                                <Button id="date" variant={"outline"} className={cn("w-full justify-start text-left font-normal bg-background", !individualDateRange && "text-muted-foreground")} >
-                                    <CalendarIcon className="mr-2 h-4 w-4 text-primary" />
-                                    {individualDateRange?.from ? (individualDateRange.to ? (<>{format(individualDateRange.from, "dd/MM/yy")} - {format(individualDateRange.to, "dd/MM/yy")}</>) : (format(individualDateRange.from, "dd/MM/yy"))) : (<span>Escolha o intervalo...</span>)}
+                                <Button id="date" variant="ghost" className="h-7 p-0 focus:ring-0 text-[11px] font-black uppercase flex-1 justify-start">
+                                    {individualDateRange?.from ? (individualDateRange.to ? (<>{format(individualDateRange.from, "dd/MM/yy")} - {format(individualDateRange.to, "dd/MM/yy")}</>) : (format(individualDateRange.from, "dd/MM/yy"))) : ("Período...")}
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0" align="end"><Calendar initialFocus mode="range" defaultMonth={individualDateRange?.from} selected={individualDateRange} onSelect={setIndividualDateRange} numberOfMonths={2}/></PopoverContent>
                         </Popover>
                     </div>
-                </div>
-
-                <div className="flex justify-center">
-                    <Button onClick={generateIndividualReport} disabled={isLoadingIndividual || !selectedStudent} className="min-w-[200px]">
+                    <Button onClick={generateIndividualReport} disabled={isLoadingIndividual || !selectedStudent} className="h-11 px-8 shadow-lg shadow-primary/20 font-black uppercase text-xs">
                         {isLoadingIndividual ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2 h-4 w-4"/>}
-                        Gerar Extrato Individual
+                        Gerar Extrato
                     </Button>
                 </div>
 
@@ -429,7 +419,7 @@ export default function AttendanceReports() {
                                     [['Data', 'Motivo']], 
                                     individualReportData.map(r => [format(new Date(r.date + 'T12:00:00'), 'dd/MM/yyyy'), r.status]),
                                     `Turma: ${selectedStudent.serie} ${selectedStudent.classe} | Turno: ${selectedStudent.turno}`
-                                )} variant="secondary" size="sm"><Download className="mr-2 h-4 w-4"/>PDF</Button>
+                                )} variant="secondary" size="sm" className="h-8 text-[10px] font-black uppercase"><Download className="mr-2 h-3.5 w-3.5"/>PDF</Button>
                             </div>
                         </div>
                         <div className="border rounded-md">
@@ -452,8 +442,8 @@ export default function AttendanceReports() {
     if (isLoadingStudentsOptions) {
         return (
             <div className="flex flex-col justify-center items-center h-64 space-y-4">
-                <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                <p className="text-sm font-medium text-muted-foreground">A sincronizar dados de assiduidade...</p>
+                <Loader2 className="h-12 w-12 animate-spin text-primary opacity-20" />
+                <p className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground animate-pulse">A sincronizar dados de assiduidade...</p>
             </div>
         );
     }
@@ -461,15 +451,15 @@ export default function AttendanceReports() {
     return (
         <div className="space-y-6">
             <Tabs defaultValue="diario" className="w-full">
-                <TabsList className="grid w-full grid-cols-3 max-w-2xl mx-auto mb-8 h-12">
-                    <TabsTrigger value="diario" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground font-bold">
-                        <FileText className="w-4 h-4 mr-2" /> Diário
+                <TabsList className="grid w-full grid-cols-3 max-w-2xl mx-auto mb-8 h-12 bg-muted/50 p-1">
+                    <TabsTrigger value="diario" className="data-[state=active]:bg-primary data-[state=active]:text-white font-black uppercase text-[10px] tracking-widest gap-2">
+                        <FileText className="w-4 h-4" /> Diário
                     </TabsTrigger>
-                    <TabsTrigger value="mensal" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground font-bold">
-                        <CalendarIcon className="w-4 h-4 mr-2" /> Mensal
+                    <TabsTrigger value="mensal" className="data-[state=active]:bg-primary data-[state=active]:text-white font-black uppercase text-[10px] tracking-widest gap-2">
+                        <CalendarIcon className="w-4 h-4" /> Mensal
                     </TabsTrigger>
-                    <TabsTrigger value="individual" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground font-bold">
-                        <User className="w-4 h-4 mr-2" /> Individual
+                    <TabsTrigger value="individual" className="data-[state=active]:bg-primary data-[state=active]:text-white font-black uppercase text-[10px] tracking-widest gap-2">
+                        <User className="w-4 h-4" /> Individual
                     </TabsTrigger>
                 </TabsList>
                 <TabsContent value="diario" className="animate-in fade-in slide-in-from-bottom-4 duration-300">

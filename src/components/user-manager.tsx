@@ -11,7 +11,7 @@ import { Input } from './ui/input';
 import { Card, CardContent } from './ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Button } from './ui/button';
-import { X, Search, Loader2, Trash2 } from 'lucide-react';
+import { X, Search, Loader2, Trash2, UserCog, Activity } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-debounce';
 import type { SortConfig } from './user-table';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
@@ -148,41 +148,45 @@ export default function UserManager() {
   return (
     <div className="space-y-4">
        <Card className={cn("border-primary/10 shadow-none bg-muted/5")}>
-        <CardContent className="p-4 flex flex-col lg:flex-row gap-4 items-center">
-            <div className="relative flex-1 w-full group">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                <Input
-                    placeholder="Filtrar utilizador por nome ou email..."
-                    value={filters.search}
-                    onChange={(e) => handleFilterChange('search', e.target.value)}
-                    className="pl-9 h-10 bg-background"
-                />
+        <CardContent className="p-0">
+            <div className="p-4 bg-muted/30 border-b flex flex-col lg:flex-row gap-4 items-center">
+                <div className="relative flex-1 w-full group">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                    <Input
+                        placeholder="Filtrar utilizador por nome ou email..."
+                        value={filters.search}
+                        onChange={(e) => handleFilterChange('search', e.target.value)}
+                        className="pl-9 h-11 bg-background"
+                    />
+                </div>
             </div>
             
-            <div className="flex gap-2 w-full lg:w-auto">
-                <Select value={filters.profileId || 'all'} onValueChange={(v) => handleFilterChange('profileId', v)}>
-                    <SelectTrigger className="h-10 w-full lg:w-[180px] bg-background">
-                        <SelectValue placeholder="Perfil" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">Todos os Perfis</SelectItem>
-                        {allProfiles?.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-                    </SelectContent>
-                </Select>
+            <div className="p-3 flex flex-wrap items-center gap-3 bg-muted/10 border-b">
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                    <UserCog className="h-4 w-4 text-primary" />
+                    <Select value={filters.profileId || 'all'} onValueChange={(v) => handleFilterChange('profileId', v)}>
+                        <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-40"><SelectValue placeholder="Perfil" /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todos os Perfis</SelectItem>
+                            {allProfiles?.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
 
-                <Select value={filters.status} onValueChange={(v) => handleFilterChange('status', v)}>
-                    <SelectTrigger className="h-10 w-full lg:w-[180px] bg-background">
-                        <SelectValue placeholder="Estado" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">Qualquer Estado</SelectItem>
-                        <SelectItem value="completed">Perfil Completo</SelectItem>
-                        <SelectItem value="pending">Perfil Pendente</SelectItem>
-                    </SelectContent>
-                </Select>
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                    <Activity className="h-4 w-4 text-primary" />
+                    <Select value={filters.status} onValueChange={(v) => handleFilterChange('status', v)}>
+                        <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-36"><SelectValue placeholder="Estado" /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Qualquer Estado</SelectItem>
+                            <SelectItem value="completed">Perfil Completo</SelectItem>
+                            <SelectItem value="pending">Perfil Pendente</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
 
                 {(filters.profileId || filters.search || filters.status !== 'all') && (
-                    <Button variant="ghost" size="icon" onClick={clearFilters} className="h-10 w-10 text-destructive hover:bg-destructive/10">
+                    <Button variant="ghost" size="icon" onClick={clearFilters} className="h-9 w-9 text-destructive ml-auto">
                         <X className="h-4 w-4" />
                     </Button>
                 )}

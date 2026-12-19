@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar as CalendarIcon, Loader2, UserCheck, UserX, User, Save, Users, FilterX } from 'lucide-react';
+import { Calendar as CalendarIcon, Loader2, UserCheck, UserX, User, Save, Users, FilterX, Layers, BookOpen, Clock } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -197,67 +197,57 @@ export default function AttendanceManager() {
 
     return (
         <div className="space-y-6">
-            <Card className="border-primary/10 shadow-sm">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <CalendarIcon className="h-5 w-5 text-primary" />
-                        Seleção de Turma e Data
-                    </CardTitle>
-                    <CardDescription>Defina os parâmetros para iniciar o registo de presença.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Segmento</Label>
-                            <Select value={filters.ensino} onValueChange={(v) => handleFilterChange('ensino', v)} disabled={isLoadingOptions}>
-                                <SelectTrigger className="bg-background"><SelectValue placeholder="Selecione..." /></SelectTrigger>
-                                <SelectContent>{uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Série</Label>
-                            <Select value={filters.serie} onValueChange={(v) => handleFilterChange('serie', v)} disabled={isLoadingOptions || !filters.ensino}>
-                                <SelectTrigger className="bg-background"><SelectValue placeholder="Selecione..." /></SelectTrigger>
-                                <SelectContent>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Classe</Label>
-                            <Select value={filters.classe} onValueChange={(v) => handleFilterChange('classe', v)} disabled={isLoadingOptions || !filters.serie}>
-                                <SelectTrigger className="bg-background"><SelectValue placeholder="Selecione..." /></SelectTrigger>
-                                <SelectContent>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Turno</Label>
-                            <Select value={filters.turno} onValueChange={(v) => handleFilterChange('turno', v)} disabled={isLoadingOptions || !filters.classe}>
-                                <SelectTrigger className="bg-background"><SelectValue placeholder="Selecione..." /></SelectTrigger>
-                                <SelectContent>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Data</Label>
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                    <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal bg-background", !selectedDate && "text-muted-foreground")}>
-                                        <CalendarIcon className="mr-2 h-4 w-4 text-primary" />
-                                        {selectedDate ? format(selectedDate, "dd/MM/yyyy") : <span>Escolha...</span>}
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0" align="end">
-                                    <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus disabled={(date) => date > new Date()} />
-                                </PopoverContent>
-                            </Popover>
-                        </div>
+            <Card className="border-primary/10 shadow-none bg-muted/20">
+                <CardContent className="p-3 flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Layers className="h-4 w-4 text-primary" />
+                        <Select value={filters.ensino} onValueChange={(v) => handleFilterChange('ensino', v)} disabled={isLoadingOptions}>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-32"><SelectValue placeholder="Ensino" /></SelectTrigger>
+                            <SelectContent>{uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <BookOpen className="h-4 w-4 text-primary" />
+                        <Select value={filters.serie} onValueChange={(v) => handleFilterChange('serie', v)} disabled={isLoadingOptions || !filters.ensino}>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Série" /></SelectTrigger>
+                            <SelectContent>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Users className="h-4 w-4 text-primary" />
+                        <Select value={filters.classe} onValueChange={(v) => handleFilterChange('classe', v)} disabled={isLoadingOptions || !filters.serie}>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-20"><SelectValue placeholder="Turma" /></SelectTrigger>
+                            <SelectContent>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>TURMA {o}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Clock className="h-4 w-4 text-primary" />
+                        <Select value={filters.turno} onValueChange={(v) => handleFilterChange('turno', v)} disabled={isLoadingOptions || !filters.classe}>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Turno" /></SelectTrigger>
+                            <SelectContent>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <CalendarIcon className="h-4 w-4 text-primary" />
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="ghost" className="h-7 p-0 focus:ring-0 text-[11px] font-black uppercase">
+                                    {selectedDate ? format(selectedDate, "dd/MM/yyyy") : "Data"}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="end">
+                                <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus disabled={(date) => date > new Date()} />
+                            </PopoverContent>
+                        </Popover>
                     </div>
                 </CardContent>
             </Card>
 
             {isClassSelected ? (
                 isLoadingStudents ? (
-                    <div className="flex flex-col justify-center items-center h-64 border rounded-lg bg-card/50">
-                        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                        <p className="mt-4 text-sm text-muted-foreground">A carregar lista de alunos...</p>
+                    <div className="flex flex-col justify-center items-center h-64">
+                        <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
+                        <p className="mt-4 text-[10px] font-black uppercase tracking-widest text-muted-foreground">A preparar pauta...</p>
                     </div>
                 ) : studentsInClass.length > 0 ? (
                     <Card className="border-primary/10 shadow-md">

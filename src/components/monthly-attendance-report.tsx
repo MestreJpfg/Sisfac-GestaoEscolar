@@ -7,7 +7,7 @@ import { useFirestore } from '@/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Loader2, Search, Download } from 'lucide-react';
+import { Loader2, Search, Download, Layers, BookOpen, Users, Clock, Calendar, Hash } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getYear, getMonth } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
@@ -256,94 +256,113 @@ export default function MonthlyAttendanceReport() {
     };
 
     return (
-        <div className="space-y-4">
-             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 border rounded-md">
-                <Select value={filters.ensino || 'all'} onValueChange={(v) => handleFilterChange('ensino', v)} disabled={isLoadingOptions}>
-                    <SelectTrigger><SelectValue placeholder="Ensino..." /></SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">Todos Ensinos</SelectItem>
-                        {uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-                <Select value={filters.serie || 'all'} onValueChange={(v) => handleFilterChange('serie', v)} disabled={isLoadingOptions}>
-                    <SelectTrigger><SelectValue placeholder="Série..." /></SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">Todas Séries</SelectItem>
-                        {uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-                <Select value={filters.classe || 'all'} onValueChange={(v) => handleFilterChange('classe', v)} disabled={isLoadingOptions}>
-                    <SelectTrigger><SelectValue placeholder="Classe..." /></SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">Todas Classes</SelectItem>
-                        {uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-                <Select value={filters.turno || 'all'} onValueChange={(v) => handleFilterChange('turno', v)} disabled={isLoadingOptions}>
-                    <SelectTrigger><SelectValue placeholder="Turno..." /></SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">Todos Turnos</SelectItem>
-                        {uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-                <Select value={String(selectedMonth)} onValueChange={(v) => setSelectedMonth(Number(v))}>
-                    <SelectTrigger><SelectValue placeholder="Mês..." /></SelectTrigger>
-                    <SelectContent>{months.map(m => <SelectItem key={m.value} value={String(m.value)}>{m.label}</SelectItem>)}</SelectContent>
-                </Select>
-                <Select value={String(selectedYear)} onValueChange={(v) => setSelectedYear(Number(v))}>
-                    <SelectTrigger><SelectValue placeholder="Ano..." /></SelectTrigger>
-                    <SelectContent>{years.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent>
-                </Select>
-            </div>
-            <div className="flex gap-2">
-                <Button onClick={generateReport} disabled={isLoading || isLoadingOptions}>
-                    {isLoading || isLoadingOptions ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2 h-4 w-4"/>}
-                    Visualizar Dados
-                </Button>
-                {reportData.length > 0 && (
-                    <Button onClick={exportMonthlyPDF} variant="outline" className="flex-1 sm:flex-none">
-                        <Download className="mr-2 h-4 w-4"/>
-                        Gerar PDF (Todas as Turmas Selecionadas)
+        <div className="space-y-6">
+             <div className="flex flex-wrap items-center gap-3 bg-muted/20 p-3 rounded-xl border">
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                    <Layers className="h-4 w-4 text-primary" />
+                    <Select value={filters.ensino || 'all'} onValueChange={(v) => handleFilterChange('ensino', v)} disabled={isLoadingOptions}>
+                        <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-32"><SelectValue placeholder="Ensino" /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todos Ensinos</SelectItem>
+                            {uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                    <BookOpen className="h-4 w-4 text-primary" />
+                    <Select value={filters.serie || 'all'} onValueChange={(v) => handleFilterChange('serie', v)} disabled={isLoadingOptions}>
+                        <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Série" /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todas Séries</SelectItem>
+                            {uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                    <Users className="h-4 w-4 text-primary" />
+                    <Select value={filters.classe || 'all'} onValueChange={(v) => handleFilterChange('classe', v)} disabled={isLoadingOptions}>
+                        <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-20"><SelectValue placeholder="Turma" /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todas Classes</SelectItem>
+                            {uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>TURMA {o}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                    <Clock className="h-4 w-4 text-primary" />
+                    <Select value={filters.turno || 'all'} onValueChange={(v) => handleFilterChange('turno', v)} disabled={isLoadingOptions}>
+                        <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Turno" /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todos Turnos</SelectItem>
+                            {uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                    <Calendar className="h-4 w-4 text-primary" />
+                    <Select value={String(selectedMonth)} onValueChange={(v) => setSelectedMonth(Number(v))}>
+                        <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue /></SelectTrigger>
+                        <SelectContent>{months.map(m => <SelectItem key={m.value} value={String(m.value)}>{m.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                </div>
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                    <Hash className="h-4 w-4 text-primary" />
+                    <Select value={String(selectedYear)} onValueChange={(v) => setSelectedYear(Number(v))}>
+                        <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-16"><SelectValue /></SelectTrigger>
+                        <SelectContent>{years.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent>
+                    </Select>
+                </div>
+
+                <div className="ml-auto flex gap-2">
+                    <Button onClick={generateReport} disabled={isLoading || isLoadingOptions} size="sm" className="h-9 px-6 font-bold uppercase text-[10px] shadow-lg shadow-primary/10">
+                        {isLoading || isLoadingOptions ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin"/> : <Search className="mr-2 h-3.5 w-3.5"/>}
+                        Gerar
                     </Button>
-                )}
+                    {reportData.length > 0 && (
+                        <Button onClick={exportMonthlyPDF} variant="outline" size="sm" className="h-9 px-4 font-black uppercase text-[10px] gap-2 border-primary/20 hover:bg-primary/5">
+                            <Download className="h-3.5 w-3.5"/>
+                            PDF
+                        </Button>
+                    )}
+                </div>
             </div>
 
             {reportData.length > 0 && (
-                <div className="pt-4 space-y-4">
-                    <div className="overflow-x-auto border rounded-md">
+                <div className="pt-4 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    <div className="overflow-x-auto border rounded-xl shadow-sm bg-background">
                         <Table className="min-w-full">
-                            <TableHeader>
+                            <TableHeader className="bg-muted/50">
                                 <TableRow>
-                                    <TableHead className="sticky left-0 bg-background z-10 w-48">Aluno</TableHead>
-                                    <TableHead className="text-center w-24">Turma</TableHead>
+                                    <TableHead className="sticky left-0 bg-muted/80 backdrop-blur-md z-20 w-48 font-black uppercase text-[10px]">Aluno</TableHead>
+                                    <TableHead className="text-center w-24 font-black uppercase text-[10px]">Turma</TableHead>
                                     {daysInMonth.map(day => {
                                         const isWeekend = day.getDay() === 0 || day.getDay() === 6;
-                                        return <TableHead key={day.toISOString()} className={cn("text-center", isWeekend && "bg-muted/50")}>{format(day, 'd')}</TableHead>
+                                        return <TableHead key={day.toISOString()} className={cn("text-center font-black text-[10px] w-8 p-0", isWeekend && "bg-red-50 text-red-400")}>{format(day, 'd')}</TableHead>
                                     })}
-                                    <TableHead className="text-center font-bold sticky right-0 bg-background z-10">Total</TableHead>
+                                    <TableHead className="text-center font-black uppercase text-[10px] sticky right-0 bg-muted/80 backdrop-blur-md z-20">Total</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {reportData.map(record => (
-                                    <TableRow key={record.studentId}>
-                                        <TableCell className="font-medium sticky left-0 bg-background z-10 w-48 truncate">
+                                    <TableRow key={record.studentId} className="hover:bg-primary/5 transition-colors h-9">
+                                        <TableCell className="font-bold text-xs sticky left-0 bg-background group-hover:bg-transparent z-10 w-48 truncate uppercase">
                                             {record.studentName}
                                         </TableCell>
-                                        <TableCell className="text-center text-[10px] text-muted-foreground">
+                                        <TableCell className="text-center text-[9px] font-black text-muted-foreground uppercase">
                                             {record.serie} {record.classe}
                                         </TableCell>
                                         {daysInMonth.map(day => {
                                              const isWeekend = day.getDay() === 0 || day.getDay() === 6;
                                              const status = record.absences[day.getDate()];
                                              return (
-                                                <TableCell key={day.toISOString()} className={cn("text-center", isWeekend && "bg-muted/50")}>
-                                                    <span className={cn(status === 'F' && 'text-red-500 font-bold', status === 'J' && 'text-yellow-500 font-bold')}>
+                                                <TableCell key={day.toISOString()} className={cn("text-center p-0", isWeekend && "bg-muted/30")}>
+                                                    <span className={cn("text-[10px] font-black", status === 'F' && 'text-red-500', status === 'J' && 'text-yellow-600')}>
                                                       {status || ''}
                                                     </span>
                                                 </TableCell>
                                              )
                                         })}
-                                        <TableCell className="text-center font-bold sticky right-0 bg-background z-10">{record.total}</TableCell>
+                                        <TableCell className="text-center font-black text-sm sticky right-0 bg-background group-hover:bg-transparent z-10">{record.total}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>

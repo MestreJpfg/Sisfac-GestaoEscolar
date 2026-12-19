@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -6,7 +5,7 @@ import { useFirestore, useCollection } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
 
 import StudentTable from './student-table';
-import { Filter, X, ChevronDown, Search, Info } from 'lucide-react';
+import { Filter, X, ChevronDown, Search, Info, Layers, BookOpen, Users, Clock, ShieldAlert } from 'lucide-react';
 import StudentDetailSheet from './student-detail-sheet';
 import { Input } from './ui/input';
 import { Card, CardContent } from './ui/card';
@@ -184,7 +183,7 @@ export default function StudentDataView() {
                 <CollapsibleTrigger asChild>
                     <Button variant="outline" className={cn("h-11 px-4 gap-2", isAdvancedSearchOpen && "bg-muted")}>
                         <Filter className="w-4 h-4" />
-                        <span>Filtros</span>
+                        <span className="font-bold uppercase text-[10px] tracking-widest">Filtros</span>
                         <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", isAdvancedSearchOpen && "rotate-180")} />
                     </Button>
                 </CollapsibleTrigger>
@@ -193,13 +192,11 @@ export default function StudentDataView() {
 
           <Collapsible open={isAdvancedSearchOpen}>
             <CollapsibleContent className="animate-in fade-in duration-200">
-                <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 bg-muted/10 border-b">
-                    <div className="space-y-2">
-                        <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Ensino</Label>
+                <div className="p-4 flex flex-wrap items-center gap-3 bg-muted/10 border-b">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Layers className="h-4 w-4 text-primary" />
                         <Select value={filters.ensino || 'all'} onValueChange={(value) => handleFilterChange('ensino', value)}>
-                            <SelectTrigger className="bg-background">
-                            <SelectValue placeholder="Todos" />
-                            </SelectTrigger>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-32"><SelectValue placeholder="Ensino" /></SelectTrigger>
                             <SelectContent>
                             <SelectItem value="all">Todos os ensinos</SelectItem>
                             {uniqueFilterOptions.ensinos.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
@@ -207,12 +204,10 @@ export default function StudentDataView() {
                         </Select>
                     </div>
 
-                    <div className="space-y-2">
-                        <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Série</Label>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <BookOpen className="h-4 w-4 text-primary" />
                         <Select value={filters.serie || 'all'} onValueChange={(value) => handleFilterChange('serie', value)} disabled={!filters.ensino}>
-                            <SelectTrigger className="bg-background">
-                            <SelectValue placeholder="Todas" />
-                            </SelectTrigger>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Série" /></SelectTrigger>
                             <SelectContent>
                             <SelectItem value="all">Todas as séries</SelectItem>
                             {uniqueFilterOptions.series.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
@@ -220,12 +215,10 @@ export default function StudentDataView() {
                         </Select>
                     </div>
 
-                    <div className="space-y-2">
-                        <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Classe</Label>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Users className="h-4 w-4 text-primary" />
                         <Select value={filters.classe || 'all'} onValueChange={(value) => handleFilterChange('classe', value)} disabled={!filters.serie}>
-                            <SelectTrigger className="bg-background">
-                            <SelectValue placeholder="Todas" />
-                            </SelectTrigger>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-20"><SelectValue placeholder="Turma" /></SelectTrigger>
                             <SelectContent>
                             <SelectItem value="all">Todas as classes</SelectItem>
                             {uniqueFilterOptions.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
@@ -233,12 +226,10 @@ export default function StudentDataView() {
                         </Select>
                     </div>
 
-                    <div className="space-y-2">
-                        <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Turno</Label>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Clock className="h-4 w-4 text-primary" />
                         <Select value={filters.turno || 'all'} onValueChange={(value) => handleFilterChange('turno', value)} disabled={!filters.classe}>
-                            <SelectTrigger className="bg-background">
-                            <SelectValue placeholder="Todos" />
-                            </SelectTrigger>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Turno" /></SelectTrigger>
                             <SelectContent>
                             <SelectItem value="all">Todos os turnos</SelectItem>
                             {uniqueFilterOptions.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
@@ -246,25 +237,23 @@ export default function StudentDataView() {
                         </Select>
                     </div>
 
-                    <div className="lg:col-span-4 flex items-center justify-between pt-2">
-                        <div className="flex items-center space-x-3 bg-background px-4 py-2 rounded-full border">
-                            <Switch 
-                                id="nee-filter" 
-                                checked={filters.nee}
-                                onCheckedChange={(checked) => handleFilterChange('nee', checked)}
-                            />
-                            <Label htmlFor="nee-filter" className="text-sm font-medium cursor-pointer">
-                                Apenas alunos com NEE
-                            </Label>
-                        </div>
-                        
-                        {isAnyFilterActive && (
-                            <Button variant="ghost" size="sm" onClick={clearFilters} className="text-destructive hover:text-destructive hover:bg-destructive/5 rounded-full">
-                                <X className="w-4 h-4 mr-2" />
-                                Limpar Todos
-                            </Button>
-                        )}
+                    <div className="flex items-center space-x-3 px-4 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <ShieldAlert className="h-4 w-4 text-primary" />
+                        <span className="text-[11px] font-black uppercase">NEE</span>
+                        <Switch 
+                            id="nee-filter" 
+                            checked={filters.nee}
+                            onCheckedChange={(checked) => handleFilterChange('nee', checked)}
+                            className="scale-75"
+                        />
                     </div>
+                    
+                    {isAnyFilterActive && (
+                        <Button variant="ghost" size="sm" onClick={clearFilters} className="text-destructive h-8 px-3 ml-auto text-[10px] font-black uppercase tracking-widest hover:bg-destructive/5">
+                            <X className="w-3.5 h-3.5 mr-1.5" />
+                            Limpar
+                        </Button>
+                    )}
                 </div>
             </CollapsibleContent>
           </Collapsible>

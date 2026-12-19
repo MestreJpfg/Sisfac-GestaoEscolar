@@ -9,7 +9,7 @@ import { Input } from './ui/input';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { X, Search, Loader2, Filter, ChevronDown } from 'lucide-react';
+import { X, Search, Loader2, Filter, ChevronDown, Briefcase, Activity } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-debounce';
 import ServidorTable from './servidor-table';
 import type { SortConfig } from './servidor-table';
@@ -149,7 +149,7 @@ export default function ServidorDataView() {
 
   return (
     <div className="space-y-6">
-       <Card className="border-primary/10 shadow-sm">
+       <Card className="border-primary/10 shadow-sm overflow-hidden">
         <CardContent className="p-0">
           <div className="p-4 bg-muted/30 border-b flex flex-col sm:flex-row gap-4 items-center">
             <div className="relative flex-grow group">
@@ -165,7 +165,7 @@ export default function ServidorDataView() {
                 <CollapsibleTrigger asChild>
                     <Button variant="outline" className={cn("h-11 px-4 gap-2", isAdvancedSearchOpen && "bg-muted")}>
                         <Filter className="w-4 h-4" />
-                        <span>Filtros</span>
+                        <span className="font-bold uppercase text-[10px] tracking-widest">Filtros</span>
                         <ChevronDown className={cn("h-4 w-4 transition-transform", isAdvancedSearchOpen && "rotate-180")} />
                     </Button>
                 </CollapsibleTrigger>
@@ -173,29 +173,38 @@ export default function ServidorDataView() {
           </div>
 
           <Collapsible open={isAdvancedSearchOpen}>
-            <CollapsibleContent className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 bg-muted/10 border-b animate-in fade-in duration-200">
-                <div className="space-y-1.5">
-                    <Label className="text-[10px] uppercase font-bold text-muted-foreground">Cargo / Função</Label>
-                    <Select value={filters.cargo} onValueChange={v => setFilters({...filters, cargo: v})}>
-                        <SelectTrigger className="bg-background"><SelectValue placeholder="Todos os cargos" /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todos os Cargos</SelectItem>
-                            {uniqueCargos.map(cargo => <SelectItem key={cargo} value={cargo}>{cargo}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="space-y-1.5">
-                    <Label className="text-[10px] uppercase font-bold text-muted-foreground">Situação</Label>
-                    <Select value={filters.status} onValueChange={v => setFilters({...filters, status: v})}>
-                        <SelectTrigger className="bg-background"><SelectValue placeholder="Todos os status" /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todas as Situações</SelectItem>
-                            <SelectItem value="Ativo">Ativo</SelectItem>
-                            <SelectItem value="Inativo">Inativo</SelectItem>
-                            <SelectItem value="Férias">Férias</SelectItem>
-                            <SelectItem value="Licença">Licença</SelectItem>
-                        </SelectContent>
-                    </Select>
+            <CollapsibleContent className="animate-in fade-in duration-200">
+                <div className="p-4 flex flex-wrap items-center gap-3 bg-muted/10 border-b">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Briefcase className="h-4 w-4 text-primary" />
+                        <Select value={filters.cargo} onValueChange={v => setFilters({...filters, cargo: v})}>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-48"><SelectValue placeholder="Cargo / Função" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todos os Cargos</SelectItem>
+                                {uniqueCargos.map(cargo => <SelectItem key={cargo} value={cargo}>{cargo}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Activity className="h-4 w-4 text-primary" />
+                        <Select value={filters.status} onValueChange={v => setFilters({...filters, status: v})}>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-32"><SelectValue placeholder="Situação" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todas as Situações</SelectItem>
+                                <SelectItem value="Ativo">Ativo</SelectItem>
+                                <SelectItem value="Inativo">Inativo</SelectItem>
+                                <SelectItem value="Férias">Férias</SelectItem>
+                                <SelectItem value="Licença">Licença</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    {(searchTerm || filters.status !== 'all' || filters.cargo !== 'all') && (
+                        <Button variant="ghost" size="sm" onClick={clearSearch} className="text-destructive h-8 px-3 ml-auto text-[10px] font-black uppercase tracking-widest hover:bg-destructive/5">
+                            <X className="w-3.5 h-3.5 mr-1.5" />
+                            Limpar
+                        </Button>
+                    )}
                 </div>
             </CollapsibleContent>
           </Collapsible>
@@ -206,17 +215,12 @@ export default function ServidorDataView() {
          <div className="text-sm font-semibold text-muted-foreground uppercase tracking-widest">
             {isLoading ? 'A sincronizar...' : `Equipa: ${filteredAndSortedServidores.length} Colaboradores`}
          </div>
-         {(searchTerm || filters.status !== 'all' || filters.cargo !== 'all') && (
-            <Button variant="ghost" size="sm" onClick={clearSearch} className="text-destructive h-7 text-[10px] font-bold uppercase">
-                Limpar Filtros
-            </Button>
-         )}
       </div>
 
         {isLoading ? (
             <div className="flex flex-col items-center justify-center h-64 rounded-lg border-2 border-dashed border-border bg-card/50">
-                <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                <p className="mt-4 text-sm text-muted-foreground font-medium">A carregar registos de RH...</p>
+                <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
+                <p className="mt-4 text-[10px] font-black uppercase tracking-widest text-muted-foreground">A carregar registos de RH...</p>
             </div>
         ) : (
             <ServidorTable 

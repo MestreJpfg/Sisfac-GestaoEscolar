@@ -1,11 +1,10 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { useFirestore } from '@/firebase';
 import { collection, getDocs, query, doc, deleteDoc } from 'firebase/firestore';
 import StudentTable from './student-table';
-import { Filter, X, ChevronDown, Loader2 } from 'lucide-react';
+import { Filter, X, ChevronDown, Loader2, Search, Layers, BookOpen, Activity } from 'lucide-react';
 import StudentDetailSheet from './student-detail-sheet';
 import { Input } from './ui/input';
 import { Card, CardContent } from './ui/card';
@@ -107,49 +106,83 @@ export default function ExStudentDataView() {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardContent className="p-4 space-y-4">
-          <Input
-            placeholder="Buscar ex-aluno por nome..."
-            value={filters.nome}
-            onChange={(e) => setFilters({...filters, nome: e.target.value})}
-          />
-          <Collapsible open={isAdvancedSearchOpen} onOpenChange={setIsAdvancedSearchOpen}>
-            <CollapsibleTrigger asChild>
-              <Button variant="ghost" className="w-full justify-start px-0 text-sm font-semibold text-primary">
-                <Filter className="w-4 h-4 mr-2" /> Filtros de Histórico
-                <ChevronDown className={cn("ml-auto h-4 w-4 transition-transform", isAdvancedSearchOpen && "rotate-180")} />
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Select value={filters.ensino} onValueChange={v => setFilters({...filters, ensino: v === 'all' ? '' : v})}>
-                <SelectTrigger><SelectValue placeholder="Ensino..." /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos</SelectItem>
-                  {uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={filters.serie} onValueChange={v => setFilters({...filters, serie: v === 'all' ? '' : v})}>
-                <SelectTrigger><SelectValue placeholder="Série..." /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todas</SelectItem>
-                  {uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={filters.status} onValueChange={v => setFilters({...filters, status: v === 'all' ? '' : v})}>
-                <SelectTrigger><SelectValue placeholder="Status..." /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos os Status</SelectItem>
-                  {uniqueFilterOptions.statuses.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                </SelectContent>
-              </Select>
+      <Card className="border-primary/10 shadow-sm overflow-hidden">
+        <CardContent className="p-0">
+          <div className="p-4 bg-muted/30 border-b flex flex-col sm:flex-row gap-4 items-center">
+            <div className="relative flex-1 group">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                <Input
+                    placeholder="Pesquisar ex-aluno por nome..."
+                    value={filters.nome}
+                    onChange={(e) => setFilters({...filters, nome: e.target.value})}
+                    className="pl-10 h-11 bg-background"
+                />
+            </div>
+            
+            <Collapsible open={isAdvancedSearchOpen} onOpenChange={setIsAdvancedSearchOpen}>
+                <CollapsibleTrigger asChild>
+                    <Button variant="outline" className={cn("h-11 px-4 gap-2", isAdvancedSearchOpen && "bg-muted")}>
+                        <Filter className="w-4 h-4" />
+                        <span className="font-bold uppercase text-[10px] tracking-widest">Filtros</span>
+                        <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", isAdvancedSearchOpen && "rotate-180")} />
+                    </Button>
+                </CollapsibleTrigger>
+            </Collapsible>
+          </div>
+
+          <Collapsible open={isAdvancedSearchOpen}>
+            <CollapsibleContent className="animate-in fade-in duration-200">
+                <div className="p-4 flex flex-wrap items-center gap-3 bg-muted/10 border-b">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Layers className="h-4 w-4 text-primary" />
+                        <Select value={filters.ensino} onValueChange={v => setFilters({...filters, ensino: v === 'all' ? '' : v})}>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-32"><SelectValue placeholder="Ensino" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todos</SelectItem>
+                                {uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <BookOpen className="h-4 w-4 text-primary" />
+                        <Select value={filters.serie} onValueChange={v => setFilters({...filters, serie: v === 'all' ? '' : v})}>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Série" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todas</SelectItem>
+                                {uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Activity className="h-4 w-4 text-primary" />
+                        <Select value={filters.status} onValueChange={v => setFilters({...filters, status: v === 'all' ? '' : v})}>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-36"><SelectValue placeholder="Situação" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todos os Status</SelectItem>
+                                {uniqueFilterOptions.statuses.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    
+                    {(filters.ensino || filters.serie || filters.status) && (
+                        <Button variant="ghost" size="sm" onClick={() => setFilters({ nome: '', ensino: '', serie: '', status: '' })} className="text-destructive h-8 px-3 ml-auto text-[10px] font-black uppercase tracking-widest hover:bg-destructive/5">
+                            <X className="w-3.5 h-3.5 mr-1.5" />
+                            Limpar
+                        </Button>
+                    )}
+                </div>
             </CollapsibleContent>
           </Collapsible>
         </CardContent>
       </Card>
 
       {isLoading ? (
-        <div className="flex justify-center py-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>
+        <div className="flex flex-col items-center justify-center py-20">
+            <Loader2 className="animate-spin h-10 w-10 text-primary opacity-20" />
+            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mt-4">A sincronizar ex-alunos...</p>
+        </div>
       ) : (
         <StudentTable
           students={filteredStudents}
@@ -170,7 +203,6 @@ export default function ExStudentDataView() {
           onClose={() => setSelectedStudent(null)}
           onUpdate={(updated) => {
             if (updated === null) {
-              // Sinal de exclusão permanente vindo da Sheet
               setAllExStudents(prev => prev.filter(s => s.id !== selectedStudent.id));
             } else {
               setAllExStudents(prev => prev.map(s => s.id === updated.id ? updated : s));

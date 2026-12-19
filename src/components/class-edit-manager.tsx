@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, Search, UserMinus, ArrowRightLeft, Users, CheckCircle2, AlertCircle, Info } from 'lucide-react';
+import { Loader2, Search, UserMinus, ArrowRightLeft, Users, CheckCircle2, AlertCircle, Info, Layers, BookOpen, Clock, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -135,51 +135,51 @@ export default function ClassEditManager() {
 
     return (
         <div className="space-y-6">
-            <Card className="border-primary/10 shadow-sm">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Search className="h-5 w-5 text-primary" />
-                        Seleção de Turma para Edição
-                    </CardTitle>
-                    <CardDescription>Escolha a turma para listar os alunos e realizar remanejamentos ou transferências.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Segmento</Label>
-                            <Select value={filters.ensino} onValueChange={v => setFilters({ ...filters, ensino: v, serie: '', classe: '', turno: '' })}>
-                                <SelectTrigger className="bg-background"><SelectValue placeholder="Ensino..." /></SelectTrigger>
-                                <SelectContent>{uniqueOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Série</Label>
-                            <Select value={filters.serie} onValueChange={v => setFilters({ ...filters, serie: v, classe: '', turno: '' })} disabled={!filters.ensino}>
-                                <SelectTrigger className="bg-background"><SelectValue placeholder="Série..." /></SelectTrigger>
-                                <SelectContent>{uniqueOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Classe</Label>
-                            <Select value={filters.classe} onValueChange={v => setFilters({ ...filters, classe: v, turno: '' })} disabled={!filters.serie}>
-                                <SelectTrigger className="bg-background"><SelectValue placeholder="Classe..." /></SelectTrigger>
-                                <SelectContent>{uniqueOptions.classes.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Turno</Label>
-                            <Select value={filters.turno} onValueChange={v => setFilters({ ...filters, turno: v })} disabled={!filters.classe}>
-                                <SelectTrigger className="bg-background"><SelectValue placeholder="Turno..." /></SelectTrigger>
-                                <SelectContent>{uniqueOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                            </Select>
-                        </div>
+            <Card className="border-primary/10 shadow-none bg-muted/20">
+                <CardContent className="p-3 flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Layers className="h-4 w-4 text-primary" />
+                        <Select value={filters.ensino} onValueChange={v => setFilters({ ...filters, ensino: v, serie: '', classe: '', turno: '' })}>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-32"><SelectValue placeholder="Ensino" /></SelectTrigger>
+                            <SelectContent>{uniqueOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                        </Select>
                     </div>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <BookOpen className="h-4 w-4 text-primary" />
+                        <Select value={filters.serie} onValueChange={v => setFilters({ ...filters, serie: v, classe: '', turno: '' })} disabled={!filters.ensino}>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Série" /></SelectTrigger>
+                            <SelectContent>{uniqueOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Users className="h-4 w-4 text-primary" />
+                        <Select value={filters.classe} onValueChange={v => setFilters({ ...filters, classe: v, turno: '' })} disabled={!filters.serie}>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-20"><SelectValue placeholder="Turma" /></SelectTrigger>
+                            <SelectContent>{uniqueOptions.classes.map(o => <SelectItem key={o} value={o}>TURMA {o}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                        <Clock className="h-4 w-4 text-primary" />
+                        <Select value={filters.turno} onValueChange={v => setFilters({ ...filters, turno: v })} disabled={!filters.classe}>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Turno" /></SelectTrigger>
+                            <SelectContent>{uniqueOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+
+                    {(filters.ensino || filters.serie || filters.classe || filters.turno) && (
+                        <Button variant="ghost" size="icon" onClick={() => setFilters({ ensino: '', serie: '', classe: '', turno: '' })} className="h-9 w-9 text-destructive ml-auto">
+                            <X className="h-4 w-4" />
+                        </Button>
+                    )}
                 </CardContent>
             </Card>
 
             {isClassSelected ? (
                 isLoadingData ? (
-                    <div className="flex justify-center py-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>
+                    <div className="flex flex-col items-center justify-center py-20">
+                        <Loader2 className="animate-spin h-10 w-10 text-primary opacity-20" />
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mt-4">A sincronizar turma...</p>
+                    </div>
                 ) : studentsInClass.length > 0 ? (
                     <Card className="animate-in fade-in slide-in-from-bottom-2 border-primary/10 shadow-md">
                         <CardHeader className="flex flex-row items-center justify-between bg-muted/10 border-b">
