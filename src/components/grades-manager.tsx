@@ -121,10 +121,8 @@ export default function GradesManager() {
         if (!boletimNotas || !searchName) return null;
         const normalizedSearch = normalizeAcademicString(searchName);
         
-        // Tenta encontrar por chave normalizada exata
         if (boletimNotas[normalizedSearch]) return normalizedSearch;
         
-        // Tenta encontrar por comparação de strings normalizadas em todas as chaves
         return Object.keys(boletimNotas).find(key => normalizeAcademicString(key) === normalizedSearch) || normalizedSearch;
     };
 
@@ -203,7 +201,6 @@ export default function GradesManager() {
                 const sGrades = grades[studentId];
                 if (!sGrades) continue;
 
-                // Buscar dados mais recentes para não sobrescrever boletins de outros anos ou disciplinas
                 const sSnap = await getDoc(studentRef);
                 const sData = sSnap.exists() ? sSnap.data() : {};
                 const currentBoletim = JSON.parse(JSON.stringify(sData.boletim || {}));
@@ -211,7 +208,6 @@ export default function GradesManager() {
                 if (!currentBoletim[selectedYear]) currentBoletim[selectedYear] = { info: {}, notas: {} };
                 if (!currentBoletim[selectedYear].notas) currentBoletim[selectedYear].notas = {};
                 
-                // Manter a chave que já existe ou usar a nova normalizada
                 const targetKey = findDisciplineKeyInBoletim(currentBoletim[selectedYear].notas, selectedDiscipline) || normDiscKey;
                 
                 const avg = calculateSubjectAverage(sGrades);
@@ -232,7 +228,6 @@ export default function GradesManager() {
 
     return (
         <div className="space-y-6">
-            {/* Barra de Filtros Compacta */}
             <Card className="border-primary/10 shadow-none bg-muted/20">
                 <CardContent className="p-3 flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
@@ -301,7 +296,6 @@ export default function GradesManager() {
                     </div>
                 ) : (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
-                        {/* Indicadores de Desempenho da Disciplina */}
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                             <StatCard icon={TrendingUp} label="Média da Disciplina" value={stats?.avgGlobal.toFixed(1).replace('.', ',') || '0,0'} color="text-primary" />
                             <StatCard icon={UserCheck} label="Aprovados" value={stats?.approved || 0} color="text-green-600" />
@@ -309,7 +303,6 @@ export default function GradesManager() {
                             <StatCard icon={GraduationCap} label="Taxa de Êxito" value={stats ? `${stats.successRate.toFixed(1)}%` : '0%'} color="text-blue-600" />
                         </div>
 
-                        {/* Tabela de Lançamento e Análise */}
                         <Card className="border-primary/10 overflow-hidden shadow-md">
                             <CardHeader className="bg-muted/30 border-b py-3 flex flex-row items-center justify-between">
                                 <div className="space-y-0.5">
@@ -357,12 +350,12 @@ export default function GradesManager() {
                                                             <TableCell key={etapa} className="p-1">
                                                                 <Input
                                                                     type="text"
-                                                                    value={sGrades?.[etapa] === null || sGrades?.[etapa] === undefined ? '' : String(sGrades[etapa]).replace('.', ',')}
+                                                                    value={(sGrades?.[etapa] === null || sGrades?.[etapa] === undefined) ? '' : String(sGrades[etapa]).replace('.', ',')}
                                                                     onChange={(e) => handleGradeChange(student.id, etapa, e.target.value)}
                                                                     placeholder="-"
                                                                     className={cn(
                                                                         "w-14 h-8 mx-auto text-center font-black text-[11px] p-0 border-none transition-all",
-                                                                        sGrades?.[etapa] !== null && sGrades![etapa]! < 6.0 ? "text-destructive bg-destructive/5" : "text-foreground bg-muted/30",
+                                                                        (sGrades?.[etapa] !== null && sGrades?.[etapa] !== undefined && sGrades[etapa]! < 6.0) ? "text-destructive bg-destructive/5" : "text-foreground bg-muted/30",
                                                                         "focus:ring-2 focus:ring-primary focus:bg-background"
                                                                     )}
                                                                 />
