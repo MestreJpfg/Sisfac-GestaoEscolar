@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useFirestore } from '@/firebase';
 import { collection, query, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Award, Download, Trophy, Medal, Search, Filter, TrendingUp, FileStack, Printer, CheckCircle2, Star, Files } from 'lucide-react';
+import { Loader2, Award, Download, Trophy, Medal, Search, Filter, TrendingUp, FileStack, Printer, CheckCircle2, Star, Files, BookOpen, Users, Clock, Layers, X } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -708,43 +708,44 @@ export default function StudentRankingView() {
                 </TabsList>
                 
                 <TabsContent value="fund1" className="space-y-6">
-                    <Card className="border-primary/5 shadow-none bg-muted/10">
-                        <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-                            <div className="space-y-1.5">
-                                <label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Filtrar por Série</label>
-                                <Select value={filtersFund1.serie} onValueChange={v => setFiltersFund1({ serie: v, classe: 'all', turno: 'all' })}>
-                                    <SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Série..." /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">Todas as Séries</SelectItem>
-                                        {filterOptionsFund1.series.map(serie => <SelectItem key={serie} value={serie}>{serie}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-1.5">
-                                <label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Filtrar por Turma</label>
-                                <Select value={filtersFund1.classe} onValueChange={v => setFiltersFund1(f => ({...f, classe: v, turno: 'all'}))} disabled={filtersFund1.serie === 'all'}>
-                                    <SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Turma..." /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">Todas as Turmas</SelectItem>
-                                        {filterOptionsFund1.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-1.5">
-                                <label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Filtrar por Turno</label>
-                                <Select value={filtersFund1.turno} onValueChange={v => setFiltersFund1(f => ({...f, turno: v}))} disabled={filtersFund1.classe === 'all'}>
-                                    <SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Turno..." /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">Todos os Turnos</SelectItem>
-                                         {filterOptionsFund1.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <Button variant="ghost" onClick={() => setFiltersFund1({ serie: 'all', classe: 'all', turno: 'all' })} className="h-10 text-[9px] font-black uppercase">
-                                <Medal className="h-4 w-4 mr-2" /> Redefinir Ranking
+                    <div className="flex flex-wrap items-center gap-3 bg-muted/20 p-3 rounded-xl border mb-6">
+                        <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                            <BookOpen className="h-4 w-4 text-primary" />
+                            <Select value={filtersFund1.serie} onValueChange={v => setFiltersFund1({ serie: v, classe: 'all', turno: 'all' })}>
+                                <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-32"><SelectValue placeholder="Série" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Todas as Séries</SelectItem>
+                                    {filterOptionsFund1.series.map(serie => <SelectItem key={serie} value={serie}>{serie}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                            <Users className="h-4 w-4 text-primary" />
+                            <Select value={filtersFund1.classe} onValueChange={v => setFiltersFund1(f => ({...f, classe: v, turno: 'all'}))} disabled={filtersFund1.serie === 'all'}>
+                                <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-20"><SelectValue placeholder="Turma" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Todas</SelectItem>
+                                    {filterOptionsFund1.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                            <Clock className="h-4 w-4 text-primary" />
+                            <Select value={filtersFund1.turno} onValueChange={v => setFiltersFund1(f => ({...f, turno: v}))} disabled={filtersFund1.classe === 'all'}>
+                                <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Turno" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Todos os Turnos</SelectItem>
+                                     {filterOptionsFund1.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        {(filtersFund1.serie !== 'all' || filtersFund1.classe !== 'all' || filtersFund1.turno !== 'all') && (
+                            <Button variant="ghost" size="icon" onClick={() => setFiltersFund1({ serie: 'all', classe: 'all', turno: 'all' })} className="h-9 w-9 text-destructive ml-auto">
+                                <X className="h-4 w-4" />
                             </Button>
-                        </CardContent>
-                    </Card>
+                        )}
+                    </div>
+                    
                     <RankingTable 
                         title="Ranking Fundamental I (3º ao 5º Ano)" 
                         students={filteredFund1} 
@@ -755,43 +756,44 @@ export default function StudentRankingView() {
                 </TabsContent>
 
                 <TabsContent value="fund2" className="space-y-6">
-                    <Card className="border-primary/5 shadow-none bg-muted/10">
-                        <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-                            <div className="space-y-1.5">
-                                <label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Filtrar por Série</label>
-                                <Select value={filtersFund2.serie} onValueChange={v => setFiltersFund2({ serie: v, classe: 'all', turno: 'all' })}>
-                                    <SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Série..." /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">Todas as Séries</SelectItem>
-                                        {filterOptionsFund2.series.map(serie => <SelectItem key={serie} value={serie}>{serie}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                             <div className="space-y-1.5">
-                                <label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Filtrar por Turma</label>
-                                <Select value={filtersFund2.classe} onValueChange={v => setFiltersFund2(f => ({...f, classe: v, turno: 'all'}))} disabled={filtersFund2.serie === 'all'}>
-                                    <SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Turma..." /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">Todas as Turmas</SelectItem>
-                                        {filterOptionsFund2.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-1.5">
-                                <label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Filtrar por Turno</label>
-                                <Select value={filtersFund2.turno} onValueChange={v => setFiltersFund2(f => ({...f, turno: v}))} disabled={filtersFund2.classe === 'all'}>
-                                    <SelectTrigger className="h-10 bg-background"><SelectValue placeholder="Turno..." /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">Todos os Turnos</SelectItem>
-                                         {filterOptionsFund2.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <Button variant="ghost" onClick={() => setFiltersFund2({ serie: 'all', classe: 'all', turno: 'all' })} className="h-10 text-[9px] font-black uppercase">
-                                <Medal className="h-4 w-4 mr-2" /> Redefinir Ranking
+                    <div className="flex flex-wrap items-center gap-3 bg-muted/20 p-3 rounded-xl border mb-6">
+                        <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                            <BookOpen className="h-4 w-4 text-primary" />
+                            <Select value={filtersFund2.serie} onValueChange={v => setFiltersFund2({ serie: v, classe: 'all', turno: 'all' })}>
+                                <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-32"><SelectValue placeholder="Série" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Todas as Séries</SelectItem>
+                                    {filterOptionsFund2.series.map(serie => <SelectItem key={serie} value={serie}>{serie}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                         <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                            <Users className="h-4 w-4 text-primary" />
+                            <Select value={filtersFund2.classe} onValueChange={v => setFiltersFund2(f => ({...f, classe: v, turno: 'all'}))} disabled={filtersFund2.serie === 'all'}>
+                                <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-20"><SelectValue placeholder="Turma" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Todas</SelectItem>
+                                    {filterOptionsFund2.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                            <Clock className="h-4 w-4 text-primary" />
+                            <Select value={filtersFund2.turno} onValueChange={v => setFiltersFund2(f => ({...f, turno: v}))} disabled={filtersFund2.classe === 'all'}>
+                                <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Turno" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Todos os Turnos</SelectItem>
+                                     {filterOptionsFund2.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        {(filtersFund2.serie !== 'all' || filtersFund2.classe !== 'all' || filtersFund2.turno !== 'all') && (
+                            <Button variant="ghost" size="icon" onClick={() => setFiltersFund2({ serie: 'all', classe: 'all', turno: 'all' })} className="h-9 w-9 text-destructive ml-auto">
+                                <X className="h-4 w-4" />
                             </Button>
-                        </CardContent>
-                    </Card>
+                        )}
+                    </div>
+                    
                     <RankingTable 
                         title="Ranking Fundamental II (6º ao 9º Ano)" 
                         students={filteredFund2} 

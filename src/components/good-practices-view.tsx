@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, FileStack, Layers, Users, Eraser, AlertTriangle, Baby, CheckCircle2, Clock } from 'lucide-react';
+import { Star, Search, UserPlus, Trash2, Printer, Loader2, Award, FileStack, Layers, Users, Eraser, AlertTriangle, Baby, CheckCircle2, Clock, BookOpen, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Label } from './ui/label';
@@ -446,42 +446,39 @@ export default function GoodPracticesView() {
                 </CardContent>
             </Card>
 
-            <Card className="border-primary/10 shadow-none bg-muted/10">
-                <CardContent className="p-6 flex flex-col items-center gap-6">
-                    <div className="text-center space-y-1">
-                        <h3 className="text-lg font-black uppercase tracking-tight flex items-center justify-center gap-2 text-primary"><Star className="h-5 w-5 fill-current" />Seleção de Mérito por Turma</h3>
-                        <p className="text-xs text-muted-foreground font-medium uppercase">Cada turma ativa pode ter até 3 alunos destaque por ciclo letivo.</p>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Série</Label>
-                            <Select value={selectedSerie} onValueChange={(v) => { setSelectedSerie(v); setSelectedClasse(''); setSelectedTurno(''); }}>
-                                <SelectTrigger className="h-11 bg-background border-primary/20"><SelectValue placeholder="Escolha..." /></SelectTrigger>
-                                <SelectContent>{filterOptions.series.map(o => (<SelectItem key={o} value={o} className={getSerieStatus(o)}>{o}</SelectItem>))}</SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Turma</Label>
-                            <Select value={selectedClasse} onValueChange={(v) => { setSelectedClasse(v); setSelectedTurno(''); }} disabled={!selectedSerie}>
-                                <SelectTrigger className="h-11 bg-background border-primary/20"><SelectValue placeholder="Escolha..." /></SelectTrigger>
-                                <SelectContent>{filterOptions.classes.map(o => (<SelectItem key={o} value={o} className={getClasseStatus(selectedSerie, o)}>TURMA {o}</SelectItem>))}</SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Turno</Label>
-                            <Select value={selectedTurno} onValueChange={setSelectedTurno} disabled={!selectedClasse}>
-                                <SelectTrigger className="h-11 bg-background border-primary/20"><SelectValue placeholder="Escolha..." /></SelectTrigger>
-                                <SelectContent>{filterOptions.turnos.map(o => (<SelectItem key={o} value={o} className={getTurnoStatus(selectedSerie, selectedClasse, o)}>{o}</SelectItem>))}</SelectContent>
-                            </Select>
-                        </div>
-                    </div>
-                    {isClassSelected && savedSelections.length > 0 && (
-                        <Button variant="secondary" className="w-full h-11 font-black uppercase text-[10px] gap-2 shadow-sm" disabled={!!isGenerating} onClick={() => generateBatchPDF(savedSelections, `Certificados_${selectedSerie}_${selectedClasse}`)}>
-                            <Printer className="h-4 w-4" /> Imprimir 3 Destaques desta Turma ({selectedSemester}º Semestre)
-                        </Button>
-                    )}
-                </CardContent>
-            </Card>
+            <div className="flex flex-wrap items-center gap-3 bg-muted/20 p-3 rounded-xl border">
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                    <BookOpen className="h-4 w-4 text-primary" />
+                    <Select value={selectedSerie} onValueChange={(v) => { setSelectedSerie(v); setSelectedClasse(''); setSelectedTurno(''); }}>
+                        <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-32"><SelectValue placeholder="Série" /></SelectTrigger>
+                        <SelectContent>{filterOptions.series.map(o => (<SelectItem key={o} value={o} className={getSerieStatus(o)}>{o}</SelectItem>))}</SelectContent>
+                    </Select>
+                </div>
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                    <Users className="h-4 w-4 text-primary" />
+                    <Select value={selectedClasse} onValueChange={(v) => { setSelectedClasse(v); setSelectedTurno(''); }} disabled={!selectedSerie}>
+                        <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-20"><SelectValue placeholder="Turma" /></SelectTrigger>
+                        <SelectContent>{filterOptions.classes.map(o => (<SelectItem key={o} value={o} className={getClasseStatus(selectedSerie, o)}>TURMA {o}</SelectItem>))}</SelectContent>
+                    </Select>
+                </div>
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                    <Clock className="h-4 w-4 text-primary" />
+                    <Select value={selectedTurno} onValueChange={setSelectedTurno} disabled={!selectedClasse}>
+                        <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Turno" /></SelectTrigger>
+                        <SelectContent>{filterOptions.turnos.map(o => (<SelectItem key={o} value={o} className={getTurnoStatus(selectedSerie, selectedClasse, o)}>{o}</SelectItem>))}</SelectContent>
+                    </Select>
+                </div>
+                {isClassSelected && savedSelections.length > 0 && (
+                    <Button variant="secondary" className="h-9 px-6 font-black uppercase text-[10px] gap-2 shadow-sm ml-auto" disabled={!!isGenerating} onClick={() => generateBatchPDF(savedSelections, `Certificados_${selectedSerie}_${selectedClasse}`)}>
+                        <Printer className="h-4 w-4" /> Imprimir 3 Destaques ({selectedSemester}º Sem.)
+                    </Button>
+                )}
+                {(selectedSerie || selectedClasse || selectedTurno) && (
+                    <Button variant="ghost" size="icon" onClick={() => { setSelectedSerie(''); setSelectedClasse(''); setSelectedTurno(''); }} className="h-9 w-9 text-destructive ml-auto">
+                        <X className="h-4 w-4" />
+                    </Button>
+                )}
+            </div>
 
             {isClassSelected ? (
                 isLoading ? (
