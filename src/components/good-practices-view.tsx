@@ -395,7 +395,7 @@ export default function GoodPracticesView() {
     const isClassSelected = selectedSerie && selectedClasse && selectedTurno;
 
     return (
-        <div className="space-y-8 max-w-5xl mx-auto">
+        <div className="space-y-8 mt-10">
             <Card className="border-primary/20 bg-primary/5 shadow-sm">
                 <CardHeader className="pb-3">
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">

@@ -1,5 +1,4 @@
-
-"use client";
+'use client';
 
 import { useState, useMemo } from "react";
 import jsPDF from "jspdf";
@@ -26,7 +25,7 @@ import {
   Share2, Pencil, Printer, MapPin, BookCheck, Award, 
   GraduationCap, UserMinus, UserCheck, AlertCircle, 
   Clock9, Info, ShieldAlert, Trash2, ChevronRight,
-  MoreVertical
+  MoreVertical, Download
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
@@ -308,7 +307,7 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
     bodyParagraphs.forEach(para => {
         const splitLines = doc.splitTextToSize(para, contentWidth);
         doc.text(splitLines, margin, currentY, { align: 'justify', maxWidth: contentWidth });
-        currentY += (splitLines.length * 7) + 10; // 7mm per line + 10mm gap
+        currentY += (splitLines.length * 7) + 10; 
     });
 
     doc.text(`Fortaleza, ${formattedDate}.`, pageWidth / 2, currentY + 15, { align: 'center' });
