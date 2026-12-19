@@ -48,6 +48,20 @@ const drawOfficialFooter = (doc: jsPDF) => {
     doc.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', margin + 22, footerY + 5);
 };
 
+const getDisciplineAbbreviation = (key: string) => {
+    const n = key.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, '');
+    if (n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp') return "POR";
+    if (n.includes('religioso') || n === 'rel' || n === 'er' || n === 'ensrel') return "REL";
+    if (n === 'matematica' || n === 'mat') return "MAT";
+    if (n === 'ciencias' || n === 'cien') return "CIE";
+    if (n === 'geografia' || n === 'geo') return "GEO";
+    if (n === 'historia' || n === 'his') return "HIS";
+    if (n === 'ingles' || n === 'ing') return "ING";
+    if (n.includes('fisica') || n === 'edf') return "EDF";
+    if (n.includes('arte')) return "ART";
+    return key.substring(0, 3).toUpperCase();
+};
+
 export default function GradesManager() {
     const firestore = useFirestore();
     const { toast } = useToast();
@@ -286,7 +300,6 @@ export default function GradesManager() {
         const timestamp = format(new Date(), "dd/MM/yyyy HH:mm", { locale: ptBR });
         const title = `LISTA DE ALUNOS EM RECUPERAÇÃO - ${selectedYear}`;
         
-        // Agrupar por Turma
         const recoveryDataByClass: Record<string, any[]> = {};
         
         studentsInView.forEach(student => {
@@ -300,7 +313,7 @@ export default function GradesManager() {
                 if (!n || ['aluno', 'nome', 'rm', 'matricula'].includes(key.toLowerCase())) return;
                 const m = calculateSubjectAverage(n);
                 if (m !== null && m < 6.0) {
-                    const cleanName = key.replace(/_/g, ' ').toUpperCase();
+                    const cleanName = getDisciplineAbbreviation(key);
                     failingSubjects.push(cleanName);
                     failingAverages.push(m.toFixed(1).replace('.', ','));
                 }
@@ -312,7 +325,7 @@ export default function GradesManager() {
                 
                 recoveryDataByClass[classKey].push([
                     student.nome.toUpperCase(),
-                    failingSubjects.join('\n'),
+                    failingSubjects.join(' • '),
                     failingAverages.join('\n')
                 ]);
             }
@@ -344,7 +357,6 @@ export default function GradesManager() {
         classKeys.forEach((classKey, idx) => {
             const rows = recoveryDataByClass[classKey];
             
-            // Verificar espaço na página
             if (currentY > 250) {
                 drawOfficialFooter(doc);
                 doc.addPage();
@@ -360,14 +372,14 @@ export default function GradesManager() {
 
             autoTable(doc, {
                 startY: currentY,
-                head: [['NOME DO ESTUDANTE', 'COMPONENTE(S) PENDENTE(S)', 'MÉDIA']],
+                head: [['NOME DO ESTUDANTE', 'COMPONENTE(S) PENDENTE(S)', 'MÉDIAS']],
                 body: rows,
                 theme: 'grid',
                 headStyles: { fillColor: [198, 40, 40], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
                 styles: { fontSize: 7, cellPadding: 2, valign: 'middle' },
                 columnStyles: {
                     0: { fontStyle: 'bold', cellWidth: 'auto' },
-                    1: { cellWidth: 60 },
+                    1: { cellWidth: 70 },
                     2: { halign: 'center', cellWidth: 20 }
                 },
                 margin: { left: 14, right: 14 },
@@ -542,7 +554,7 @@ export default function GradesManager() {
                                                                     <div className="flex flex-wrap justify-center gap-1">
                                                                         {failingSubjects.map(([k]) => (
                                                                             <Badge key={k} variant="outline" className="text-[8px] border-destructive text-destructive font-black uppercase px-1 h-4">
-                                                                                {k.substring(0, 3)}
+                                                                                {getDisciplineAbbreviation(k)}
                                                                             </Badge>
                                                                         ))}
                                                                     </div>
