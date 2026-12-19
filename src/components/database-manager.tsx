@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -11,11 +12,12 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from './ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Loader2, Upload, NotebookText, HardDriveDownload, Trash2, Users, Shield, Sparkles, RefreshCcw, Database, ShieldAlert, GraduationCap, UserCog } from 'lucide-react';
+import { Loader2, Upload, NotebookText, HardDriveDownload, Trash2, Users, Shield, Sparkles, RefreshCcw, Database, ShieldAlert, GraduationCap, UserCog, UserMinus } from 'lucide-react';
 import UserManager from './user-manager';
 import ProfileManager from './profile-manager';
 import ExAlunoUploaderSheet from './ex-aluno-uploader-sheet';
 import DataRecoveryTool from './data-recovery-tool';
+import DataDeduplicationTool from './data-deduplication-tool';
 import { cn } from '@/lib/utils';
 
 export default function DatabaseManager() {
@@ -68,7 +70,7 @@ export default function DatabaseManager() {
     const onUploadSuccess = () => {
         toast({
             title: "Operação Concluída",
-            description: "Os dados foram enviados. A atualizar estatísticas...",
+            description: "Os dados foram processados. A atualizar indicadores...",
         });
         fetchStats();
     };
@@ -207,9 +209,15 @@ export default function DatabaseManager() {
                                 action={<DataExporter />}
                             />
                             <AdminActionCard 
+                                icon={UserMinus} 
+                                title="Saneamento de Base" 
+                                description="Localiza RMs duplicados entre ativos e histórico, removendo a cópia do histórico."
+                                action={<DataDeduplicationTool onComplete={fetchStats} />}
+                            />
+                            <AdminActionCard 
                                 icon={ShieldAlert} 
                                 title="Reconciliação" 
-                                description="Corrige duplicados entre ativos e transferidos, preservando o melhor histórico de notas."
+                                description="Recupera notas de alunos duplicados, movendo-as para o registo ativo."
                                 action={<DataRecoveryTool />}
                             />
                         </div>
