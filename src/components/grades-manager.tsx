@@ -144,11 +144,11 @@ export default function GradesManager() {
         if (!boletimNotas || !searchName) return null;
         const normalizedSearch = normalizeAcademicString(searchName);
         
-        // Regra de Unificação de Arte
+        // Regra de Unificação de Arte: aceita múltiplas variações legadas
         if (normalizedSearch === 'arte') {
             return Object.keys(boletimNotas).find(key => {
                 const k = normalizeAcademicString(key);
-                return k === 'arte' || k === 'arteliteratura';
+                return k === 'arte' || k === 'arteliteratura' || k === 'artes' || k === 'arte_literatura';
             }) || 'arte';
         }
 
@@ -187,21 +187,40 @@ export default function GradesManager() {
 
         studentsInClass.forEach(student => {
             const yearData = student.boletim?.[selectedYear];
-            const avg = calculateAnnualAverage(yearData);
-            if (avg > 0) {
-                sumAverages += avg;
-                countAverages++;
+            
+            if (selectedDiscipline === 'Resultado Final') {
+                // Estatística Geral: Média Anual de todas as disciplinas
+                const avg = calculateAnnualAverage(yearData);
+                if (avg > 0) {
+                    sumAverages += avg;
+                    countAverages++;
+                }
+
+                const notas = yearData?.notas || {};
+                const hasFailure = Object.values(notas).some((n: any) => {
+                    if (!n) return false;
+                    const m = calculateSubjectAverage(n);
+                    return m !== null && m < 6.0;
+                });
+
+                if (hasFailure) totalRecovery++;
+                else if (avg >= 6.0) totalApproved++;
+            } else {
+                // Estatística por Disciplina Selecionada
+                const discKey = findDisciplineKeyInBoletim(yearData?.notas, selectedDiscipline);
+                const discGrades = discKey ? yearData?.notas?.[discKey] : null;
+                
+                // Se estivermos editando, priorizar os valores do estado local 'grades'
+                const sGrades = grades[student.id] || discGrades;
+                const m = calculateSubjectAverage(sGrades);
+
+                if (m !== null) {
+                    sumAverages += m;
+                    countAverages++;
+                    if (m < 6.0) totalRecovery++;
+                    else totalApproved++;
+                }
             }
-
-            // Verificar se o aluno tem ALGUMA disciplina abaixo de 6.0
-            const notas = yearData?.notas || {};
-            const hasFailure = Object.values(notas).some((n: any) => {
-                const m = calculateSubjectAverage(n);
-                return m !== null && m < 6.0;
-            });
-
-            if (hasFailure) totalRecovery++;
-            else if (avg >= 6.0) totalApproved++;
         });
 
         return {
@@ -209,9 +228,9 @@ export default function GradesManager() {
             approved: totalApproved,
             recovery: totalRecovery,
             total: studentsInClass.length,
-            successRate: studentsInClass.length > 0 ? (totalApproved / studentsInClass.length) * 100 : 0
+            successRate: countAverages > 0 ? (totalApproved / countAverages) * 100 : 0
         };
-    }, [studentsInClass, selectedYear]);
+    }, [studentsInClass, selectedYear, selectedDiscipline, grades]);
 
     const handleGradeChange = (studentId: string, etapa: string, value: string) => {
         const val = value.replace(',', '.');
@@ -271,13 +290,16 @@ export default function GradesManager() {
         const title = `LISTA DE ALUNOS EM RECUPERAÇÃO - ${selectedYear}`;
         const subtitle = `${filters.serie} ${filters.classe} (${filters.turno}) - ${filters.ensino}`;
 
-        doc.setFontSize(14);
+        doc.setFontSize(10);
         doc.setFont('helvetica', 'bold');
-        doc.text(title, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+        doc.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', doc.internal.pageSize.getWidth() / 2, 12, { align: 'center' });
+
+        doc.setFontSize(14);
+        doc.text(title, doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
         
         doc.setFontSize(9);
         doc.setFont('helvetica', 'normal');
-        doc.text(subtitle, doc.internal.pageSize.getWidth() / 2, 22, { align: 'center' });
+        doc.text(subtitle, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
 
         const recoveryRows: any[] = [];
         studentsInClass.forEach(student => {
@@ -288,7 +310,7 @@ export default function GradesManager() {
             const failingAverages: string[] = [];
 
             Object.entries(notas).forEach(([key, n]: [string, any]) => {
-                if (['aluno', 'nome', 'rm', 'matricula'].includes(key.toLowerCase())) return;
+                if (!n || ['aluno', 'nome', 'rm', 'matricula'].includes(key.toLowerCase())) return;
                 const m = calculateSubjectAverage(n);
                 if (m !== null && m < 6.0) {
                     failingSubjects.push(key.replace(/_/g, ' ').toUpperCase());
@@ -311,7 +333,7 @@ export default function GradesManager() {
         }
 
         autoTable(doc, {
-            startY: 30,
+            startY: 32,
             head: [['NOME DO ESTUDANTE', 'DISCIPLINA(S)', 'MÉDIA(S)']],
             body: recoveryRows,
             theme: 'grid',
@@ -319,7 +341,7 @@ export default function GradesManager() {
             styles: { fontSize: 8, cellPadding: 3, valign: 'middle' },
             columnStyles: {
                 0: { fontStyle: 'bold', cellWidth: 'auto' },
-                1: { cellWidth: 50 },
+                1: { cellWidth: 60 },
                 2: { halign: 'center', cellWidth: 25 }
             },
             didDrawPage: () => drawOfficialFooter(doc)
@@ -405,9 +427,9 @@ export default function GradesManager() {
                 ) : (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                            <StatCard icon={TrendingUp} label="Média da Seleção" value={globalStats?.avgGlobal.toFixed(1).replace('.', ',') || '0,0'} color="text-primary" />
-                            <StatCard icon={UserCheck} label="Aprovados Diretos" value={globalStats?.approved || 0} color="text-green-600" />
-                            <StatCard icon={AlertTriangle} label="Alunos em Recuperação" value={globalStats?.recovery || 0} color="text-destructive" />
+                            <StatCard icon={TrendingUp} label={selectedDiscipline === 'Resultado Final' ? "Média Global" : "Média Disciplina"} value={globalStats?.avgGlobal.toFixed(1).replace('.', ',') || '0,0'} color="text-primary" />
+                            <StatCard icon={UserCheck} label="Aprovados" value={globalStats?.approved || 0} color="text-green-600" />
+                            <StatCard icon={AlertTriangle} label="Recuperação" value={globalStats?.recovery || 0} color="text-destructive" />
                             <StatCard icon={GraduationCap} label="Taxa de Êxito" value={globalStats ? `${globalStats.successRate.toFixed(1)}%` : '0%'} color="text-blue-600" />
                         </div>
 
@@ -456,6 +478,7 @@ export default function GradesManager() {
                                                 if (selectedDiscipline === 'Resultado Final') {
                                                     const annualAvg = calculateAnnualAverage(yearData);
                                                     const failingSubjects = Object.entries(yearData?.notas || {}).filter(([k, n]: [string, any]) => {
+                                                        if (!n) return false;
                                                         const m = calculateSubjectAverage(n);
                                                         return m !== null && m < 6.0;
                                                     });
