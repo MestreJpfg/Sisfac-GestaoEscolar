@@ -15,6 +15,7 @@ import { disciplinas as rawDisciplines } from '@/lib/disciplinas.json';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { calculateAnnualAverage, calculateSubjectAverage, normalizeAcademicString } from '@/lib/academic-utils';
+import { format } from 'date-fns';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -574,4 +575,3 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any, label: strin
         </Card>
     );
 }
-
