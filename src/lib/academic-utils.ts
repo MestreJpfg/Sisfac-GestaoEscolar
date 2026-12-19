@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * @fileOverview Centralized utilities for academic calculations and data normalization.
- */
-
-/**
- * Normalizes a string for use as a database key or for comparison.
- */
 export const normalizeAcademicString = (str: string): string => {
   if (typeof str !== 'string') return '';
   return str.trim().toLowerCase()
@@ -23,14 +16,9 @@ export const normalizeAcademicString = (str: string): string => {
     .replace(/\s+/g, '_');
 };
 
-/**
- * Calculates the average of a subject based on its four stages.
- * Prioritizes pre-calculated mediaFinal if available and valid.
- */
 export const calculateSubjectAverage = (notas: any): number | null => {
     if (!notas) return null;
     
-    // Check if stages are present
     const etapaGrades = [notas.etapa1, notas.etapa2, notas.etapa3, notas.etapa4];
     const validGrades = etapaGrades
         .map(g => {
@@ -49,9 +37,6 @@ export const calculateSubjectAverage = (notas: any): number | null => {
     return validGrades.reduce((sum, grade) => sum + grade, 0) / validGrades.length;
 };
 
-/**
- * Calculates the overall average for a school year.
- */
 export const calculateAnnualAverage = (boletimAno: any): number => {
     if (!boletimAno || !boletimAno.notas || typeof boletimAno.notas !== 'object') {
         return 0;
@@ -61,7 +46,6 @@ export const calculateAnnualAverage = (boletimAno: any): number => {
     const allSubjectAverages: number[] = [];
 
     disciplineKeys.forEach(key => {
-        // Skip metadata fields
         if (['aluno', 'nome', 'rm', 'matricula'].includes(key.toLowerCase())) return;
         
         const average = calculateSubjectAverage(boletimAno.notas[key]);

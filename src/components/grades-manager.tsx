@@ -29,9 +29,6 @@ type EtapaGrade = {
 };
 type GradesMap = { [studentId: string]: EtapaGrade };
 
-/**
- * Desenha o rodapé oficial padrão em uma página do jsPDF.
- */
 const drawOfficialFooter = (doc: jsPDF) => {
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
@@ -48,14 +45,13 @@ const drawOfficialFooter = (doc: jsPDF) => {
     doc.setFont('helvetica', 'bold');
     doc.text('EDUCAÇÃO', margin, footerY + 5);
     doc.setFontSize(6.5);
-    doc.text('ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', margin + 22, footerY + 5);
+    doc.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', margin + 22, footerY + 5);
 };
 
 export default function GradesManager() {
     const firestore = useFirestore();
     const { toast } = useToast();
     
-    // Filtros e Estado
     const [filters, setFilters] = useState({ ensino: '', serie: '', classe: '', turno: '' });
     const [selectedDiscipline, setSelectedDiscipline] = useState('Resultado Final');
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString());
@@ -73,7 +69,6 @@ export default function GradesManager() {
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "");
 
-    // Unificação de Disciplinas (Arte + Arte/Literatura)
     const availableDisciplines = useMemo(() => {
         const base = rawDisciplines.filter(d => d !== "Arte/Literatura");
         return ["Resultado Final", ...base];
@@ -144,7 +139,6 @@ export default function GradesManager() {
         if (!boletimNotas || !searchName) return null;
         const normalizedSearch = normalizeAcademicString(searchName);
         
-        // Regra de Unificação de Arte: aceita múltiplas variações legadas incluindo hífen de ARTE/LITERATURA
         if (normalizedSearch === 'arte') {
             return Object.keys(boletimNotas).find(key => {
                 const k = normalizeAcademicString(key);
@@ -189,7 +183,6 @@ export default function GradesManager() {
             const yearData = student.boletim?.[selectedYear];
             
             if (selectedDiscipline === 'Resultado Final') {
-                // Estatística Geral: Média Anual de todas as disciplinas
                 const avg = calculateAnnualAverage(yearData);
                 if (avg > 0) {
                     sumAverages += avg;
@@ -206,11 +199,9 @@ export default function GradesManager() {
                 if (hasFailure) totalRecovery++;
                 else if (avg >= 6.0) totalApproved++;
             } else {
-                // Estatística por Disciplina Selecionada
+                const yearData = student.boletim?.[selectedYear];
                 const discKey = findDisciplineKeyInBoletim(yearData?.notas, selectedDiscipline);
                 const discGradesFromDb = discKey ? yearData?.notas?.[discKey] : null;
-                
-                // Priorizar o estado de edição atual 'grades' para que a dash atualize em tempo real
                 const sGrades = grades[student.id] || discGradesFromDb;
                 const m = calculateSubjectAverage(sGrades);
 
@@ -286,7 +277,7 @@ export default function GradesManager() {
         if (studentsInClass.length === 0) return;
         
         const doc = new jsPDF();
-        const timestamp = format(new Date(), "dd/MM/yyyy HH:mm");
+        const timestamp = format(new Date(), "dd/MM/yyyy HH:mm", { locale: ptBR });
         const title = `LISTA DE ALUNOS EM RECUPERAÇÃO - ${selectedYear}`;
         const subtitle = `${filters.serie} ${filters.classe} (${filters.turno}) - ${filters.ensino}`;
 

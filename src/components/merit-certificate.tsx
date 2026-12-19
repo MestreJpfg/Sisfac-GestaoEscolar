@@ -13,10 +13,6 @@ interface MeritCertificateProps {
     year: string;
 }
 
-/**
- * Componente para o Certificado de Honra ao Mérito Académico.
- * Utiliza o fundo honramerito.jpg e posiciona os dados do ranking.
- */
 export default function MeritCertificate({ student, year }: MeritCertificateProps) {
     if (!student) return null;
 
@@ -25,7 +21,6 @@ export default function MeritCertificate({ student, year }: MeritCertificateProp
             className="bg-white text-black p-0 flex flex-col relative overflow-hidden" 
             style={{ width: '297mm', height: '210mm', boxSizing: 'border-box' }}
         >
-            {/* IMAGEM DE FUNDO DO MÉRITO */}
             <img 
                 src="/honramerito.jpg"
                 alt="Fundo Certificado de Mérito" 
@@ -34,7 +29,6 @@ export default function MeritCertificate({ student, year }: MeritCertificateProp
                 crossOrigin="anonymous"
             />
 
-            {/* CONTEÚDO TEXTUAL SOBREPOSTO */}
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-40">
                 <div className="w-full space-y-6 mt-10">
                     <p className="text-[20px] text-gray-800 tracking-widest uppercase font-serif font-bold">
@@ -71,7 +65,6 @@ export default function MeritCertificate({ student, year }: MeritCertificateProp
                 </div>
             </div>
 
-            {/* MARCADOR DE SEGURANÇA NO RODAPÉ */}
             <div className="absolute bottom-[30px] right-[40px]">
                 <p className="text-[7px] font-bold text-gray-400 uppercase tracking-widest opacity-40">
                     Sisfac • Certificação de Mérito Académico • {year} • Fortaleza/CE

@@ -421,59 +421,25 @@ export default function GoodPracticesView() {
                     </div>
                 </CardHeader>
                 <CardContent className="flex flex-wrap gap-3 items-center">
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
-                        disabled={!!isGenerating || isGlobalLoading}
-                        onClick={() => generateBatchPDF(allSelections, "Certificados_Todos_Alunos")}
-                    >
+                    <Button variant="outline" size="sm" className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10" disabled={!!isGenerating || isGlobalLoading} onClick={() => generateBatchPDF(allSelections, "Certificados_Todos_Alunos")}>
                         {isGenerating === 'batch' ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileStack className="h-3 w-3" />}
                         Todos ({segmentStats.total.current} / {segmentStats.total.max})
                     </Button>
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
-                        disabled={!!isGenerating || isGlobalLoading}
-                        onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_INFANTIL.includes(normalize(s.serie))), "Certificados_Infantil")}
-                    >
+                    <Button variant="outline" size="sm" className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10" disabled={!!isGenerating || isGlobalLoading} onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_INFANTIL.includes(normalize(s.serie))), "Certificados_Infantil")}>
                         <Baby className="h-3 w-3" /> Infantil ({segmentStats.infantil.current} / {segmentStats.infantil.max})
                     </Button>
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
-                        disabled={!!isGenerating || isGlobalLoading}
-                        onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_FUND1.includes(normalize(s.serie))), "Certificados_Fund1")}
-                    >
+                    <Button variant="outline" size="sm" className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10" disabled={!!isGenerating || isGlobalLoading} onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_FUND1.includes(normalize(s.serie))), "Certificados_Fund1")}>
                         <Layers className="h-3 w-3" /> Fund. I ({segmentStats.fund1.current} / {segmentStats.fund1.max})
                     </Button>
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10"
-                        disabled={!!isGenerating || isGlobalLoading}
-                        onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_FUND2.includes(normalize(s.serie))), "Certificados_Fund2")}
-                    >
+                    <Button variant="outline" size="sm" className="h-9 text-[10px] font-black uppercase gap-2 border-primary/20 hover:bg-primary/10" disabled={!!isGenerating || isGlobalLoading} onClick={() => generateBatchPDF(allSelections.filter(s => SERIES_FUND2.includes(normalize(s.serie))), "Certificados_Fund2")}>
                         <Layers className="h-3 w-3" /> Fund. II ({segmentStats.fund2.current} / {segmentStats.fund2.max})
                     </Button>
-
-                    <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        className="h-9 text-[10px] font-black uppercase gap-2 text-destructive hover:bg-destructive/10 ml-auto"
-                        disabled={!!isGenerating || isGlobalLoading || allSelections.length === 0}
-                        onClick={() => setIsClearAlertOpen(true)}
-                    >
+                    <Button variant="ghost" size="sm" className="h-9 text-[10px] font-black uppercase gap-2 text-destructive hover:bg-destructive/10 ml-auto" disabled={!!isGenerating || isGlobalLoading || allSelections.length === 0} onClick={() => setIsClearAlertOpen(true)}>
                         <Eraser className="h-3.5 w-3.5" /> Limpar Base
                     </Button>
-
                     {batchProgress && (
                         <div className="flex items-center gap-3 animate-pulse">
-                            <span className="text-[10px] font-black text-primary uppercase">
-                                Processando: {batchProgress.current} / {batchProgress.total}
-                            </span>
+                            <span className="text-[10px] font-black text-primary uppercase">Processando: {batchProgress.current} / {batchProgress.total}</span>
                             <Loader2 className="h-4 w-4 animate-spin text-primary" />
                         </div>
                     )}
@@ -483,70 +449,34 @@ export default function GoodPracticesView() {
             <Card className="border-primary/10 shadow-none bg-muted/10">
                 <CardContent className="p-6 flex flex-col items-center gap-6">
                     <div className="text-center space-y-1">
-                        <h3 className="text-lg font-black uppercase tracking-tight flex items-center justify-center gap-2 text-primary">
-                            <Star className="h-5 w-5 fill-current" />
-                            Seleção de Mérito por Turma
-                        </h3>
-                        <p className="text-xs text-muted-foreground font-medium uppercase">
-                            Cada turma ativa pode ter até 3 alunos destaque por ciclo letivo.
-                        </p>
+                        <h3 className="text-lg font-black uppercase tracking-tight flex items-center justify-center gap-2 text-primary"><Star className="h-5 w-5 fill-current" />Seleção de Mérito por Turma</h3>
+                        <p className="text-xs text-muted-foreground font-medium uppercase">Cada turma ativa pode ter até 3 alunos destaque por ciclo letivo.</p>
                     </div>
-                    
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
                         <div className="space-y-1.5">
                             <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Série</Label>
                             <Select value={selectedSerie} onValueChange={(v) => { setSelectedSerie(v); setSelectedClasse(''); setSelectedTurno(''); }}>
-                                <SelectTrigger className="h-11 bg-background border-primary/20">
-                                    <SelectValue placeholder="Escolha..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {filterOptions.series.map(o => (
-                                        <SelectItem key={o} value={o} className={getSerieStatus(o)}>
-                                            {o}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
+                                <SelectTrigger className="h-11 bg-background border-primary/20"><SelectValue placeholder="Escolha..." /></SelectTrigger>
+                                <SelectContent>{filterOptions.series.map(o => (<SelectItem key={o} value={o} className={getSerieStatus(o)}>{o}</SelectItem>))}</SelectContent>
                             </Select>
                         </div>
                         <div className="space-y-1.5">
                             <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Turma</Label>
                             <Select value={selectedClasse} onValueChange={(v) => { setSelectedClasse(v); setSelectedTurno(''); }} disabled={!selectedSerie}>
-                                <SelectTrigger className="h-11 bg-background border-primary/20">
-                                    <SelectValue placeholder="Escolha..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {filterOptions.classes.map(o => (
-                                        <SelectItem key={o} value={o} className={getClasseStatus(selectedSerie, o)}>
-                                            TURMA {o}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
+                                <SelectTrigger className="h-11 bg-background border-primary/20"><SelectValue placeholder="Escolha..." /></SelectTrigger>
+                                <SelectContent>{filterOptions.classes.map(o => (<SelectItem key={o} value={o} className={getClasseStatus(selectedSerie, o)}>TURMA {o}</SelectItem>))}</SelectContent>
                             </Select>
                         </div>
                         <div className="space-y-1.5">
                             <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Turno</Label>
                             <Select value={selectedTurno} onValueChange={setSelectedTurno} disabled={!selectedClasse}>
-                                <SelectTrigger className="h-11 bg-background border-primary/20">
-                                    <SelectValue placeholder="Escolha..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {filterOptions.turnos.map(o => (
-                                        <SelectItem key={o} value={o} className={getTurnoStatus(selectedSerie, selectedClasse, o)}>
-                                            {o}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
+                                <SelectTrigger className="h-11 bg-background border-primary/20"><SelectValue placeholder="Escolha..." /></SelectTrigger>
+                                <SelectContent>{filterOptions.turnos.map(o => (<SelectItem key={o} value={o} className={getTurnoStatus(selectedSerie, selectedClasse, o)}>{o}</SelectItem>))}</SelectContent>
                             </Select>
                         </div>
                     </div>
-
                     {isClassSelected && savedSelections.length > 0 && (
-                        <Button 
-                            variant="secondary" 
-                            className="w-full h-11 font-black uppercase text-[10px] gap-2 shadow-sm"
-                            disabled={!!isGenerating}
-                            onClick={() => generateBatchPDF(savedSelections, `Certificados_${selectedSerie}_${selectedClasse}`)}
-                        >
+                        <Button variant="secondary" className="w-full h-11 font-black uppercase text-[10px] gap-2 shadow-sm" disabled={!!isGenerating} onClick={() => generateBatchPDF(savedSelections, `Certificados_${selectedSerie}_${selectedClasse}`)}>
                             <Printer className="h-4 w-4" /> Imprimir 3 Destaques desta Turma ({selectedSemester}º Semestre)
                         </Button>
                     )}
@@ -555,74 +485,37 @@ export default function GoodPracticesView() {
 
             {isClassSelected ? (
                 isLoading ? (
-                    <div className="flex flex-col items-center justify-center py-20">
-                        <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
-                    </div>
+                    <div className="flex flex-col items-center justify-center py-20"><Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" /></div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4">
                         {SLOT_TYPES.map(slot => {
                             const selection = savedSelections.find(s => s.slot === slot);
                             return (
-                                <Card key={slot} className={cn(
-                                    "relative group transition-all border-2",
-                                    selection ? "border-primary/20 bg-primary/5 shadow-md" : "border-dashed border-muted-foreground/20 bg-muted/5"
-                                )}>
-                                    <div className="absolute -top-3 left-4">
-                                        <Badge className="bg-primary font-black uppercase text-[9px] tracking-widest h-6 px-3">
-                                            Vaga {slot}
-                                        </Badge>
-                                    </div>
-                                    
+                                <Card key={slot} className={cn("relative group transition-all border-2", selection ? "border-primary/20 bg-primary/5 shadow-md" : "border-dashed border-muted-foreground/20 bg-muted/5")}>
+                                    <div className="absolute -top-3 left-4"><Badge className="bg-primary font-black uppercase text-[9px] tracking-widest h-6 px-3">Vaga {slot}</Badge></div>
                                     <CardContent className="p-6 pt-10">
                                         {selection ? (
                                             <div className="space-y-6">
                                                 <div className="text-center space-y-1">
-                                                    <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">
-                                                        <Award className="h-8 w-8 text-primary" />
-                                                    </div>
+                                                    <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3"><Award className="h-8 w-8 text-primary" /></div>
                                                     <h4 className="font-black text-sm uppercase leading-tight">{selection.studentName}</h4>
                                                     <p className="text-[10px] font-bold text-muted-foreground uppercase">{selection.serie} {selection.classe} • {selection.turno}</p>
                                                 </div>
-
                                                 <div className="space-y-2">
                                                     <Label className="text-[9px] font-black uppercase text-muted-foreground">Motivo do Reconhecimento</Label>
-                                                    <Input 
-                                                        value={selection.reason} 
-                                                        onChange={(e) => handleUpdateReason(slot, e.target.value)}
-                                                        className="h-9 text-xs font-medium bg-background"
-                                                        placeholder="Ex: Melhoria de comportamento..."
-                                                    />
+                                                    <Input value={selection.reason} onChange={(e) => handleUpdateReason(slot, e.target.value)} className="h-9 text-xs font-medium bg-background" placeholder="Ex: Melhoria de comportamento..." />
                                                 </div>
-
                                                 <div className="grid grid-cols-2 gap-2 pt-2">
-                                                    <Button 
-                                                        onClick={() => handlePrintCertificate(selection)} 
-                                                        variant="default" 
-                                                        className="h-9 text-[9px] font-black uppercase shadow-lg shadow-primary/20"
-                                                        disabled={!!isGenerating}
-                                                    >
-                                                        {isGenerating === selection.id ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : <Printer className="h-3 w-3 mr-1.5" />}
-                                                        Certificado
-                                                    </Button>
-                                                    <Button 
-                                                        variant="ghost" 
-                                                        onClick={() => handleRemove(selection)}
-                                                        className="h-9 text-[9px] font-black uppercase text-destructive hover:bg-destructive/10"
-                                                    >
-                                                        <Trash2 className="h-3 w-3 mr-1.5" /> Remover
-                                                    </Button>
+                                                    <Button onClick={() => handlePrintCertificate(selection)} variant="default" className="h-9 text-[9px] font-black uppercase shadow-lg shadow-primary/20" disabled={!!isGenerating}>{isGenerating === selection.id ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : <Printer className="h-3 w-3 mr-1.5" />}Certificado</Button>
+                                                    <Button variant="ghost" onClick={() => handleRemove(selection)} className="h-9 text-[9px] font-black uppercase text-destructive hover:bg-destructive/10"><Trash2 className="h-3 w-3 mr-1.5" /> Remover</Button>
                                                 </div>
                                             </div>
                                         ) : (
                                             <div className="flex flex-col items-center justify-center py-10 space-y-4">
-                                                <div className="h-12 w-12 rounded-full border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
-                                                    <UserPlus className="h-6 w-6 text-muted-foreground/40" />
-                                                </div>
+                                                <div className="h-12 w-12 rounded-full border-2 border-dashed border-muted-foreground/30 flex items-center justify-center"><UserPlus className="h-6 w-6 text-muted-foreground/40" /></div>
                                                 <div className="text-center">
                                                     <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest mb-4">Slot Disponível</p>
-                                                    <Button onClick={() => handleOpenSearch(slot)} variant="outline" size="sm" className="font-bold uppercase text-[10px] h-8 px-6">
-                                                        Escolher Aluno
-                                                    </Button>
+                                                    <Button onClick={() => handleOpenSearch(slot)} variant="outline" size="sm" className="font-bold uppercase text-[10px] h-8 px-6">Escolher Aluno</Button>
                                                 </div>
                                             </div>
                                         )}
@@ -634,84 +527,24 @@ export default function GoodPracticesView() {
                 )
             ) : (
                 <div className="text-center py-32 bg-muted/5 border-2 border-dashed rounded-2xl">
-                    <Users className="h-16 w-16 mx-auto mb-4 text-muted-foreground/10" />
-                    <h3 className="text-lg font-bold uppercase tracking-widest text-muted-foreground/40">Selecione uma Turma Completa</h3>
-                    <p className="text-sm text-muted-foreground/30">Filtre por Série, Turma e Turno para gerir os destaques individuais.</p>
+                    <Users className="h-16 w-16 mx-auto mb-4 text-muted-foreground/10" /><h3 className="text-lg font-bold uppercase tracking-widest text-muted-foreground/40">Selecione uma Turma Completa</h3><p className="text-sm text-muted-foreground/30">Filtre por Série, Turma e Turno para gerir os destaques individuais.</p>
                 </div>
             )}
 
             <Dialog open={isSearchOpen} onOpenChange={setIsSearchOpen}>
                 <DialogContent className="sm:max-w-md h-[80vh] flex flex-col p-0 overflow-hidden">
-                    <DialogHeader className="p-6 bg-muted/30 border-b">
-                        <DialogTitle className="uppercase font-black text-primary flex items-center gap-2">
-                            <Users className="h-5 w-5" /> Alunos da Turma
-                        </DialogTitle>
-                        <DialogDescription className="text-xs font-bold uppercase">
-                            {selectedSerie} {selectedClasse} • {selectedTurno}
-                        </DialogDescription>
-                    </DialogHeader>
-                    
+                    <DialogHeader className="p-6 bg-muted/30 border-b"><DialogTitle className="uppercase font-black text-primary flex items-center gap-2"><Users className="h-5 w-5" /> Alunos da Turma</DialogTitle><DialogDescription className="text-xs font-bold uppercase">{selectedSerie} {selectedClasse} • {selectedTurno}</DialogDescription></DialogHeader>
                     <div className="px-6 py-4 border-b bg-background">
-                        <div className="relative group">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                            <Input 
-                                placeholder="Filtrar por nome nesta turma..." 
-                                value={searchTerm} 
-                                onChange={(e) => setSearchTerm(e.target.value)} 
-                                className="h-10 pl-10"
-                            />
-                        </div>
+                        <div className="relative group"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" /><Input placeholder="Filtrar por nome nesta turma..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="h-10 pl-10"/></div>
                     </div>
-
-                    <ScrollArea className="flex-1 px-6">
-                        <div className="py-4 space-y-2">
-                            {studentSuggestions.length > 0 ? (
-                                studentSuggestions.map(s => (
-                                    <div 
-                                        key={s.id} 
-                                        className="p-3 border rounded-xl hover:bg-primary/5 cursor-pointer flex justify-between items-center group transition-colors bg-card shadow-sm"
-                                        onClick={() => handleAddStudent(s)}
-                                    >
-                                        <div>
-                                            <p className="font-black text-sm uppercase group-hover:text-primary">{s.nome}</p>
-                                            <p className="text-[10px] font-bold text-muted-foreground uppercase">RM: {s.rm}</p>
-                                        </div>
-                                        <CheckCircle2 className="h-5 w-5 text-muted-foreground/20 group-hover:text-primary transition-colors" />
-                                    </div>
-                                ))
-                            ) : (
-                                <div className="text-center py-20 text-muted-foreground opacity-30 flex flex-col items-center">
-                                    <Search className="h-12 w-12 mb-2" />
-                                    <p className="text-xs font-black uppercase tracking-widest">Nenhum aluno encontrado</p>
-                                </div>
-                            )}
-                        </div>
-                    </ScrollArea>
+                    <ScrollArea className="flex-1 px-6"><div className="py-4 space-y-2">{studentSuggestions.length > 0 ? (studentSuggestions.map(s => (<div key={s.id} className="p-3 border rounded-xl hover:bg-primary/5 cursor-pointer flex justify-between items-center group transition-colors bg-card shadow-sm" onClick={() => handleAddStudent(s)}><div><p className="font-black text-sm uppercase group-hover:text-primary">{s.nome}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">RM: {s.rm}</p></div><CheckCircle2 className="h-5 w-5 text-muted-foreground/20 group-hover:text-primary transition-colors" /></div>))) : (<div className="text-center py-20 text-muted-foreground opacity-30 flex flex-col items-center"><Search className="h-12 w-12 mb-2" /><p className="text-xs font-black uppercase tracking-widest">Nenhum aluno encontrado</p></div>)}</div></ScrollArea>
                 </DialogContent>
             </Dialog>
 
             <AlertDialog open={isClearAlertOpen} onOpenChange={setIsClearAlertOpen}>
                 <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-                            <AlertTriangle className="h-5 w-5" />
-                            Limpar Toda a Base de Mérito?
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Esta ação irá eliminar permanentemente <strong className="text-foreground">todos os {allSelections.length} alunos selecionados</strong> para Boas Práticas no ano letivo de {currentYear}. Esta operação não pode ser desfeita.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={isClearing}>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction 
-                            onClick={handleClearAll} 
-                            disabled={isClearing}
-                            className="bg-destructive hover:bg-destructive/90 font-bold uppercase text-xs"
-                        >
-                            {isClearing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Eraser className="h-4 w-4 mr-2" />}
-                            Sim, Limpar Tudo
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
+                    <AlertDialogHeader><AlertDialogTitle className="flex items-center gap-2 text-destructive"><AlertTriangle className="h-5 w-5" />Limpar Toda a Base de Mérito?</AlertDialogTitle><AlertDialogDescription>Esta ação irá eliminar permanentemente <strong className="text-foreground">todos os {allSelections.length} alunos selecionados</strong> para Boas Práticas no ano letivo de {currentYear}. Esta operação não pode ser desfeita.</AlertDialogDescription></AlertDialogHeader>
+                    <AlertDialogFooter><AlertDialogCancel disabled={isClearing}>Cancelar</AlertDialogCancel><AlertDialogAction onClick={handleClearAll} disabled={isClearing} className="bg-destructive hover:bg-destructive/90 font-bold uppercase text-xs">{isClearing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Eraser className="h-4 w-4 mr-2" />}Sim, Limpar Tudo</AlertDialogAction></AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
         </div>

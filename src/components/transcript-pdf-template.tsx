@@ -22,7 +22,6 @@ interface TranscriptPDFTemplateProps {
     canUndo?: boolean;
 }
 
-// Mapeamento universal para identificar disciplinas em diferentes formatos de texto
 const mapDbKeyToDiscipline = (dbKey: string): string | null => {
     if (!dbKey) return null;
     const n = dbKey.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, '');
@@ -313,7 +312,6 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                     const yearNum = parseInt(value);
                     if (!isNaN(yearNum)) {
                         for (let i = 0; i < newTrajectory.length; i++) {
-                            // Propagação APENAS retroativa
                             if (i <= index) {
                                 const diff = i - index;
                                 const calculatedYear = yearNum + diff;
@@ -414,7 +412,6 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
     }, [onStudentChange, onIaAction]);
 
     const isNinthGradeApproved = useMemo(() => {
-        // Correção: Verificação insensível a maiúsculas para suportar dados salvos com capitalização diferente
         return student.trajectoryData?.some((t: any) => 
             t.anoSerie === '9º ANO' && 
             t.resultado?.toString().toUpperCase() === 'APROVADO'
@@ -505,7 +502,6 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                 <footer className="flex flex-col items-center justify-center text-center pt-1 mt-auto text-[8px]">
                     <p className="text-[9px] font-bold mb-4">Fortaleza, {formattedDate}.</p>
                     <div className="w-full flex justify-around items-end gap-12 px-12">
-                        {/* Direção */}
                         <div className="flex flex-col items-center text-center w-full max-w-[180px]">
                             <div className="h-12 w-full relative mb-1 flex items-end justify-center">
                                 <img src="/assinatura.png" alt="Assinatura Direção" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
@@ -514,7 +510,6 @@ export default function TranscriptPDFTemplate({ student, isEditing = false, onSt
                                 <p className="font-bold text-[8px] uppercase">Diretor(a)</p>
                             </div>
                         </div>
-                        {/* Secretário */}
                         <div className="flex flex-col items-center text-center w-full max-w-[180px]">
                             <div className="h-12 w-full relative mb-1 flex items-end justify-center">
                                 <img src="/JpCarimbo.png" alt="Assinatura Secretário" style={{ width: '100%', height: '100%', objectFit: 'contain' }} crossOrigin="anonymous" />
