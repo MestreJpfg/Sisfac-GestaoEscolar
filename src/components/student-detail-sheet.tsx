@@ -433,7 +433,7 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
               <AccordionItem value="academic" className="border-none">
                 <AccordionTrigger className="text-sm font-bold uppercase tracking-widest hover:no-underline py-3">
                   <div className="flex items-center gap-2">
-                    <Book className="h-4 w-4 text-primary" />
+                    < Book className="h-4 w-4 text-primary" />
                     Vida Académica
                   </div>
                 </AccordionTrigger>
@@ -539,7 +539,7 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => handleGeneratePdf('detailedReport')} disabled={!currentYearData}>
-                            <BookCheck className="mr-2 h-4 w-4" /> Boletim Detalhado ({currentYear})
+                            < BookCheck className="mr-2 h-4 w-4" /> Boletim Detalhado ({currentYear})
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -570,7 +570,7 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
                                 <Button variant="ghost" size="icon" className="rounded-full h-10 w-10 text-muted-foreground">
                                     <MoreVertical className="h-4 w-4" />
                                 </Button>
-                            </TooltipTrigger>
+                            </DropdownMenuTrigger>
                         </TooltipTrigger>
                         <TooltipContent><p>Mais Ações</p></TooltipContent>
                     </Tooltip>

@@ -99,8 +99,8 @@ export default function ReportCardDetailed({ student, boletim, ranking }: Report
                 <footer className="flex flex-col items-center justify-center text-center pt-2 mt-auto">
                     {subjectsInRecovery.length > 0 && (
                         <div className="border-t pt-2 mt-4 text-center text-xs w-full">
-                            <p className="font-bold">Observações:</p>
-                            <p>O aluno encontra-se em recuperação na(s) seguinte(s) disciplina(s): {subjectsInRecovery.join(', ')}.</p>
+                            <p className="font-bold uppercase text-destructive">Observações de RECUPERAÇÃO:</p>
+                            <p>O aluno encontra-se em RECUPERAÇÃO na(s) seguinte(s) disciplina(s): {subjectsInRecovery.join(', ')}.</p>
                         </div>
                     )}
                     <p className="text-xs my-4">Gerado em: {formattedDate}</p>

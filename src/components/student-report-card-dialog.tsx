@@ -1,5 +1,3 @@
-
-
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
@@ -265,9 +263,9 @@ export default function StudentReportCardDialog({
         {!isTranscriptView && subjectsInRecovery.length > 0 && !isEditing && (
             <Alert variant="destructive" className="mt-4">
               <AlertTriangle className="h-4 w-4" />
-              <AlertTitle>Atenção: Aluno em Recuperação</AlertTitle>
-              <AlertDescription>
-                O aluno encontra-se em recuperação na(s) seguinte(s) disciplina(s): {subjectsInRecovery.join(', ')}.
+              <AlertTitle className="uppercase font-black">Atenção: RECUPERAÇÃO</AlertTitle>
+              <AlertDescription className="font-bold">
+                O aluno encontra-se em RECUPERAÇÃO na(s) seguinte(s) disciplina(s): {subjectsInRecovery.join(', ')}.
               </AlertDescription>
             </Alert>
         )}
