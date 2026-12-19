@@ -144,11 +144,11 @@ export default function GradesManager() {
         if (!boletimNotas || !searchName) return null;
         const normalizedSearch = normalizeAcademicString(searchName);
         
-        // Regra de Unificação de Arte: aceita múltiplas variações legadas
+        // Regra de Unificação de Arte: aceita múltiplas variações legadas incluindo hífen de ARTE/LITERATURA
         if (normalizedSearch === 'arte') {
             return Object.keys(boletimNotas).find(key => {
                 const k = normalizeAcademicString(key);
-                return k === 'arte' || k === 'arteliteratura' || k === 'artes' || k === 'arte_literatura';
+                return k === 'arte' || k === 'arteliteratura' || k === 'artes' || k === 'arte_literatura' || k === 'arte-literatura';
             }) || 'arte';
         }
 
@@ -208,10 +208,10 @@ export default function GradesManager() {
             } else {
                 // Estatística por Disciplina Selecionada
                 const discKey = findDisciplineKeyInBoletim(yearData?.notas, selectedDiscipline);
-                const discGrades = discKey ? yearData?.notas?.[discKey] : null;
+                const discGradesFromDb = discKey ? yearData?.notas?.[discKey] : null;
                 
-                // Se estivermos editando, priorizar os valores do estado local 'grades'
-                const sGrades = grades[student.id] || discGrades;
+                // Priorizar o estado de edição atual 'grades' para que a dash atualize em tempo real
+                const sGrades = grades[student.id] || discGradesFromDb;
                 const m = calculateSubjectAverage(sGrades);
 
                 if (m !== null) {
