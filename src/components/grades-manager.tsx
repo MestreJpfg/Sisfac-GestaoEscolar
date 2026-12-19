@@ -6,39 +6,57 @@ import { collection, query, doc, writeBatch, getDocs, getDoc } from 'firebase/fi
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Loader2, Save, NotebookPen, TrendingUp, AlertTriangle, GraduationCap, UserCheck, Info as InfoIcon, BookOpen, Layers, Clock, Calendar, Users } from 'lucide-react';
+import { Loader2, Save, NotebookPen, TrendingUp, AlertTriangle, GraduationCap, UserCheck, Info as InfoIcon, BookOpen, Layers, Clock, Calendar, Users, Printer, FileText, ChevronRight } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { disciplinas as availableDisciplines } from '@/lib/disciplinas.json';
+import { disciplinas as rawDisciplines } from '@/lib/disciplinas.json';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { calculateAnnualAverage, calculateSubjectAverage, normalizeAcademicString } from '@/lib/academic-utils';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 type EtapaGrade = {
     etapa1?: number | null;
     etapa2?: number | null;
     etapa3?: number | null;
     etapa4?: number | null;
+    mediaFinal?: number | null;
 };
 type GradesMap = { [studentId: string]: EtapaGrade };
+
+/**
+ * Desenha o rodapé oficial padrão em uma página do jsPDF.
+ */
+const drawOfficialFooter = (doc: jsPDF) => {
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 10;
+    const footerY = pageHeight - 15;
+
+    doc.setFillColor(0, 133, 127);
+    doc.rect(margin, footerY, (pageWidth - 2 * margin) * 0.8, 1.5, 'F');
+    doc.setFillColor(243, 138, 0);
+    doc.rect(margin + (pageWidth - 2 * margin) * 0.8, footerY, (pageWidth - 2 * margin) * 0.2, 1.5, 'F');
+
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'bold');
+    doc.text('EDUCAÇÃO', margin, footerY + 5);
+    doc.setFontSize(6.5);
+    doc.text('ESCOLA MUNICIPAL PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', margin + 22, footerY + 5);
+};
 
 export default function GradesManager() {
     const firestore = useFirestore();
     const { toast } = useToast();
     
-    // Filtros Compactos
-    const [filters, setFilters] = useState({
-        ensino: '',
-        serie: '',
-        classe: '',
-        turno: '',
-    });
-    const [selectedDiscipline, setSelectedDiscipline] = useState('');
+    // Filtros e Estado
+    const [filters, setFilters] = useState({ ensino: '', serie: '', classe: '', turno: '' });
+    const [selectedDiscipline, setSelectedDiscipline] = useState('Resultado Final');
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString());
-
-    // Estados de Dados
     const [allStudents, setAllStudents] = useState<any[]>([]);
     const [isLoadingOptions, setIsLoadingOptions] = useState(true);
     const [studentsInClass, setStudentsInClass] = useState<any[]>([]);
@@ -53,12 +71,17 @@ export default function GradesManager() {
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "");
 
+    // Unificação de Disciplinas (Arte + Arte/Literatura)
+    const availableDisciplines = useMemo(() => {
+        const base = rawDisciplines.filter(d => d !== "Arte/Literatura");
+        return ["Resultado Final", ...base];
+    }, []);
+
     const availableYears = useMemo(() => {
         const currentYear = new Date().getFullYear();
         return Array.from({ length: 5 }, (_, i) => (currentYear - i).toString());
     }, []);
 
-    // Carregar alunos (Ativos apenas)
     useEffect(() => {
         const fetchStudents = async () => {
             if (!firestore) return;
@@ -71,7 +94,7 @@ export default function GradesManager() {
                     .filter(s => !s.status || s.status === 'ATIVO');
                 setAllStudents(studentsData);
             } catch (error) {
-                console.error("Error fetching students:", error);
+                console.error(error);
             } finally {
                 setIsLoadingOptions(false);
             }
@@ -99,7 +122,6 @@ export default function GradesManager() {
         return filters.ensino && filters.serie && filters.classe && filters.turno;
     }, [filters]);
 
-    // Filtrar alunos da turma
     useEffect(() => {
         if (isClassSelected && allStudents.length > 0) {
             setIsLoadingStudents(true);
@@ -116,19 +138,24 @@ export default function GradesManager() {
         }
     }, [isClassSelected, filters, allStudents]);
 
-    // Mapeamento dinâmico para encontrar a disciplina no boletim
     const findDisciplineKeyInBoletim = (boletimNotas: any, searchName: string) => {
         if (!boletimNotas || !searchName) return null;
         const normalizedSearch = normalizeAcademicString(searchName);
         
+        // Regra de Unificação de Arte
+        if (normalizedSearch === 'arte') {
+            return Object.keys(boletimNotas).find(key => {
+                const k = normalizeAcademicString(key);
+                return k === 'arte' || k === 'arteliteratura';
+            }) || 'arte';
+        }
+
         if (boletimNotas[normalizedSearch]) return normalizedSearch;
-        
         return Object.keys(boletimNotas).find(key => normalizeAcademicString(key) === normalizedSearch) || normalizedSearch;
     };
 
-    // Carregar notas locais para edição
     useEffect(() => {
-        if (studentsInClass.length > 0 && selectedDiscipline && selectedYear) {
+        if (studentsInClass.length > 0 && selectedDiscipline !== 'Resultado Final' && selectedYear) {
             const newGrades: GradesMap = {};
             studentsInClass.forEach(student => {
                 const yearData = student.boletim?.[selectedYear];
@@ -143,40 +170,48 @@ export default function GradesManager() {
                 };
             });
             setGrades(newGrades);
+        } else {
+            setGrades({});
         }
     }, [studentsInClass, selectedDiscipline, selectedYear]);
 
-    // Estatísticas focadas na DISCIPLINA selecionada
-    const stats = useMemo(() => {
-        if (studentsInClass.length === 0 || !selectedDiscipline) return null;
+    const globalStats = useMemo(() => {
+        if (studentsInClass.length === 0) return null;
 
-        const disciplineAverages: number[] = [];
-        let approved = 0;
-        let recovery = 0;
+        let totalApproved = 0;
+        let totalRecovery = 0;
+        let sumAverages = 0;
+        let countAverages = 0;
 
-        studentsInClass.forEach(s => {
-            const currentDiscGrades = grades[s.id];
-            const avg = calculateSubjectAverage(currentDiscGrades);
-            
-            if (avg !== null) {
-                disciplineAverages.push(avg);
-                if (avg >= 6.0) approved++;
-                else recovery++;
+        studentsInClass.forEach(student => {
+            const yearData = student.boletim?.[selectedYear];
+            const avg = calculateAnnualAverage(yearData);
+            if (avg > 0) {
+                sumAverages += avg;
+                countAverages++;
             }
+
+            // Verificar se o aluno tem ALGUMA disciplina abaixo de 6.0
+            const notas = yearData?.notas || {};
+            const hasFailure = Object.values(notas).some((n: any) => {
+                const m = calculateSubjectAverage(n);
+                return m !== null && m < 6.0;
+            });
+
+            if (hasFailure) totalRecovery++;
+            else if (avg >= 6.0) totalApproved++;
         });
 
-        const avgGlobal = disciplineAverages.length > 0 ? disciplineAverages.reduce((a, b) => a + b, 0) / disciplineAverages.length : 0;
-
-        return { 
-            avgGlobal, 
-            approved, 
-            recovery, 
-            total: disciplineAverages.length,
-            successRate: disciplineAverages.length > 0 ? (approved / disciplineAverages.length) * 100 : 0
+        return {
+            avgGlobal: countAverages > 0 ? sumAverages / countAverages : 0,
+            approved: totalApproved,
+            recovery: totalRecovery,
+            total: studentsInClass.length,
+            successRate: studentsInClass.length > 0 ? (totalApproved / studentsInClass.length) * 100 : 0
         };
-    }, [studentsInClass, selectedDiscipline, grades]);
+    }, [studentsInClass, selectedYear]);
 
-    const handleGradeChange = (studentId: string, etapa: keyof EtapaGrade, value: string) => {
+    const handleGradeChange = (studentId: string, etapa: string, value: string) => {
         const val = value.replace(',', '.');
         if (val === '') {
             setGrades(prev => ({ ...prev, [studentId]: { ...prev[studentId], [etapa]: null } }));
@@ -189,7 +224,7 @@ export default function GradesManager() {
     };
 
     const handleSaveChanges = async () => {
-        if (!firestore || !selectedDiscipline || !selectedYear) return;
+        if (!firestore || selectedDiscipline === 'Resultado Final' || !selectedYear) return;
         setIsSaving(true);
         try {
             const batch = writeBatch(firestore);
@@ -217,13 +252,64 @@ export default function GradesManager() {
             }
             
             await batch.commit();
-            toast({ title: "Notas Sincronizadas", description: "O desempenho da turma foi atualizado com sucesso." });
+            toast({ title: "Notas Sincronizadas" });
         } catch (error) {
             console.error(error);
             toast({ variant: "destructive", title: "Erro ao Salvar" });
         } finally {
             setIsSaving(false);
         }
+    };
+
+    const handlePrintRecoveryList = () => {
+        if (studentsInClass.length === 0) return;
+        
+        const doc = new jsPDF();
+        const timestamp = format(new Date(), "dd/MM/yyyy HH:mm");
+        const title = `LISTA DE ALUNOS EM RECUPERAÇÃO - ${selectedYear}`;
+        const subtitle = `${filters.serie} ${filters.classe} (${filters.turno}) - ${filters.ensino}`;
+
+        doc.setFontSize(14);
+        doc.setFont('helvetica', 'bold');
+        doc.text(title, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+        
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'normal');
+        doc.text(subtitle, doc.internal.pageSize.getWidth() / 2, 22, { align: 'center' });
+
+        const recoveryRows: any[] = [];
+        studentsInClass.forEach(student => {
+            const yearData = student.boletim?.[selectedYear];
+            const notas = yearData?.notas || {};
+            
+            Object.entries(notas).forEach(([key, n]: [string, any]) => {
+                const m = calculateSubjectAverage(n);
+                if (m !== null && m < 6.0) {
+                    recoveryRows.push([
+                        student.nome.toUpperCase(),
+                        key.replace(/_/g, ' ').toUpperCase(),
+                        m.toFixed(1).replace('.', ',')
+                    ]);
+                }
+            });
+        });
+
+        if (recoveryRows.length === 0) {
+            toast({ title: "Turma de Excelência", description: "Não há alunos em recuperação nesta seleção." });
+            return;
+        }
+
+        autoTable(doc, {
+            startY: 30,
+            head: [['NOME DO ESTUDANTE', 'DISCIPLINA', 'MÉDIA']],
+            body: recoveryRows,
+            theme: 'grid',
+            headStyles: { fillColor: [198, 40, 40], textColor: [255, 255, 255], fontStyle: 'bold' },
+            styles: { fontSize: 8 },
+            didDrawPage: () => drawOfficialFooter(doc)
+        });
+
+        doc.save(`Recuperacao_${filters.serie}_${filters.classe}_${selectedYear}.pdf`);
     };
 
     return (
@@ -274,21 +360,27 @@ export default function GradesManager() {
                          <div className="flex items-center gap-2 px-4 py-1.5 bg-primary/5 rounded-lg border border-primary/20 shadow-sm">
                             <NotebookPen className="h-4 w-4 text-primary" />
                             <Select value={selectedDiscipline} onValueChange={setSelectedDiscipline}>
-                                <SelectTrigger className="h-7 w-48 border-none p-0 focus:ring-0 text-[11px] font-black uppercase text-primary"><SelectValue placeholder="Escolha a Disciplina" /></SelectTrigger>
+                                <SelectTrigger className="h-7 w-48 border-none p-0 focus:ring-0 text-[11px] font-black uppercase text-primary"><SelectValue /></SelectTrigger>
                                 <SelectContent>{availableDisciplines.map(d => <SelectItem key={d} value={d} className="text-[11px] font-bold uppercase">{d}</SelectItem>)}</SelectContent>
                             </Select>
                         </div>
-                        {selectedDiscipline && (
+                        {isClassSelected && selectedDiscipline !== 'Resultado Final' && (
                             <Button onClick={handleSaveChanges} disabled={isSaving} size="sm" className="h-9 px-6 font-black uppercase text-[10px] shadow-lg shadow-primary/20">
                                 {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> : <Save className="h-3.5 w-3.5 mr-2" />}
-                                Salvar Ciclo
+                                Salvar Alterações
+                            </Button>
+                        )}
+                        {isClassSelected && selectedDiscipline === 'Resultado Final' && (
+                            <Button onClick={handlePrintRecoveryList} variant="outline" size="sm" className="h-9 px-6 font-black uppercase text-[10px] border-destructive text-destructive hover:bg-destructive/5">
+                                <Printer className="h-3.5 w-3.5 mr-2" />
+                                Lista de Recuperação
                             </Button>
                         )}
                     </div>
                 </CardContent>
             </Card>
 
-            {isClassSelected && selectedDiscipline ? (
+            {isClassSelected ? (
                 isLoadingStudents ? (
                     <div className="flex flex-col items-center justify-center py-32">
                         <Loader2 className="h-12 w-12 animate-spin text-primary opacity-20" />
@@ -297,10 +389,10 @@ export default function GradesManager() {
                 ) : (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                            <StatCard icon={TrendingUp} label="Média da Disciplina" value={stats?.avgGlobal.toFixed(1).replace('.', ',') || '0,0'} color="text-primary" />
-                            <StatCard icon={UserCheck} label="Aprovados" value={stats?.approved || 0} color="text-green-600" />
-                            <StatCard icon={AlertTriangle} label="Em Recuperação" value={stats?.recovery || 0} color="text-destructive" />
-                            <StatCard icon={GraduationCap} label="Taxa de Êxito" value={stats ? `${stats.successRate.toFixed(1)}%` : '0%'} color="text-blue-600" />
+                            <StatCard icon={TrendingUp} label="Média da Seleção" value={globalStats?.avgGlobal.toFixed(1).replace('.', ',') || '0,0'} color="text-primary" />
+                            <StatCard icon={UserCheck} label="Aprovados Diretos" value={globalStats?.approved || 0} color="text-green-600" />
+                            <StatCard icon={AlertTriangle} label="Alunos em Recuperação" value={globalStats?.recovery || 0} color="text-destructive" />
+                            <StatCard icon={GraduationCap} label="Taxa de Êxito" value={globalStats ? `${globalStats.successRate.toFixed(1)}%` : '0%'} color="text-blue-600" />
                         </div>
 
                         <Card className="border-primary/10 overflow-hidden shadow-md">
@@ -313,7 +405,7 @@ export default function GradesManager() {
                                     <p className="text-[10px] text-muted-foreground font-bold uppercase">Ciclo de Avaliação {selectedYear}</p>
                                 </div>
                                 <Badge variant="outline" className="h-6 font-black text-[9px] uppercase border-primary/20 bg-background text-primary">
-                                    Meta: 6,0
+                                    Meta Mínima: 6,0
                                 </Badge>
                             </CardHeader>
                             <CardContent className="p-0">
@@ -323,16 +415,73 @@ export default function GradesManager() {
                                             <TableRow className="h-10">
                                                 <TableHead className="font-black uppercase text-[9px] w-12 text-center">Nº</TableHead>
                                                 <TableHead className="font-black uppercase text-[9px]">Nome do Estudante</TableHead>
-                                                <TableHead className="text-center font-black uppercase text-[9px] w-24">1º Bim</TableHead>
-                                                <TableHead className="text-center font-black uppercase text-[9px] w-24">2º Bim</TableHead>
-                                                <TableHead className="text-center font-black uppercase text-[9px] w-24">3º Bim</TableHead>
-                                                <TableHead className="text-center font-black uppercase text-[9px] w-24">4º Bim</TableHead>
-                                                <TableHead className="text-center font-black uppercase text-[9px] w-24 bg-primary/5">Média</TableHead>
-                                                <TableHead className="text-right pr-6 font-black uppercase text-[9px] w-32">Situação</TableHead>
+                                                {selectedDiscipline === 'Resultado Final' ? (
+                                                    <>
+                                                        <TableHead className="text-center font-black uppercase text-[9px]">Média Anual</TableHead>
+                                                        <TableHead className="text-center font-black uppercase text-[9px]">Componentes Pendentes</TableHead>
+                                                        <TableHead className="text-right pr-6 font-black uppercase text-[9px]">Situação Final</TableHead>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <TableHead className="text-center font-black uppercase text-[9px] w-24">1º Bim</TableHead>
+                                                        <TableHead className="text-center font-black uppercase text-[9px] w-24">2º Bim</TableHead>
+                                                        <TableHead className="text-center font-black uppercase text-[9px] w-24">3º Bim</TableHead>
+                                                        <TableHead className="text-center font-black uppercase text-[9px] w-24">4º Bim</TableHead>
+                                                        <TableHead className="text-center font-black uppercase text-[9px] w-24 bg-primary/5">Média</TableHead>
+                                                        <TableHead className="text-right pr-6 font-black uppercase text-[9px] w-32">Situação</TableHead>
+                                                    </>
+                                                )}
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
                                             {studentsInClass.map((student, index) => {
+                                                const yearData = student.boletim?.[selectedYear];
+                                                
+                                                if (selectedDiscipline === 'Resultado Final') {
+                                                    const annualAvg = calculateAnnualAverage(yearData);
+                                                    const failingSubjects = Object.entries(yearData?.notas || {}).filter(([k, n]: [string, any]) => {
+                                                        const m = calculateSubjectAverage(n);
+                                                        return m !== null && m < 6.0;
+                                                    });
+                                                    const isRecovery = failingSubjects.length > 0;
+
+                                                    return (
+                                                        <TableRow key={student.id} className="hover:bg-primary/5 transition-colors group h-12">
+                                                            <TableCell className="text-center font-mono text-[10px] text-muted-foreground">{index + 1}</TableCell>
+                                                            <TableCell className="py-2">
+                                                                <div className="flex flex-col">
+                                                                    <span className="font-bold text-xs uppercase group-hover:text-primary transition-colors">{student.nome}</span>
+                                                                    <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">RM: {student.rm}</span>
+                                                                </div>
+                                                            </TableCell>
+                                                            <TableCell className="text-center">
+                                                                <span className={cn("text-sm font-black font-mono", annualAvg < 6.0 ? "text-destructive" : "text-primary")}>
+                                                                    {annualAvg > 0 ? annualAvg.toFixed(1).replace('.', ',') : '-'}
+                                                                </span>
+                                                            </TableCell>
+                                                            <TableCell className="text-center">
+                                                                {isRecovery ? (
+                                                                    <div className="flex flex-wrap justify-center gap-1">
+                                                                        {failingSubjects.map(([k]) => (
+                                                                            <Badge key={k} variant="outline" className="text-[8px] border-destructive text-destructive font-black uppercase px-1 h-4">
+                                                                                {k.substring(0, 3)}
+                                                                            </Badge>
+                                                                        ))}
+                                                                    </div>
+                                                                ) : <span className="text-[10px] font-bold text-green-600">NENHUMA</span>}
+                                                            </TableCell>
+                                                            <TableCell className="text-right pr-6">
+                                                                <Badge variant="outline" className={cn(
+                                                                    "text-[8px] font-black uppercase px-2 h-5",
+                                                                    isRecovery ? "border-destructive text-destructive bg-destructive/5" : "border-green-600 text-green-700 bg-green-50"
+                                                                )}>
+                                                                    {isRecovery ? 'Em Recuperação' : 'Aprovado'}
+                                                                </Badge>
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    );
+                                                }
+
                                                 const sGrades = grades[student.id];
                                                 const avg = calculateSubjectAverage(sGrades);
                                                 const isRecovery = avg !== null && avg < 6.0;
@@ -342,7 +491,7 @@ export default function GradesManager() {
                                                         <TableCell className="text-center font-mono text-[10px] text-muted-foreground">{index + 1}</TableCell>
                                                         <TableCell className="py-2">
                                                             <div className="flex flex-col">
-                                                                <span className="font-bold text-xs uppercase group-hover:text-primary transition-colors truncate max-w-[250px]">{student.nome}</span>
+                                                                <span className="font-bold text-xs uppercase group-hover:text-primary transition-colors">{student.nome}</span>
                                                                 <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">RM: {student.rm}</span>
                                                             </div>
                                                         </TableCell>
@@ -388,7 +537,7 @@ export default function GradesManager() {
                             <CardFooter className="bg-muted/20 border-t py-3 flex justify-between items-center">
                                 <p className="text-[10px] font-bold text-muted-foreground italic flex items-center gap-1.5">
                                     <InfoIcon className="h-3.5 w-3.5 text-primary" /> 
-                                    Critério de Aprovação: Média Final ≥ 6,0. As notas são sincronizadas ao clicar em "Salvar Ciclo".
+                                    Critério: Média Final ≥ 6,0. As notas são sincronizadas ao clicar em "Salvar Alterações".
                                 </p>
                             </CardFooter>
                         </Card>
@@ -401,7 +550,7 @@ export default function GradesManager() {
                     </div>
                     <h3 className="mt-8 text-2xl font-black uppercase tracking-widest text-muted-foreground">Monitor de Desempenho</h3>
                     <p className="text-sm text-muted-foreground/50 max-w-sm mx-auto mt-3 font-medium leading-relaxed">
-                        Selecione uma turma e uma disciplina para visualizar os indicadores de aproveitamento e gerir as médias bimestrais.
+                        Selecione uma turma para visualizar os indicadores de aproveitamento.
                     </p>
                 </div>
             )}
@@ -425,3 +574,4 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any, label: strin
         </Card>
     );
 }
+
