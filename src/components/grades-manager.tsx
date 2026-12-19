@@ -57,7 +57,7 @@ export default function GradesManager() {
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString());
     const [allStudents, setAllStudents] = useState<any[]>([]);
     const [isLoadingOptions, setIsLoadingOptions] = useState(true);
-    const [studentsInClass, setStudentsInClass] = useState<any[]>([]);
+    const [studentsInView, setStudentsInView] = useState<any[]>([]);
     const [isLoadingStudents, setIsLoadingStudents] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [grades, setGrades] = useState<GradesMap>({});
@@ -116,24 +116,29 @@ export default function GradesManager() {
     }, [allStudents, filters]);
     
     const isClassSelected = useMemo(() => {
-        return filters.ensino && filters.serie && filters.classe && filters.turno;
+        return !!(filters.ensino && filters.serie && filters.classe && filters.turno);
     }, [filters]);
 
+    const isDataVisible = useMemo(() => {
+        return !!filters.ensino;
+    }, [filters.ensino]);
+
     useEffect(() => {
-        if (isClassSelected && allStudents.length > 0) {
+        if (isDataVisible && allStudents.length > 0) {
             setIsLoadingStudents(true);
-            const filtered = allStudents.filter(s => 
-                normalize(s.ensino) === normalize(filters.ensino) &&
-                normalize(s.serie) === normalize(filters.serie) &&
-                normalize(s.classe) === normalize(filters.classe) &&
-                normalize(s.turno) === normalize(filters.turno)
-            ).sort((a,b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR'));
-            setStudentsInClass(filtered);
+            const filtered = allStudents.filter(s => {
+                const matchEnsino = normalize(s.ensino) === normalize(filters.ensino);
+                const matchSerie = !filters.serie || normalize(s.serie) === normalize(filters.serie);
+                const matchClasse = !filters.classe || normalize(s.classe) === normalize(filters.classe);
+                const matchTurno = !filters.turno || normalize(s.turno) === normalize(filters.turno);
+                return matchEnsino && matchSerie && matchClasse && matchTurno;
+            }).sort((a,b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR'));
+            setStudentsInView(filtered);
             setIsLoadingStudents(false);
         } else {
-            setStudentsInClass([]);
+            setStudentsInView([]);
         }
-    }, [isClassSelected, filters, allStudents]);
+    }, [isDataVisible, filters, allStudents]);
 
     const findDisciplineKeyInBoletim = (boletimNotas: any, searchName: string) => {
         if (!boletimNotas || !searchName) return null;
@@ -142,7 +147,7 @@ export default function GradesManager() {
         if (normalizedSearch === 'arte') {
             return Object.keys(boletimNotas).find(key => {
                 const k = normalizeAcademicString(key);
-                return k === 'arte' || k === 'arteliteratura' || k === 'artes' || k === 'arte_literatura' || k === 'arte-literatura';
+                return k === 'arte' || k === 'artes' || k === 'arteliteratura' || k === 'arte_literatura' || k === 'arte-literatura';
             }) || 'arte';
         }
 
@@ -151,9 +156,9 @@ export default function GradesManager() {
     };
 
     useEffect(() => {
-        if (studentsInClass.length > 0 && selectedDiscipline !== 'Resultado Final' && selectedYear) {
+        if (studentsInView.length > 0 && selectedDiscipline !== 'Resultado Final' && selectedYear) {
             const newGrades: GradesMap = {};
-            studentsInClass.forEach(student => {
+            studentsInView.forEach(student => {
                 const yearData = student.boletim?.[selectedYear];
                 const discKey = findDisciplineKeyInBoletim(yearData?.notas, selectedDiscipline);
                 const discGrades = discKey ? yearData?.notas?.[discKey] : null;
@@ -169,17 +174,17 @@ export default function GradesManager() {
         } else {
             setGrades({});
         }
-    }, [studentsInClass, selectedDiscipline, selectedYear]);
+    }, [studentsInView, selectedDiscipline, selectedYear]);
 
     const globalStats = useMemo(() => {
-        if (studentsInClass.length === 0) return null;
+        if (studentsInView.length === 0) return null;
 
         let totalApproved = 0;
         let totalRecovery = 0;
         let sumAverages = 0;
         let countAverages = 0;
 
-        studentsInClass.forEach(student => {
+        studentsInView.forEach(student => {
             const yearData = student.boletim?.[selectedYear];
             
             if (selectedDiscipline === 'Resultado Final') {
@@ -218,12 +223,13 @@ export default function GradesManager() {
             avgGlobal: countAverages > 0 ? sumAverages / countAverages : 0,
             approved: totalApproved,
             recovery: totalRecovery,
-            total: studentsInClass.length,
+            total: studentsInView.length,
             successRate: countAverages > 0 ? (totalApproved / countAverages) * 100 : 0
         };
-    }, [studentsInClass, selectedYear, selectedDiscipline, grades]);
+    }, [studentsInView, selectedYear, selectedDiscipline, grades]);
 
     const handleGradeChange = (studentId: string, etapa: string, value: string) => {
+        if (!isClassSelected) return;
         const val = value.replace(',', '.');
         if (val === '') {
             setGrades(prev => ({ ...prev, [studentId]: { ...prev[studentId], [etapa]: null } }));
@@ -236,13 +242,13 @@ export default function GradesManager() {
     };
 
     const handleSaveChanges = async () => {
-        if (!firestore || selectedDiscipline === 'Resultado Final' || !selectedYear) return;
+        if (!firestore || !isClassSelected || selectedDiscipline === 'Resultado Final' || !selectedYear) return;
         setIsSaving(true);
         try {
             const batch = writeBatch(firestore);
             const normDiscKey = normalizeAcademicString(selectedDiscipline);
 
-            for (const student of studentsInClass) {
+            for (const student of studentsInView) {
                 const studentId = student.id;
                 const studentRef = doc(firestore, 'alunos', studentId);
                 const sGrades = grades[studentId];
@@ -274,12 +280,19 @@ export default function GradesManager() {
     };
 
     const handlePrintRecoveryList = () => {
-        if (studentsInClass.length === 0) return;
+        if (studentsInView.length === 0) return;
         
         const doc = new jsPDF();
         const timestamp = format(new Date(), "dd/MM/yyyy HH:mm", { locale: ptBR });
         const title = `LISTA DE ALUNOS EM RECUPERAÇÃO - ${selectedYear}`;
-        const subtitle = `${filters.serie} ${filters.classe} (${filters.turno}) - ${filters.ensino}`;
+        
+        const subtitleParts = [];
+        if (filters.ensino) subtitleParts.push(filters.ensino);
+        if (filters.serie) subtitleParts.push(filters.serie);
+        if (filters.classe) subtitleParts.push(`TURMA ${filters.classe}`);
+        if (filters.turno) subtitleParts.push(filters.turno);
+        
+        const subtitle = subtitleParts.join(' | ');
 
         doc.setFontSize(10);
         doc.setFont('helvetica', 'bold');
@@ -293,7 +306,7 @@ export default function GradesManager() {
         doc.text(subtitle, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
 
         const recoveryRows: any[] = [];
-        studentsInClass.forEach(student => {
+        studentsInView.forEach(student => {
             const yearData = student.boletim?.[selectedYear];
             const notas = yearData?.notas || {};
             
@@ -304,7 +317,8 @@ export default function GradesManager() {
                 if (!n || ['aluno', 'nome', 'rm', 'matricula'].includes(key.toLowerCase())) return;
                 const m = calculateSubjectAverage(n);
                 if (m !== null && m < 6.0) {
-                    failingSubjects.push(key.replace(/_/g, ' ').toUpperCase());
+                    const cleanName = key.replace(/_/g, ' ').toUpperCase();
+                    failingSubjects.push(cleanName);
                     failingAverages.push(m.toFixed(1).replace('.', ','));
                 }
             });
@@ -338,7 +352,7 @@ export default function GradesManager() {
             didDrawPage: () => drawOfficialFooter(doc)
         });
 
-        doc.save(`Recuperacao_${filters.serie}_${filters.classe}_${selectedYear}.pdf`);
+        doc.save(`Recuperacao_${filters.ensino}_${selectedYear}.pdf`);
     };
 
     return (
@@ -365,23 +379,32 @@ export default function GradesManager() {
                         <BookOpen className="h-4 w-4 text-primary" />
                         <Select value={filters.serie} onValueChange={v => setFilters({...filters, serie: v, classe: '', turno: ''})} disabled={!filters.ensino}>
                             <SelectTrigger className="h-7 w-28 border-none p-0 focus:ring-0 text-[11px] font-black uppercase"><SelectValue placeholder="Série" /></SelectTrigger>
-                            <SelectContent>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o} className="text-[11px] font-bold">{o}</SelectItem>)}</SelectContent>
+                            <SelectContent>
+                                <SelectItem value="all" className="text-[11px] font-bold">TODAS AS SÉRIES</SelectItem>
+                                {uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o} className="text-[11px] font-bold">{o}</SelectItem>)}
+                            </SelectContent>
                         </Select>
                     </div>
 
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
                         <Users className="h-4 w-4 text-primary" />
-                        <Select value={filters.classe} onValueChange={v => setFilters({...filters, classe: v, turno: ''})} disabled={!filters.serie}>
+                        <Select value={filters.classe} onValueChange={v => setFilters({...filters, classe: v, turno: ''})} disabled={!filters.serie || filters.serie === 'all'}>
                             <SelectTrigger className="h-7 w-20 border-none p-0 focus:ring-0 text-[11px] font-black uppercase"><SelectValue placeholder="Turma" /></SelectTrigger>
-                            <SelectContent>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o} className="text-[11px] font-bold">TURMA {o}</SelectItem>)}</SelectContent>
+                            <SelectContent>
+                                <SelectItem value="all" className="text-[11px] font-bold">TODAS</SelectItem>
+                                {uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o} className="text-[11px] font-bold">TURMA {o}</SelectItem>)}
+                            </SelectContent>
                         </Select>
                     </div>
 
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
                         <Clock className="h-4 w-4 text-primary" />
-                        <Select value={filters.turno} onValueChange={v => setFilters({...filters, turno: v})} disabled={!filters.classe}>
+                        <Select value={filters.turno} onValueChange={v => setFilters({...filters, turno: v})} disabled={!filters.classe || filters.classe === 'all'}>
                             <SelectTrigger className="h-7 w-28 border-none p-0 focus:ring-0 text-[11px] font-black uppercase"><SelectValue placeholder="Turno" /></SelectTrigger>
-                            <SelectContent>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o} className="text-[11px] font-bold">{o}</SelectItem>)}</SelectContent>
+                            <SelectContent>
+                                <SelectItem value="all" className="text-[11px] font-bold">TODOS</SelectItem>
+                                {uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o} className="text-[11px] font-bold">{o}</SelectItem>)}
+                            </SelectContent>
                         </Select>
                     </div>
 
@@ -399,7 +422,7 @@ export default function GradesManager() {
                                 Salvar Alterações
                             </Button>
                         )}
-                        {isClassSelected && selectedDiscipline === 'Resultado Final' && (
+                        {isDataVisible && selectedDiscipline === 'Resultado Final' && (
                             <Button onClick={handlePrintRecoveryList} variant="outline" size="sm" className="h-9 px-6 font-black uppercase text-[10px] border-destructive text-destructive hover:bg-destructive/5">
                                 <Printer className="h-3.5 w-3.5 mr-2" />
                                 Lista de Recuperação
@@ -409,7 +432,7 @@ export default function GradesManager() {
                 </CardContent>
             </Card>
 
-            {isClassSelected ? (
+            {isDataVisible ? (
                 isLoadingStudents ? (
                     <div className="flex flex-col items-center justify-center py-32">
                         <Loader2 className="h-12 w-12 animate-spin text-primary opacity-20" />
@@ -429,7 +452,7 @@ export default function GradesManager() {
                                 <div className="space-y-0.5">
                                     <CardTitle className="text-sm font-black uppercase tracking-tight flex items-center gap-2">
                                         <BookOpen className="h-4 w-4 text-primary" /> 
-                                        {selectedDiscipline} • {filters.serie} {filters.classe} ({filters.turno})
+                                        {selectedDiscipline} • {filters.ensino} {filters.serie !== 'all' ? `• ${filters.serie}` : ''}
                                     </CardTitle>
                                     <p className="text-[10px] text-muted-foreground font-bold uppercase">Ciclo de Avaliação {selectedYear}</p>
                                 </div>
@@ -463,7 +486,7 @@ export default function GradesManager() {
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {studentsInClass.map((student, index) => {
+                                            {studentsInView.map((student, index) => {
                                                 const yearData = student.boletim?.[selectedYear];
                                                 
                                                 if (selectedDiscipline === 'Resultado Final') {
@@ -481,7 +504,7 @@ export default function GradesManager() {
                                                             <TableCell className="py-2">
                                                                 <div className="flex flex-col">
                                                                     <span className="font-bold text-xs uppercase group-hover:text-primary transition-colors">{student.nome}</span>
-                                                                    <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">RM: {student.rm}</span>
+                                                                    <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">RM: {student.rm} • {student.serie} {student.classe}</span>
                                                                 </div>
                                                             </TableCell>
                                                             <TableCell className="text-center">
@@ -522,7 +545,7 @@ export default function GradesManager() {
                                                         <TableCell className="py-2">
                                                             <div className="flex flex-col">
                                                                 <span className="font-bold text-xs uppercase group-hover:text-primary transition-colors">{student.nome}</span>
-                                                                <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">RM: {student.rm}</span>
+                                                                <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">RM: {student.rm} • {student.serie} {student.classe}</span>
                                                             </div>
                                                         </TableCell>
                                                         {(['etapa1', 'etapa2', 'etapa3', 'etapa4'] as const).map(etapa => (
@@ -532,8 +555,10 @@ export default function GradesManager() {
                                                                     value={(sGrades?.[etapa] === null || sGrades?.[etapa] === undefined) ? '' : String(sGrades[etapa]).replace('.', ',')}
                                                                     onChange={(e) => handleGradeChange(student.id, etapa, e.target.value)}
                                                                     placeholder="-"
+                                                                    disabled={!isClassSelected}
                                                                     className={cn(
                                                                         "w-14 h-8 mx-auto text-center font-black text-[11px] p-0 border-none transition-all",
+                                                                        !isClassSelected && "bg-transparent cursor-default",
                                                                         (sGrades?.[etapa] !== null && sGrades?.[etapa] !== undefined && sGrades[etapa]! < 6.0) ? "text-destructive bg-destructive/5" : "text-foreground bg-muted/30",
                                                                         "focus:ring-2 focus:ring-primary focus:bg-background"
                                                                     )}
@@ -567,7 +592,7 @@ export default function GradesManager() {
                             <CardFooter className="bg-muted/20 border-t py-3 flex justify-between items-center">
                                 <p className="text-[10px] font-bold text-muted-foreground italic flex items-center gap-1.5">
                                     <InfoIcon className="h-3.5 w-3.5 text-primary" /> 
-                                    Critério: Média Final ≥ 6,0. As notas são sincronizadas ao clicar em "Salvar Alterações".
+                                    {!isClassSelected ? "Para editar notas, selecione uma Turma e Turno específicos." : "Critério: Média Final ≥ 6,0. As notas são sincronizadas ao clicar em 'Salvar Alterações'."}
                                 </p>
                             </CardFooter>
                         </Card>
@@ -580,7 +605,7 @@ export default function GradesManager() {
                     </div>
                     <h3 className="mt-8 text-2xl font-black uppercase tracking-widest text-muted-foreground">Monitor de Desempenho</h3>
                     <p className="text-sm text-muted-foreground/50 max-w-sm mx-auto mt-3 font-medium leading-relaxed">
-                        Selecione uma turma para visualizar os indicadores de aproveitamento.
+                        Selecione um Segmento de Ensino para visualizar os indicadores de aproveitamento e gerar relatórios de recuperação.
                     </p>
                 </div>
             )}
