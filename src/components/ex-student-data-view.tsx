@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -106,9 +107,9 @@ export default function ExStudentDataView() {
 
   return (
     <div className="space-y-6">
-      <Card className="border-primary/10 shadow-sm overflow-hidden">
+      <Card className="border-primary/10 shadow-sm overflow-hidden bg-muted/20">
         <CardContent className="p-0">
-          <div className="p-4 bg-muted/30 border-b flex flex-col sm:flex-row gap-4 items-center">
+          <div className="p-4 border-b flex flex-col sm:flex-row gap-4 items-center">
             <div className="relative flex-1 group">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                 <Input
@@ -123,7 +124,7 @@ export default function ExStudentDataView() {
                 <CollapsibleTrigger asChild>
                     <Button variant="outline" className={cn("h-11 px-4 gap-2", isAdvancedSearchOpen && "bg-muted")}>
                         <Filter className="w-4 h-4" />
-                        <span className="font-bold uppercase text-[10px] tracking-widest">Filtros</span>
+                        <span className="font-bold uppercase text-[10px] tracking-widest">Painel de Filtros</span>
                         <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", isAdvancedSearchOpen && "rotate-180")} />
                     </Button>
                 </CollapsibleTrigger>
@@ -132,7 +133,7 @@ export default function ExStudentDataView() {
 
           <Collapsible open={isAdvancedSearchOpen}>
             <CollapsibleContent className="animate-in fade-in duration-200">
-                <div className="p-4 flex flex-wrap items-center gap-3 bg-muted/10 border-b">
+                <div className="p-3 flex flex-wrap items-center gap-3 bg-muted/10 border-b">
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
                         <Layers className="h-4 w-4 text-primary" />
                         <Select value={filters.ensino} onValueChange={v => setFilters({...filters, ensino: v === 'all' ? '' : v})}>
@@ -167,9 +168,8 @@ export default function ExStudentDataView() {
                     </div>
                     
                     {(filters.ensino || filters.serie || filters.status) && (
-                        <Button variant="ghost" size="sm" onClick={() => setFilters({ nome: '', ensino: '', serie: '', status: '' })} className="text-destructive h-8 px-3 ml-auto text-[10px] font-black uppercase tracking-widest hover:bg-destructive/5">
-                            <X className="w-3.5 h-3.5 mr-1.5" />
-                            Limpar
+                        <Button variant="ghost" size="icon" onClick={() => setFilters({ nome: '', ensino: '', serie: '', status: '' })} className="h-9 w-9 text-destructive ml-auto">
+                            <X className="w-4 h-4" />
                         </Button>
                     )}
                 </div>
