@@ -565,7 +565,7 @@ export default function GradesManager() {
                                                                     "text-[8px] font-black uppercase px-2 h-5",
                                                                     isRecovery ? "border-destructive text-destructive bg-destructive/5" : "border-green-600 text-green-700 bg-green-50"
                                                                 )}>
-                                                                    {isRecovery ? 'Em Recuperação' : 'Aprovado'}
+                                                                    {isRecovery ? 'RECUPERAÇÃO' : 'APROVADO'}
                                                                 </Badge>
                                                             </TableCell>
                                                         </TableRow>
@@ -616,7 +616,7 @@ export default function GradesManager() {
                                                                 avg === null ? "border-muted text-muted-foreground opacity-30" :
                                                                 isRecovery ? "border-destructive text-destructive bg-destructive/5 animate-pulse" : "border-green-600 text-green-700 bg-green-50"
                                                             )}>
-                                                                {avg === null ? 'Pendente' : isRecovery ? 'Recuperação' : 'Aprovado'}
+                                                                {avg === null ? 'PENDENTE' : isRecovery ? 'RECUPERAÇÃO' : 'APROVADO'}
                                                             </Badge>
                                                         </TableCell>
                                                     </TableRow>

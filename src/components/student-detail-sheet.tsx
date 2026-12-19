@@ -570,7 +570,7 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
                                 <Button variant="ghost" size="icon" className="rounded-full h-10 w-10 text-muted-foreground">
                                     <MoreVertical className="h-4 w-4" />
                                 </Button>
-                            </DropdownMenuTrigger>
+                            </TooltipTrigger>
                         </TooltipTrigger>
                         <TooltipContent><p>Mais Ações</p></TooltipContent>
                     </Tooltip>

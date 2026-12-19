@@ -141,9 +141,9 @@ export default function StudentReportCard({
                         {showRecoveryStatus && (
                             <TableCell className={cn("text-center font-bold uppercase text-[9px]", cellPadding)}>
                                 {mediaFinal === null ? '-' : isRecovery ? (
-                                    <span className="text-destructive">Recuperação</span>
+                                    <span className="text-destructive">RECUPERAÇÃO</span>
                                 ) : (
-                                    <span className="text-green-600">Aprovado</span>
+                                    <span className="text-green-600">APROVADO</span>
                                 )}
                             </TableCell>
                         )}
