@@ -272,29 +272,29 @@ export default function StudentDetailSheet({ student, allStudents, isOpen, onClo
     await drawHeader();
 
     let title = "";
-    let bodyText = "";
+    let bodyParagraphs: string[] = [];
 
     if (type === 'declaration') {
         title = "DECLARAÇÃO DE MATRÍCULA";
-        bodyText = `Declaramos, para os devidos fins, que ${student.nome || 'N/A'}, filho(a) de ${student.filiacao_1 || 'N/A'} e ${student.filiacao_2 || 'N/A'}, com data de nascimento em ${student.data_nascimento || 'N/A'}, está regularmente matriculado(a) nesta instituição de ensino no ano letivo de ${currentYearNum}.
-
-O(A) aluno(a) está cursando a ${student.serie || 'N/A'} do ${student.ensino || 'N/A'}, na classe ${student.classe || 'N/A'}, no turno da ${student.turno || 'N/A'}, e possui o Registro do Aluno (RM) nº ${student.rm || 'N/A'} e ID Censo nº ${student.id_censo || 'N/A'}.
-
-${student.nee ? `Consta em nossos registros que o(a) aluno(a) possui a seguinte necessidade educacional especial: ${student.nee}.` : ''}
-
-A presente declaração é a expressão da verdade e tem validade de 30 dias a partir da data de emissão.
-
-Observações: Frequência Bimestral em 100%.`;
+        bodyParagraphs = [
+          `Declaramos, para os devidos fins, que ${student.nome || 'N/A'}, filho(a) de ${student.filiacao_1 || 'N/A'} e ${student.filiacao_2 || 'N/A'}, com data de nascimento em ${student.data_nascimento || 'N/A'}, está regularmente matriculado(a) nesta instituição de ensino no ano letivo de ${currentYearNum}.`,
+          `O(A) aluno(a) está cursando a ${student.serie || 'N/A'} do ${student.ensino || 'N/A'}, na classe ${student.classe || 'N/A'}, no turno da ${student.turno || 'N/A'}, e possui o Registro do Aluno (RM) nº ${student.rm || 'N/A'} e ID Censo nº ${student.id_censo || 'N/A'}.`,
+          student.nee ? `Consta em nossos registros que o(a) aluno(a) possui a seguinte necessidade educacional especial: ${student.nee}.` : '',
+          `A presente declaração é a expressão da verdade e tem validade de 30 dias a partir da data de emissão.`,
+          `Observações: Frequência Bimestral em 100%.`
+        ].filter(p => p !== '');
     } else if (type === 'transfer') {
         title = "DECLARAÇÃO DE TRANSFERÊNCIA";
-        bodyText = `Declaramos, para os devidos fins, que o(a) aluno(a) ${student.nome || 'N/A'}, nascido(a) em ${student.data_nascimento || 'N/A'}, filho(a) de ${student.filiacao_1 || 'N/A'} e ${student.filiacao_2 || 'N/A'}, esteve regularmente matriculado(a) nesta instituição de ensino no ano letivo de ${currentYearNum}, cursando o(a) ${student.serie || 'N/A'} do ${student.ensino || 'N/A'}, na classe ${student.classe || 'N/A'}, no turno da ${student.turno || 'N/A'}.
-
-Informamos que foi solicitada a TRANSFERÊNCIA do(a) referido(a) aluno(a) para outra unidade escolar na data de hoje, estando o seu histórico escolar em fase de preparação.`;
+        bodyParagraphs = [
+          `Declaramos, para os devidos fins, que o(a) aluno(a) ${student.nome || 'N/A'}, nascido(a) em ${student.data_nascimento || 'N/A'}, filho(a) de ${student.filiacao_1 || 'N/A'} e ${student.filiacao_2 || 'N/A'}, esteve regularmente matriculado(a) nesta instituição de ensino no ano letivo de ${currentYearNum}, cursando o(a) ${student.serie || 'N/A'} do ${student.ensino || 'N/A'}, na classe ${student.classe || 'N/A'}, no turno da ${student.turno || 'N/A'}.`,
+          `Informamos que foi solicitada a TRANSFERÊNCIA do(a) referido(a) aluno(a) para outra unidade escolar na data de hoje, estando o seu histórico escolar em fase de preparação.`
+        ];
     } else if (type === 'parentAttendance') {
         title = "DECLARAÇÃO DE COMPARECIMENTO";
-        bodyText = `Declaramos, para os devidos fins de comprovação junto ao trabalho, que o(a) Sr(a). ${student.filiacao_1 || '________________________________'}, portador(a) do CPF nº ${student.cpffiliacao1 || '________________'}, compareceu a esta Instituição de Ensino na data de hoje, ${formattedDate}, às ${formattedTime}, para tratar de assuntos de interesse de seu(sua) filho(a) e nosso(a) aluno(a) ${student.nome}, devidamente matriculado(a) nesta unidade escolar.
-
-A presente declaração é a expressão da verdade e visa justificar a ausência temporária do(a) referido(a) responsável em suas atividades laborais.`;
+        bodyParagraphs = [
+          `Declaramos, para os devidos fins de comprovação junto ao trabalho, que o(a) Sr(a). ${student.filiacao_1 || '________________________________'}, portador(a) do CPF nº ${student.cpffiliacao1 || '________________'}, compareceu a esta Instituição de Ensino na data de hoje, ${formattedDate}, às ${formattedTime}, para tratar de assuntos de interesse de seu(sua) filho(a) e nosso(a) aluno(a) ${student.nome}, devidamente matriculado(a) nesta unidade escolar.`,
+          `A presente declaração é a expressão da verdade e visa justificar a ausência temporária do(a) referido(a) responsável em suas atividades laborais.`
+        ];
     }
 
     doc.setFont('helvetica', 'bold');
@@ -304,13 +304,14 @@ A presente declaração é a expressão da verdade e visa justificar a ausência
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(12);
     
-    doc.text(bodyText, margin, 90, { 
-        align: 'justify', 
-        maxWidth: contentWidth,
-        lineHeightFactor: 1.5 
+    let currentY = 90;
+    bodyParagraphs.forEach(para => {
+        const splitLines = doc.splitTextToSize(para, contentWidth);
+        doc.text(splitLines, margin, currentY, { align: 'justify', maxWidth: contentWidth });
+        currentY += (splitLines.length * 7) + 10; // 7mm per line + 10mm gap
     });
 
-    doc.text(`Fortaleza, ${formattedDate}.`, pageWidth / 2, 190, { align: 'center' });
+    doc.text(`Fortaleza, ${formattedDate}.`, pageWidth / 2, currentY + 15, { align: 'center' });
 
     await drawFooter();
     
