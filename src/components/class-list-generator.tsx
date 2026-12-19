@@ -5,7 +5,7 @@ import { useState, useMemo, useEffect } from 'react';
 import jsPDF from "jspdf";
 import autoTable from 'jspdf-autotable';
 import html2canvas from 'html2canvas';
-import { ClipboardList, X, Loader2, Download, Filter, BookCheck, Columns, Grid3x3, Heading, Palette, TrendingUp, Award, LayoutGrid, CheckCircle2 } from 'lucide-react';
+import { ClipboardList, X, Loader2, Download, Filter, BookCheck, Columns, Grid3x3, Heading, Palette, TrendingUp, Award, LayoutGrid, CheckCircle2, Layers, BookOpen, Clock, Users } from 'lucide-react';
 import { Button } from './ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
@@ -333,7 +333,7 @@ export default function ClassListGenerator() {
 
             const tableData = rankedList.map((s, i) => [
                 `${i + 1}º`,
-                s.nome,
+                s.name,
                 s.average > 0 ? s.average.toFixed(2).replace('.', ',') : '-'
             ]);
 
@@ -549,58 +549,59 @@ export default function ClassListGenerator() {
                         </div>
                     </AccordionTrigger>
                     <AccordionContent className="pt-6">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                            <div className="space-y-1.5">
-                                <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Segmento</Label>
+                        <div className="flex flex-wrap items-center gap-3 bg-muted/20 p-3 rounded-xl border">
+                            <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                                <Layers className="h-4 w-4 text-primary" />
                                 <Select value={filters.ensino} onValueChange={(value) => handleFilterChange('ensino', value)} disabled={isLoadingAllStudents}>
-                                    <SelectTrigger className="bg-background"><SelectValue placeholder="Escolha..." /></SelectTrigger>
+                                    <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-32"><SelectValue placeholder="Ensino" /></SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">Todos</SelectItem>
                                         {uniqueOptions.ensinos.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="space-y-1.5">
-                                <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Série</Label>
+                            <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                                <BookOpen className="h-4 w-4 text-primary" />
                                 <Select value={filters.serie} onValueChange={(value) => handleFilterChange('serie', value)} disabled={isLoadingAllStudents || !filters.ensino}>
-                                    <SelectTrigger className="bg-background"><SelectValue placeholder="Escolha..." /></SelectTrigger>
+                                    <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Série" /></SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">Todas</SelectItem>
                                         {uniqueOptions.series.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="space-y-1.5">
-                                <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Classe / Turma</Label>
+                            <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                                <Users className="h-4 w-4 text-primary" />
                                 <Select value={filters.classe} onValueChange={(value) => handleFilterChange('classe', value)} disabled={isLoadingAllStudents || !filters.serie}>
-                                    <SelectTrigger className="bg-background"><SelectValue placeholder="Escolha..." /></SelectTrigger>
+                                    <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-20"><SelectValue placeholder="Turma" /></SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">Todas</SelectItem>
                                         {uniqueOptions.classes.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="space-y-1.5">
-                                <Label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Turno</Label>
+                            <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
+                                <Clock className="h-4 w-4 text-primary" />
                                 <Select value={filters.turno} onValueChange={(value) => handleFilterChange('turno', value)} disabled={isLoadingAllStudents || !filters.classe}>
-                                    <SelectTrigger className="bg-background"><SelectValue placeholder="Escolha..." /></SelectTrigger>
+                                    <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Turno" /></SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">Todos</SelectItem>
                                         {uniqueOptions.turnos.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
                             </div>
-                        </div>
-                         <div className="flex items-center gap-3 pt-6 border-t mt-6">
-                            <Button onClick={handleGenerateList} disabled={isGenerating || isLoadingAllStudents} className="flex-1 h-11 font-bold uppercase text-xs shadow-lg shadow-primary/10">
-                                {isGenerating ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <LayoutGrid className="h-4 w-4 mr-2" />}
-                                Carregar Lista de Alunos
-                            </Button>
-                            {(filters.ensino || filters.serie || filters.turno || filters.classe) && (
-                            <Button variant="ghost" size="icon" onClick={clearFiltersAndResults} className="h-11 w-11 text-destructive">
-                                <X className="h-5 w-5" />
-                            </Button>
-                            )}
+                            
+                            <div className="ml-auto flex items-center gap-2">
+                                <Button onClick={handleGenerateList} disabled={isGenerating || isLoadingAllStudents} className="h-9 px-6 font-bold uppercase text-[10px] shadow-lg shadow-primary/10">
+                                    {isGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> : <LayoutGrid className="h-3.5 w-3.5 mr-2" />}
+                                    Carregar
+                                </Button>
+                                {(filters.ensino || filters.serie || filters.turno || filters.classe) && (
+                                    <Button variant="ghost" size="icon" onClick={clearFiltersAndResults} className="h-9 w-9 text-destructive">
+                                        <X className="h-4 w-4" />
+                                    </Button>
+                                )}
+                            </div>
                         </div>
                     </AccordionContent>
                 </AccordionItem>
