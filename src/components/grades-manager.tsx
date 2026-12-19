@@ -128,9 +128,9 @@ export default function GradesManager() {
             setIsLoadingStudents(true);
             const filtered = allStudents.filter(s => {
                 const matchEnsino = normalize(s.ensino) === normalize(filters.ensino);
-                const matchSerie = !filters.serie || normalize(s.serie) === normalize(filters.serie);
-                const matchClasse = !filters.classe || normalize(s.classe) === normalize(filters.classe);
-                const matchTurno = !filters.turno || normalize(s.turno) === normalize(filters.turno);
+                const matchSerie = !filters.serie || filters.serie === 'all' || normalize(s.serie) === normalize(filters.serie);
+                const matchClasse = !filters.classe || filters.classe === 'all' || normalize(s.classe) === normalize(filters.classe);
+                const matchTurno = !filters.turno || filters.turno === 'all' || normalize(s.turno) === normalize(filters.turno);
                 return matchEnsino && matchSerie && matchClasse && matchTurno;
             }).sort((a,b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR'));
             setStudentsInView(filtered);
@@ -286,26 +286,9 @@ export default function GradesManager() {
         const timestamp = format(new Date(), "dd/MM/yyyy HH:mm", { locale: ptBR });
         const title = `LISTA DE ALUNOS EM RECUPERAÇÃO - ${selectedYear}`;
         
-        const subtitleParts = [];
-        if (filters.ensino) subtitleParts.push(filters.ensino);
-        if (filters.serie) subtitleParts.push(filters.serie);
-        if (filters.classe) subtitleParts.push(`TURMA ${filters.classe}`);
-        if (filters.turno) subtitleParts.push(filters.turno);
+        // Agrupar por Turma
+        const recoveryDataByClass: Record<string, any[]> = {};
         
-        const subtitle = subtitleParts.join(' | ');
-
-        doc.setFontSize(10);
-        doc.setFont('helvetica', 'bold');
-        doc.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', doc.internal.pageSize.getWidth() / 2, 12, { align: 'center' });
-
-        doc.setFontSize(14);
-        doc.text(title, doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
-        
-        doc.setFontSize(9);
-        doc.setFont('helvetica', 'normal');
-        doc.text(subtitle, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
-
-        const recoveryRows: any[] = [];
         studentsInView.forEach(student => {
             const yearData = student.boletim?.[selectedYear];
             const notas = yearData?.notas || {};
@@ -324,7 +307,10 @@ export default function GradesManager() {
             });
 
             if (failingSubjects.length > 0) {
-                recoveryRows.push([
+                const classKey = `${student.serie || 'SEM SÉRIE'} ${student.classe || ''} (${student.turno || 'S/T'})`.trim().toUpperCase();
+                if (!recoveryDataByClass[classKey]) recoveryDataByClass[classKey] = [];
+                
+                recoveryDataByClass[classKey].push([
                     student.nome.toUpperCase(),
                     failingSubjects.join('\n'),
                     failingAverages.join('\n')
@@ -332,27 +318,66 @@ export default function GradesManager() {
             }
         });
 
-        if (recoveryRows.length === 0) {
-            toast({ title: "Turma de Excelência", description: "Não há alunos em recuperação nesta seleção." });
+        const classKeys = Object.keys(recoveryDataByClass).sort();
+
+        if (classKeys.length === 0) {
+            toast({ title: "Tudo em Ordem", description: "Não há alunos em recuperação na seleção atual." });
             return;
         }
 
-        autoTable(doc, {
-            startY: 32,
-            head: [['NOME DO ESTUDANTE', 'DISCIPLINA(S)', 'MÉDIA(S)']],
-            body: recoveryRows,
-            theme: 'grid',
-            headStyles: { fillColor: [198, 40, 40], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
-            styles: { fontSize: 8, cellPadding: 3, valign: 'middle' },
-            columnStyles: {
-                0: { fontStyle: 'bold', cellWidth: 'auto' },
-                1: { cellWidth: 60 },
-                2: { halign: 'center', cellWidth: 25 }
-            },
-            didDrawPage: () => drawOfficialFooter(doc)
+        let currentY = 20;
+
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'bold');
+        doc.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', doc.internal.pageSize.getWidth() / 2, 12, { align: 'center' });
+
+        doc.setFontSize(14);
+        doc.text(title, doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
+        
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'normal');
+        const scopeText = filters.ensino ? `SEGMENTO: ${filters.ensino}` : 'RELATÓRIO GERAL';
+        doc.text(scopeText, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
+
+        currentY = 35;
+
+        classKeys.forEach((classKey, idx) => {
+            const rows = recoveryDataByClass[classKey];
+            
+            // Verificar espaço na página
+            if (currentY > 250) {
+                drawOfficialFooter(doc);
+                doc.addPage();
+                currentY = 20;
+            }
+
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(198, 40, 40);
+            doc.text(`TURMA: ${classKey}`, 14, currentY);
+            doc.setTextColor(0, 0, 0);
+            currentY += 4;
+
+            autoTable(doc, {
+                startY: currentY,
+                head: [['NOME DO ESTUDANTE', 'COMPONENTE(S) PENDENTE(S)', 'MÉDIA']],
+                body: rows,
+                theme: 'grid',
+                headStyles: { fillColor: [198, 40, 40], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
+                styles: { fontSize: 7, cellPadding: 2, valign: 'middle' },
+                columnStyles: {
+                    0: { fontStyle: 'bold', cellWidth: 'auto' },
+                    1: { cellWidth: 60 },
+                    2: { halign: 'center', cellWidth: 20 }
+                },
+                margin: { left: 14, right: 14 },
+                didDrawPage: () => drawOfficialFooter(doc)
+            });
+
+            currentY = (doc as any).lastAutoTable.finalY + 12;
         });
 
-        doc.save(`Recuperacao_${filters.ensino}_${selectedYear}.pdf`);
+        doc.save(`Recuperacao_Agrupada_${selectedYear}.pdf`);
     };
 
     return (
