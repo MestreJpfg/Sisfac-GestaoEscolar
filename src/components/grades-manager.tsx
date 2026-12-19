@@ -334,7 +334,7 @@ export default function GradesManager() {
         const classKeys = Object.keys(recoveryDataByClass).sort();
 
         if (classKeys.length === 0) {
-            toast({ title: "Tudo em Ordem", description: "Não há alunos em recuperação na seleção atual." });
+            toast({ title: "Tudo em Ordem", description: "Não há alunos em RECUPERAÇÃO na seleção atual." });
             return;
         }
 
@@ -459,7 +459,7 @@ export default function GradesManager() {
                                 Salvar Alterações
                             </Button>
                         )}
-                        {isDataVisible && selectedDiscipline === 'Resultado Final' && (
+                        {isDataVisible && (
                             <Button onClick={handlePrintRecoveryList} variant="outline" size="sm" className="h-9 px-6 font-black uppercase text-[10px] border-destructive text-destructive hover:bg-destructive/5">
                                 <Printer className="h-3.5 w-3.5 mr-2" />
                                 Lista de Recuperação
@@ -642,7 +642,7 @@ export default function GradesManager() {
                     </div>
                     <h3 className="mt-8 text-2xl font-black uppercase tracking-widest text-muted-foreground">Monitor de Desempenho</h3>
                     <p className="text-sm text-muted-foreground/50 max-w-sm mx-auto mt-3 font-medium leading-relaxed">
-                        Selecione um Segmento de Ensino para visualizar os indicadores de aproveitamento e gerar relatórios de recuperação.
+                        Selecione um Segmento de Ensino para visualizar os indicadores de aproveitamento e gerar relatórios de RECUPERAÇÃO.
                     </p>
                 </div>
             )}
