@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { calculateAnnualAverage, calculateSubjectAverage, normalizeAcademicString } from '@/lib/academic-utils';
 import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -283,16 +284,25 @@ export default function GradesManager() {
             const yearData = student.boletim?.[selectedYear];
             const notas = yearData?.notas || {};
             
+            const failingSubjects: string[] = [];
+            const failingAverages: string[] = [];
+
             Object.entries(notas).forEach(([key, n]: [string, any]) => {
+                if (['aluno', 'nome', 'rm', 'matricula'].includes(key.toLowerCase())) return;
                 const m = calculateSubjectAverage(n);
                 if (m !== null && m < 6.0) {
-                    recoveryRows.push([
-                        student.nome.toUpperCase(),
-                        key.replace(/_/g, ' ').toUpperCase(),
-                        m.toFixed(1).replace('.', ',')
-                    ]);
+                    failingSubjects.push(key.replace(/_/g, ' ').toUpperCase());
+                    failingAverages.push(m.toFixed(1).replace('.', ','));
                 }
             });
+
+            if (failingSubjects.length > 0) {
+                recoveryRows.push([
+                    student.nome.toUpperCase(),
+                    failingSubjects.join('\n'),
+                    failingAverages.join('\n')
+                ]);
+            }
         });
 
         if (recoveryRows.length === 0) {
@@ -302,11 +312,16 @@ export default function GradesManager() {
 
         autoTable(doc, {
             startY: 30,
-            head: [['NOME DO ESTUDANTE', 'DISCIPLINA', 'MÉDIA']],
+            head: [['NOME DO ESTUDANTE', 'DISCIPLINA(S)', 'MÉDIA(S)']],
             body: recoveryRows,
             theme: 'grid',
-            headStyles: { fillColor: [198, 40, 40], textColor: [255, 255, 255], fontStyle: 'bold' },
-            styles: { fontSize: 8 },
+            headStyles: { fillColor: [198, 40, 40], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
+            styles: { fontSize: 8, cellPadding: 3, valign: 'middle' },
+            columnStyles: {
+                0: { fontStyle: 'bold', cellWidth: 'auto' },
+                1: { cellWidth: 50 },
+                2: { halign: 'center', cellWidth: 25 }
+            },
             didDrawPage: () => drawOfficialFooter(doc)
         });
 
