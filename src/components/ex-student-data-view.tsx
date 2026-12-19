@@ -29,7 +29,7 @@ export default function ExStudentDataView() {
     nome: '',
     ensino: '',
     serie: '',
-    status: '', // Formado, Transferido, etc.
+    status: '', 
   });
 
   const debouncedNome = useDebounce(filters.nome, 300);

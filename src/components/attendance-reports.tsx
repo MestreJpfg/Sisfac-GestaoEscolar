@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DateRange } from 'react-day-picker';
-import { Calendar as CalendarIcon, Loader2, Search, Download, User, Info, FileText, Layers, BookOpen, Clock, Users } from 'lucide-react';
+import { Calendar as CalendarIcon, Loader2, Search, Download, User, Info, FileText, Layers, BookOpen, Clock, Users, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -21,7 +21,6 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import MonthlyAttendanceReport from './monthly-attendance-report';
-import { Label } from './ui/label';
 import { Badge } from './ui/badge';
 
 interface ReportFilters {
@@ -47,7 +46,6 @@ export default function AttendanceReports() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    // Subscrição em tempo real para os alunos
     const studentsQuery = useMemo(() => {
         if (!firestore) return null;
         return query(collection(firestore, "alunos"));
@@ -59,13 +57,11 @@ export default function AttendanceReports() {
         return (allStudentsData || []).filter(s => s && (!s.status || s.status === 'ATIVO'));
     }, [allStudentsData]);
     
-    // Daily Report State
     const [dailyFilters, setDailyFilters] = useState<ReportFilters>({ ensino: '', serie: '', classe: '', turno: '' });
     const [dailyDate, setDailyDate] = useState<Date | undefined>(new Date());
     const [dailyReportData, setDailyReportData] = useState<AttendanceRecord[]>([]);
     const [isLoadingDaily, setIsLoadingDaily] = useState(false);
 
-    // Individual Report State
     const [individualSearch, setIndividualSearch] = useState('');
     const debouncedSearch = useDebounce(individualSearch, 500);
     const [searchedStudents, setSearchedStudents] = useState<any[]>([]);
@@ -189,8 +185,8 @@ export default function AttendanceReports() {
         const q = query(
             collection(firestore, 'attendance'),
             where('studentId', '==', selectedStudent.id),
-            where('date', >=, startDate),
-            where('date', <=, endDate),
+            where('date', '>=', startDate),
+            where('date', '<=', endDate),
             orderBy('date', 'asc')
         );
 

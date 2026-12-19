@@ -71,14 +71,12 @@ export default function ServidorDataView() {
     let processedServidores = [...allServidores];
     const searchLower = debouncedSearch.toLowerCase().trim();
     
-    // Filtro por termo de busca
     if (searchLower.length > 0) {
       processedServidores = processedServidores.filter(servidor => 
         (servidor.nomeCompleto?.toLowerCase().includes(searchLower) || servidor.cpf?.includes(searchLower))
       );
     }
 
-    // Filtros avançados
     if (filters.status !== 'all') {
         processedServidores = processedServidores.filter(s => s.status === filters.status);
     }
@@ -86,8 +84,7 @@ export default function ServidorDataView() {
         processedServidores = processedServidores.filter(s => s.cargo === filters.cargo);
     }
     
-    // Ordenação
-    processedServidores.sort((a, b) => {
+    processedUsers.sort((a, b) => {
         const aValue = a[sortConfig.key] || '';
         const bValue = b[sortConfig.key] || '';
 
