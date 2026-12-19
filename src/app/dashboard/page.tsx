@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo, useEffect, useState } from 'react';
@@ -52,7 +51,7 @@ import {
 import { SortableStatCard } from '@/components/sortable-stat-card';
 import { cn } from '@/lib/utils';
 
-type CardId = 'students' | 'attendance' | 'occurrences' | 'classes' | 'transcript' | 'database' | 'ranking';
+type CardId = 'students' | 'attendance' | 'ranking' | 'grades' | 'occurrences' | 'classes' | 'transcript' | 'database';
 export type DashboardLayoutMode = 'compact' | 'default' | 'detailed';
 
 export default function DashboardPage() {
@@ -64,19 +63,17 @@ export default function DashboardPage() {
   const [isMounted, setIsMounted] = useState(false);
   const [studentCount, setStudentCount] = useState<number | string>('...');
   const [occurrenceCount, setOccurrenceCount] = useState<number | string>('...');
-  const [cardOrder, setCardOrder] = useState<CardId[]>(['students', 'attendance', 'ranking', 'occurrences', 'classes', 'transcript', 'database']);
+  const [cardOrder, setCardOrder] = useState<CardId[]>(['students', 'attendance', 'ranking', 'grades', 'occurrences', 'classes', 'transcript', 'database']);
   const [layoutMode, setLayoutMode] = useState<DashboardLayoutMode>('default');
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  // Carregar preferências salvas do utilizador
   useEffect(() => {
     if (userProfile?.dashboardOrder) {
-        // Garantir que novos cards adicionados ao sistema apareçam na ordem mesmo para utilizadores antigos
         const savedOrder = userProfile.dashboardOrder as CardId[];
-        const baseOrder = ['students', 'attendance', 'ranking', 'occurrences', 'classes', 'transcript', 'database'] as CardId[];
+        const baseOrder = ['students', 'attendance', 'ranking', 'grades', 'occurrences', 'classes', 'transcript', 'database'] as CardId[];
         const mergedOrder = [...new Set([...savedOrder, ...baseOrder])];
         setCardOrder(mergedOrder);
     }
@@ -93,7 +90,6 @@ export default function DashboardPage() {
     }
   };
 
-  // 1. Buscar Ocorrências Recentes
   const occurrencesQuery = useMemo(() => {
     if (!firestore || !permissions.occurrences) return null;
     return query(collection(firestore, 'ocorrencias'), orderBy('lastUpdated', 'desc'), limit(5));
@@ -117,7 +113,6 @@ export default function DashboardPage() {
     return events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
   }, [recentRecords]);
 
-  // 2. Estatísticas rápidas - Otimizadas com getCountFromServer
   useEffect(() => {
     if (isPermissionsLoading || !firestore || !isMounted) return;
     
@@ -202,6 +197,17 @@ export default function DashboardPage() {
         actionLabel: 'Ver Ranking',
         show: permissions.ranking,
         color: "from-yellow-600/20 to-orange-600/10"
+    },
+    grades: {
+        id: 'grades',
+        title: "Notas e Boletins",
+        value: "Avaliação",
+        icon: NotebookText,
+        description: "Lançamentos e relatórios",
+        href: '/dashboard/grades',
+        actionLabel: 'Lançar Notas',
+        show: permissions.grades,
+        color: "from-orange-600/20 to-amber-600/10"
     },
     occurrences: {
         id: 'occurrences',
@@ -398,7 +404,7 @@ export default function DashboardPage() {
                         </CardContent>
                     </Card>
 
-                    {/* Ferramentas de Gestão (Atalhos que não são cartões) */}
+                    {/* Ferramentas de Gestão */}
                     <Card className={cn(
                         "shadow-sm transition-all duration-500",
                         layoutMode === 'detailed' ? "bg-card border-primary/20 shadow-2xl shadow-primary/5" : "bg-card",
@@ -423,10 +429,6 @@ export default function DashboardPage() {
                                 
                                 {permissions.servidores && (
                                     <ShortcutButton icon={Briefcase} label="RH / Servidores" onClick={() => router.push('/dashboard/servidores')} compact={layoutMode === 'compact'} />
-                                )}
-
-                                {permissions.grades && (
-                                    <ShortcutButton icon={NotebookText} label="Lançar Notas" onClick={() => router.push('/dashboard/grades')} compact={layoutMode === 'compact'} />
                                 )}
 
                                 {permissions.migration && (

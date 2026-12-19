@@ -63,11 +63,11 @@ service cloud.firestore {
     }
 
     match /alunos/{alunoId} {
-      allow read, list, write: if hasPermission('manage:students') || hasPermission('manage:migration');
+      allow read, list, write: if hasPermission('manage:students') || hasPermission('manage:migration') || hasPermission('manage:grades');
     }
     
     match /exalunos/{alunoId} {
-      allow read, list, write: if hasPermission('manage:students') || hasPermission('manage:migration');
+      allow read, list, write: if hasPermission('manage:students') || hasPermission('manage:migration') || hasPermission('manage:grades');
     }
 
     match /servidores/{servidorId} {
@@ -92,7 +92,7 @@ service cloud.firestore {
     }
 
     match /transcripts/{transcriptId} {
-      allow read, list, write: if hasPermission('manage:transcript');
+      allow read, list, write: if hasPermission('manage:transcript') || hasPermission('manage:grades');
     }
 
     match /good_practices/{id} {

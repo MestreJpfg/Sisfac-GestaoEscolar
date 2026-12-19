@@ -6,12 +6,14 @@ import AuthGuard from "@/components/auth-guard";
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UserNav } from '@/components/user-nav';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, TrendingUp } from 'lucide-react';
+import { ArrowLeft, TrendingUp, ShieldAlert, Loader2 } from 'lucide-react';
 import AppFooter from '@/components/app-footer';
 import GradesManager from '@/components/grades-manager';
+import { usePermissions } from '@/hooks/use-permissions';
 
 export default function GradesPage() {
     const router = useRouter();
+    const { permissions, isLoading } = usePermissions();
     
     return (
         <AuthGuard>
@@ -40,7 +42,28 @@ export default function GradesPage() {
 
                 <main className="flex-1 py-8">
                     <div className="container px-4">
-                       <GradesManager />
+                       {isLoading ? (
+                           <div className="flex h-64 flex-col items-center justify-center space-y-4">
+                               <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                               <p className="text-muted-foreground">A verificar permissões...</p>
+                           </div>
+                       ) : permissions.grades ? (
+                           <GradesManager />
+                       ) : (
+                           <div className="flex h-96 flex-col items-center justify-center text-center space-y-4">
+                               <div className="rounded-full bg-destructive/10 p-6">
+                                   <ShieldAlert className="h-16 w-16 text-destructive" />
+                               </div>
+                               <h2 className="text-2xl font-bold">Acesso Negado</h2>
+                               <p className="text-muted-foreground max-w-md">
+                                   O seu perfil não tem permissão para gerir o lançamento de notas. 
+                                   Contacte um administrador se acredita que isto é um erro.
+                               </p>
+                               <Button variant="outline" onClick={() => router.push('/dashboard')}>
+                                   Voltar para a Dashboard
+                               </Button>
+                           </div>
+                       )}
                     </div>
                 </main>
                 <AppFooter />
