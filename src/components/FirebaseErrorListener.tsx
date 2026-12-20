@@ -3,37 +3,43 @@
 import { useState, useEffect } from 'react';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { useAuth } from '@/firebase';
 
 /**
  * An invisible component that listens for globally emitted 'permission-error' events.
  * It throws any received error to be caught by Next.js's global-error.tsx.
  */
 export function FirebaseErrorListener() {
-  // Use the specific error type for the state for type safety.
+  const auth = useAuth();
   const [error, setError] = useState<FirestorePermissionError | null>(null);
 
   useEffect(() => {
-    // The callback now expects a strongly-typed error, matching the event payload.
     const handleError = (error: FirestorePermissionError) => {
-      // Set error in state to trigger a re-render.
-      setError(error);
+      // Solo capturamos el error si el usuario todavía parece estar autenticado.
+      // Si el usuario es nulo, es probable que estemos en medio de un logout.
+      if (auth.currentUser) {
+        setError(error);
+      }
     };
 
-    // The typed emitter will enforce that the callback for 'permission-error'
-    // matches the expected payload type (FirestorePermissionError).
     errorEmitter.on('permission-error', handleError);
 
-    // Unsubscribe on unmount to prevent memory leaks.
     return () => {
       errorEmitter.off('permission-error', handleError);
     };
-  }, []);
+  }, [auth]);
 
-  // On re-render, if an error exists in state, throw it.
-  if (error) {
+  // Si el usuario se desconecta, limpiamos cualquier error pendiente para evitar falsos positivos
+  useEffect(() => {
+    if (!auth.currentUser) {
+      setError(null);
+    }
+  }, [auth.currentUser]);
+
+  // Solo lanzamos el error si todavía tenemos un usuario (evita crash en logout)
+  if (error && auth.currentUser) {
     throw error;
   }
 
-  // This component renders nothing.
   return null;
 }

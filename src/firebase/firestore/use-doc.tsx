@@ -60,7 +60,7 @@ export function useDoc<T = any>(
         setIsLoading(false);
       },
       (err: FirestoreError) => {
-        // Silencia erros de permissão se o utilizador já não estiver logado (comum em logouts)
+        // Silencia erros de permissão se o utilizador não estiver logado (comum em logouts)
         const auth = getAuth();
         if (err.code === 'permission-denied' && !auth.currentUser) {
           setIsLoading(false);
@@ -75,7 +75,10 @@ export function useDoc<T = any>(
             path: memoizedDocRef.path,
           });
           setError(contextualError);
-          errorEmitter.emit('permission-error', contextualError);
+          // Only emit if we still have a user, otherwise it's just a logout race condition
+          if (auth.currentUser) {
+            errorEmitter.emit('permission-error', contextualError);
+          }
         } else {
           setError(err);
         }

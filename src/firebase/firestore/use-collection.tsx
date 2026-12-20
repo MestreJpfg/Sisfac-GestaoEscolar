@@ -76,7 +76,10 @@ export function useCollection<T = any>(
             path: (targetRefOrQuery as any)?.path || "query",
           });
           setError(contextualError);
-          errorEmitter.emit('permission-error', contextualError);
+          // Only emit if we still have a user, otherwise it's just a logout race condition
+          if (auth.currentUser) {
+            errorEmitter.emit('permission-error', contextualError);
+          }
         } else {
           setError(err);
         }
