@@ -29,7 +29,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { ScrollArea } from "./ui/scroll-area";
-import StudentTranscript from "./student-transcript";
 import { calculateSubjectAverage, isMetadataKey } from "@/lib/academic-utils";
 
 
@@ -98,7 +97,7 @@ export default function StudentReportCardDialog({
     
     return Object.entries(boletimForYear)
       .map(([disciplina, notas]: [string, any]) => {
-        if (isMetadataKey(disciplina, student.ensino)) return { disciplina, media: null };
+        if (isMetadataKey(disciplina, student.ensino)) return { disciplina: null, media: null };
         const media = calculateSubjectAverage(notas);
         
         const cleanedDisciplina = disciplina.replace(/_/g, ' ').replace(/-/g, '/');
@@ -106,7 +105,7 @@ export default function StudentReportCardDialog({
 
         return { disciplina: formattedDisciplina, media };
       })
-      .filter(item => item.media !== null && item.media < 6.0)
+      .filter(item => item.disciplina !== null && item.media !== null && item.media < 6.0)
       .map(item => item.disciplina);
   }, [editableBoletim, viewedYear, isTranscriptView, student.ensino]);
 
@@ -222,6 +221,7 @@ export default function StudentReportCardDialog({
                         <h3 className="text-xl font-bold mb-2 text-center">Ano Letivo: {year}</h3>
                         <StudentReportCard
                             boletim={editableBoletim[year]?.notas || {}}
+                            ensino={student.ensino}
                             isEditing={isEditing}
                             onGradeChange={(disciplina, etapa, value) => handleGradeChange(disciplina, etapa, value, year)}
                         />
@@ -234,6 +234,7 @@ export default function StudentReportCardDialog({
     return (
         <StudentReportCard
             boletim={editableBoletim}
+            ensino={student.ensino}
             isEditing={isEditing}
             onGradeChange={handleGradeChange}
         />

@@ -61,7 +61,7 @@ export default function ReportCardWithDeclaration({ student, boletim }: ReportCa
 
                 {/* Boletim */}
                 <div className="flex-grow">
-                    <StudentReportCard boletim={boletim} isPrintMode={true} />
+                    <StudentReportCard boletim={boletim} ensino={student.ensino} isPrintMode={true} />
                 </div>
 
                 {/* Rodapé Padronizado */}

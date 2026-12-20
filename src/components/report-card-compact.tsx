@@ -1,4 +1,3 @@
-
 "use client";
 
 import StudentReportCard from "./student-report-card";
@@ -36,7 +35,7 @@ export default function ReportCardCompact({ student, boletim }: ReportCardCompac
                 <span><span className="font-bold">RM:</span> {student.rm}</span>
             </div>
             <div className="mt-2 flex-1 overflow-hidden">
-                <StudentReportCard boletim={boletim} isPrintMode={true} compact={true} showRecoveryStatus={true} />
+                <StudentReportCard boletim={boletim} ensino={student.ensino} isPrintMode={true} compact={true} showRecoveryStatus={true} />
             </div>
         </div>
     );

@@ -92,7 +92,7 @@ export default function ReportCardDetailed({ student, boletim, ranking }: Report
                 
                 {/* Boletim */}
                 <div className="flex-grow">
-                    <StudentReportCard boletim={boletim} isPrintMode={true} />
+                    <StudentReportCard boletim={boletim} ensino={student.ensino} isPrintMode={true} />
                 </div>
 
                 {/* Rodapé Padronizado */}

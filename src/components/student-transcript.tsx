@@ -66,7 +66,7 @@ export default function StudentTranscript({ student }: StudentTranscriptProps) {
                                 <h2 className="text-lg font-bold text-center mb-2">
                                     Ano Letivo: {year} <span className="font-normal text-base">- Turma: {classInfo}</span>
                                 </h2>
-                                <StudentReportCard boletim={yearData.notas || {}} isPrintMode={true} />
+                                <StudentReportCard boletim={yearData.notas || {}} ensino={student.ensino} isPrintMode={true} />
                             </div>
                         )
                     })}

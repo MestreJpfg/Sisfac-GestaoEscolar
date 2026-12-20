@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { Input } from "./ui/input";
-import { calculateSubjectAverage } from "@/lib/academic-utils";
+import { calculateSubjectAverage, isMetadataKey } from "@/lib/academic-utils";
 
 interface Boletim {
   [disciplina: string]: {
@@ -24,6 +24,7 @@ interface Boletim {
 
 interface StudentReportCardProps {
   boletim: Boletim;
+  ensino?: string;
   isPrintMode?: boolean;
   compact?: boolean;
   isEditing?: boolean;
@@ -45,6 +46,7 @@ const getGradeColor = (grade: number | null | undefined, isPrintMode?: boolean) 
 
 export default function StudentReportCard({ 
     boletim, 
+    ensino,
     isPrintMode = false, 
     compact = false, 
     isEditing = false, 
@@ -60,8 +62,13 @@ export default function StudentReportCard({
     );
   }
 
+  // Filtragem rigorosa baseada na whitelist de 9 disciplinas
   const processedBoletim = Object.entries(boletim)
-    .filter(([disciplina, notas]) => notas && !['aluno', 'nome_do_aluno', 'matricula', 'rm', 'nome'].includes(disciplina.toLowerCase()))
+    .filter(([disciplina, notas]) => {
+      // Ignora metadados como "NOME DA ORIGEM"
+      if (isMetadataKey(disciplina, ensino)) return false;
+      return notas && typeof notas === 'object';
+    })
     .map(([disciplina, notas]) => {
       const mediaCalculada = calculateSubjectAverage(notas);
 
