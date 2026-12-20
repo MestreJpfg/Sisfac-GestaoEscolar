@@ -78,7 +78,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground overflow-x-hidden;
   }
 
   .dark body {
@@ -93,7 +93,7 @@
 
 @layer components {
   .container {
-    @apply max-w-7xl; /* Margens e preenchimento removidos */
+    @apply max-w-7xl mx-auto px-4 md:px-6 w-full;
   }
   .bg-grid {
     background-size: var(--grid-size, 30px) var(--grid-size, 30px);

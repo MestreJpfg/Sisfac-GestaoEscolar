@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo, useEffect, useState } from 'react';
@@ -261,7 +262,7 @@ export default function DashboardPage() {
 
   const gridClasses = {
     compact: "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6",
-    default: "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+    default: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
     detailed: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
   };
 
@@ -275,14 +276,14 @@ export default function DashboardPage() {
 
   return (
     <AuthGuard>
-        <div className="flex min-h-screen flex-col bg-background">
+        <div className="flex min-h-screen flex-col bg-background overflow-x-hidden">
             <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-                <div className="container flex h-16 items-center space-x-4 sm:justify-between sm:space-x-0">
+                <div className="container flex h-16 items-center space-x-2 sm:justify-between sm:space-x-0">
                     <div className="flex items-center gap-2">
-                        <Image src="/logoyuri.png" alt="Logo" width={32} height={32} className="rounded-md" />
-                        <h1 className="text-xl font-bold text-primary hidden sm:block">Gestão Escolar</h1>
+                        <Image src="/logoyuri.png" alt="Logo" width={32} height={32} className="rounded-md shrink-0" />
+                        <h1 className="text-base sm:text-xl font-bold text-primary hidden xs:block">Gestão Escolar</h1>
                     </div>
-                    <div className="flex flex-1 items-center justify-end space-x-4">
+                    <div className="flex flex-1 items-center justify-end space-x-2 sm:space-x-4">
                         <nav className="flex items-center space-x-1">
                             <NotificationCenter />
                             <DropdownMenu>
@@ -314,7 +315,7 @@ export default function DashboardPage() {
 
             <main className="flex-1">
               <div className="container py-8">
-                <div className="mb-8 flex justify-between items-end px-4">
+                <div className="mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-end px-1 sm:px-4 gap-4">
                   <div>
                     <h2 className={cn("font-bold tracking-tight", layoutMode === 'compact' ? 'text-xl' : 'text-2xl md:text-3xl')}>Olá, {user?.displayName?.split(' ')[0]}!</h2>
                     <p className="text-muted-foreground text-sm">Aqui está o resumo operacional da unidade escolar.</p>
@@ -334,7 +335,7 @@ export default function DashboardPage() {
                     items={visibleCardIds}
                     strategy={rectSortingStrategy}
                   >
-                    <div className={`grid gap-4 px-4 ${gridClasses[layoutMode]}`}>
+                    <div className={`grid gap-4 px-1 sm:px-4 ${gridClasses[layoutMode]}`}>
                       {visibleCardIds.map((id) => {
                         const card = allCards[id];
                         return (
@@ -355,12 +356,11 @@ export default function DashboardPage() {
                   </SortableContext>
                 </DndContext>
 
-                <div className={cn("mt-8 grid gap-4 px-4", layoutMode === 'compact' ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1 lg:grid-cols-2")}>
+                <div className={cn("mt-8 grid gap-4 px-1 sm:px-4", layoutMode === 'compact' ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1 lg:grid-cols-2")}>
                     {/* Eventos Disciplinares Recentes */}
                     <Card className={cn(
                         "shadow-sm transition-all duration-500",
                         layoutMode === 'detailed' ? "bg-card border-primary/20 shadow-2xl shadow-primary/5" : "bg-card",
-                        layoutMode === 'compact' ? "p-0" : ""
                     )}>
                         <CardHeader className={cn(layoutMode === 'compact' ? 'p-4 pb-2' : 'p-6')}>
                             <div className="flex items-center gap-2">
@@ -384,12 +384,12 @@ export default function DashboardPage() {
                                         <div key={i} className="flex flex-col gap-1 pb-3 border-b last:border-0 border-primary/5 cursor-pointer hover:bg-muted/50 transition-colors p-2 rounded-lg" onClick={() => router.push('/dashboard/occurrences')}>
                                             <div className="flex justify-between items-start">
                                                 <span className="text-sm font-bold truncate max-w-[200px] uppercase">{ev.studentName}</span>
-                                                <Badge variant="outline" className="text-[9px] h-5 uppercase font-black bg-muted/50">{ev.type}</Badge>
+                                                <Badge variant="outline" className="text-[9px] h-5 uppercase font-black bg-muted/50 shrink-0">{ev.type}</Badge>
                                             </div>
                                             <p className="text-xs text-muted-foreground line-clamp-1 italic">"{ev.description}"</p>
                                             <div className="flex justify-between text-[10px] text-muted-foreground mt-1 uppercase font-bold">
-                                                <span className="text-primary/70">{ev.studentClass}</span>
-                                                <span>{ev.date ? format(new Date(ev.date), 'dd/MM HH:mm', { locale: ptBR }) : '--/--'}</span>
+                                                <span className="text-primary/70 truncate">{ev.studentClass}</span>
+                                                <span className="shrink-0">{ev.date ? format(new Date(ev.date), 'dd/MM HH:mm', { locale: ptBR }) : '--/--'}</span>
                                             </div>
                                         </div>
                                     ))}
@@ -423,7 +423,7 @@ export default function DashboardPage() {
                         <CardContent className={cn(layoutMode === 'compact' ? 'p-4 pt-0' : 'p-6 pt-0')}>
                              <div className={cn(
                                  "grid gap-2",
-                                 layoutMode === 'compact' ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-2"
+                                 layoutMode === 'compact' ? "grid-cols-1 xs:grid-cols-2" : "grid-cols-1 sm:grid-cols-2"
                              )}>
                                 <ShortcutButton icon={UserCog} label="Meu Perfil" onClick={() => router.push('/profile')} compact={layoutMode === 'compact'} />
                                 
@@ -443,7 +443,7 @@ export default function DashboardPage() {
                              </div>
                              {layoutMode === 'detailed' && (
                                  <div className="mt-6 p-4 rounded-xl border border-dashed border-primary/20 bg-primary/5 flex items-center gap-4 animate-pulse">
-                                     <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                                     <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                                          <Star className="h-5 w-5 text-primary" />
                                      </div>
                                      <div>
@@ -468,7 +468,7 @@ function ShortcutButton({ icon: Icon, label, onClick, compact }: { icon: any, la
         <Button 
             variant="secondary" 
             className={cn(
-                "justify-start transition-all hover:bg-primary hover:text-primary-foreground group",
+                "justify-start transition-all hover:bg-primary hover:text-primary-foreground group overflow-hidden",
                 compact ? "h-9 text-[9px] px-2" : "h-11 text-xs"
             )} 
             onClick={onClick}

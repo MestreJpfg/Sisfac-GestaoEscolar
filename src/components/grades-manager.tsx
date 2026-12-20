@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -552,7 +553,7 @@ export default function GradesManager() {
                 ) : (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
                         {/* Painel de Estatísticas Primeiro */}
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                             <StatCard icon={TrendingUp} label={selectedDiscipline === 'Resultado Final' ? "Média Global" : "Média Disciplina"} value={globalStats?.avgGlobal.toFixed(1).replace('.', ',') || '0,0'} color="text-primary" />
                             <StatCard icon={UserCheck} label="Aprovados" value={globalStats?.approved || 0} color="text-green-600" />
                             <StatCard icon={AlertTriangle} label="Recuperação" value={globalStats?.recovery || 0} color="text-destructive" />
@@ -562,7 +563,7 @@ export default function GradesManager() {
                         {/* Filtro de Situação Abaixo */}
                         <div className="flex flex-wrap items-center gap-2 px-1">
                             <p className="text-[9px] font-black uppercase text-muted-foreground mr-2 tracking-widest">Filtrar Situação:</p>
-                            <div className="flex bg-muted/30 p-1 rounded-xl border border-primary/5">
+                            <div className="flex flex-wrap bg-muted/30 p-1 rounded-xl border border-primary/5">
                                 <Button 
                                     variant="ghost" 
                                     size="sm" 
@@ -611,7 +612,7 @@ export default function GradesManager() {
                         </div>
 
                         <Card className="border-primary/10 overflow-hidden shadow-md">
-                            <CardHeader className="bg-muted/30 border-b py-3 flex flex-row items-center justify-between">
+                            <CardHeader className="bg-muted/30 border-b py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                                 <div className="space-y-0.5">
                                     <CardTitle className="text-sm font-black uppercase tracking-tight flex items-center gap-2">
                                         <BookOpen className="h-4 w-4 text-primary" /> 
@@ -619,7 +620,7 @@ export default function GradesManager() {
                                     </CardTitle>
                                     <p className="text-[10px] text-muted-foreground font-bold uppercase">Ciclo de Avaliação {selectedYear}</p>
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                      {performanceFilter !== 'all' && (
                                         <Badge variant="secondary" className="h-6 font-black text-[9px] uppercase bg-primary/10 text-primary border-none">
                                             Exibindo: {performanceFilter === 'approved' ? 'Aprovados' : performanceFilter === 'recovery' ? 'RECUPERAÇÃO' : 'PENDENTES'} ({studentsInView.length})
@@ -674,8 +675,8 @@ export default function GradesManager() {
                                                         <TableRow key={student.id} className="hover:bg-primary/5 transition-colors group h-12">
                                                             <TableCell className="text-center font-mono text-[10px] text-muted-foreground">{index + 1}</TableCell>
                                                             <TableCell className="py-2">
-                                                                <div className="flex flex-col">
-                                                                    <span className="font-bold text-xs uppercase group-hover:text-primary transition-colors">{student.nome}</span>
+                                                                <div className="flex flex-col min-w-[150px]">
+                                                                    <span className="font-bold text-xs uppercase group-hover:text-primary transition-colors truncate">{student.nome}</span>
                                                                     <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">RM: {student.rm} • {student.serie} {student.classe}</span>
                                                                 </div>
                                                             </TableCell>
@@ -715,8 +716,8 @@ export default function GradesManager() {
                                                     <TableRow key={student.id} className="hover:bg-primary/5 transition-colors border-primary/5 group h-12">
                                                         <TableCell className="text-center font-mono text-[10px] text-muted-foreground">{index + 1}</TableCell>
                                                         <TableCell className="py-2">
-                                                            <div className="flex flex-col">
-                                                                <span className="font-bold text-xs uppercase group-hover:text-primary transition-colors">{student.nome}</span>
+                                                            <div className="flex flex-col min-w-[150px]">
+                                                                <span className="font-bold text-xs uppercase group-hover:text-primary transition-colors truncate">{student.nome}</span>
                                                                 <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">RM: {student.rm} • {student.serie} {student.classe}</span>
                                                             </div>
                                                         </TableCell>
@@ -769,11 +770,11 @@ export default function GradesManager() {
                     </div>
                 )
             ) : (
-                <div className="p-32 text-center flex flex-col items-center justify-center border-2 border-dashed rounded-[2.5rem] bg-muted/5 group hover:bg-muted/10 transition-all duration-500">
+                <div className="p-12 md:p-32 text-center flex flex-col items-center justify-center border-2 border-dashed rounded-[2.5rem] bg-muted/5 group hover:bg-muted/10 transition-all duration-500">
                     <div className="h-24 w-24 rounded-full bg-primary/5 flex items-center justify-center group-hover:scale-110 transition-transform duration-500">
                         <TrendingUp className="h-12 w-12 text-primary/20" />
                     </div>
-                    <h3 className="mt-8 text-2xl font-black uppercase tracking-widest text-muted-foreground">Monitor de Desempenho</h3>
+                    <h3 className="mt-8 text-xl md:text-2xl font-black uppercase tracking-widest text-muted-foreground">Monitor de Desempenho</h3>
                     <p className="text-sm text-muted-foreground/50 max-w-sm mx-auto mt-3 font-medium leading-relaxed">
                         Selecione um Segmento de Ensino para visualizar os indicadores de aproveitamento e gerar relatórios de RECUPERAÇÃO.
                     </p>
@@ -793,7 +794,7 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any, label: strin
                 </div>
                 <div>
                     <p className="text-[9px] font-black uppercase text-muted-foreground tracking-[0.2em] mb-0.5">{label}</p>
-                    <p className="text-2xl font-black tracking-tight">{value}</p>
+                    <p className="text-xl md:text-2xl font-black tracking-tight">{value}</p>
                 </div>
             </CardContent>
         </Card>

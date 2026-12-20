@@ -115,9 +115,9 @@ export default function StudentTable({ students, onRowClick, onReportCardClick, 
                     return (
                     <TableRow key={student.id} onClick={() => onRowClick(student)} className="group cursor-pointer hover:bg-primary/5 transition-colors border-primary/5">
                         <TableCell className="font-bold text-left whitespace-nowrap py-4">
-                            <div className="flex flex-col">
-                                <span className="group-hover:text-primary transition-colors">{student.nome || <span className="text-muted-foreground italic font-normal">Sem nome</span>}</span>
-                                <span className="text-[10px] text-muted-foreground font-normal sm:hidden uppercase">{student.serie} • {student.classe}</span>
+                            <div className="flex flex-col max-w-[200px] sm:max-w-none overflow-hidden">
+                                <span className="group-hover:text-primary transition-colors truncate">{student.nome || <span className="text-muted-foreground italic font-normal">Sem nome</span>}</span>
+                                <span className="text-[10px] text-muted-foreground font-normal sm:hidden uppercase truncate">{student.serie} • {student.classe}</span>
                             </div>
                         </TableCell>
                         <TableCell className="text-center whitespace-nowrap hidden sm:table-cell font-medium text-muted-foreground">{student.serie}</TableCell>
