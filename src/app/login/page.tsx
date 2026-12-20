@@ -15,7 +15,7 @@ import {
   fetchSignInMethodsForEmail,
   sendPasswordResetEmail
 } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -25,6 +25,9 @@ import { Loader2, Eye, EyeOff, KeyRound } from 'lucide-react';
 import Image from 'next/image';
 import AppFooter from '@/components/app-footer';
 import Link from 'next/link';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const loginSchema = z.object({
   email: z.string().email({ message: 'Por favor, insira um email válido.' }),
@@ -67,61 +70,62 @@ export default function LoginPage() {
 
   const handleAuthSuccess = async (user: User) => {
     if (!firestore || !user) {
-      toast({ variant: 'destructive', title: 'Erro de Conexão', description: 'Serviço de base de dados não encontrado.' });
       setIsLoading(false);
       setIsGoogleLoading(false);
       return;
     }
   
-    try {
-      const userDocRef = doc(firestore, 'users', user.uid);
-      const userDoc = await getDoc(userDocRef);
+    const userDocRef = doc(firestore, 'users', user.uid);
+    
+    // getDoc is awaited because we need to know where to redirect
+    getDoc(userDocRef)
+      .then((userDoc) => {
+        const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com', 'mestrejp@hotmail.com']; 
+        const userEmail = user.email?.toLowerCase() || '';
+        const isMasterAdmin = adminEmails.includes(userEmail);
 
-      const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com', 'mestrejp@hotmail.com']; 
-      const userEmail = user.email?.toLowerCase() || '';
-      const isMasterAdmin = adminEmails.includes(userEmail);
+        if (userDoc.exists()) {
+            const userData = userDoc.data();
+            const updates: any = {};
+            
+            if (!userData.createdAt) updates.createdAt = new Date().toISOString();
+            
+            if (isMasterAdmin && (userData.profileId !== 'Administrador' || !userData.profileCompleted)) {
+                updates.profileId = 'Administrador';
+                updates.profileCompleted = true; 
+            }
 
-      if (userDoc.exists()) {
-          const userData = userDoc.data();
-          const updates: any = {};
-          
-          if (!userData.createdAt) updates.createdAt = new Date().toISOString();
-          
-          if (isMasterAdmin && (userData.profileId !== 'Administrador' || !userData.profileCompleted)) {
-              updates.profileId = 'Administrador';
-              updates.profileCompleted = true; 
-          }
-
-          if (Object.keys(updates).length > 0) {
-              await setDoc(userDocRef, updates, { merge: true });
-          }
-          
-          if (userData?.profileCompleted || isMasterAdmin) {
-              router.push('/dashboard');
-          } else {
-              router.push('/profile'); 
-          }
-      } else {
-          const newUserData = {
-              uid: user.uid,
-              name: user.displayName || userEmail.split('@')[0] || 'Novo Utilizador',
-              email: userEmail,
-              profileId: isMasterAdmin ? 'Administrador' : 'Aluno',
-              customPermissions: [],
-              createdAt: new Date().toISOString(),
-              photoURL: user.photoURL || null,
-              profileCompleted: isMasterAdmin, 
-          };
-      
-          await setDoc(userDocRef, newUserData);
-          router.push(isMasterAdmin ? '/dashboard' : '/profile');
-      }
-    } catch (error) {
-      console.error("Auth Success Sync Error:", error);
-      toast({ variant: 'destructive', title: 'Erro de Sincronização', description: 'Houve um problema ao preparar a sua sessão.' });
-      setIsLoading(false);
-      setIsGoogleLoading(false);
-    }
+            if (Object.keys(updates).length > 0) {
+                setDocumentNonBlocking(userDocRef, updates, { merge: true });
+            }
+            
+            router.push(userData?.profileCompleted || isMasterAdmin ? '/dashboard' : '/profile');
+        } else {
+            const newUserData = {
+                uid: user.uid,
+                name: user.displayName || userEmail.split('@')[0] || 'Novo Utilizador',
+                email: userEmail,
+                profileId: isMasterAdmin ? 'Administrador' : 'Aluno',
+                customPermissions: [],
+                createdAt: new Date().toISOString(),
+                photoURL: user.photoURL || null,
+                profileCompleted: isMasterAdmin, 
+            };
+        
+            setDocumentNonBlocking(userDocRef, newUserData);
+            router.push(isMasterAdmin ? '/dashboard' : '/profile');
+        }
+      })
+      .catch((error) => {
+        // Emit rich contextual error for debugging
+        const permissionError = new FirestorePermissionError({
+          path: userDocRef.path,
+          operation: 'get'
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        setIsLoading(false);
+        setIsGoogleLoading(false);
+      });
   };
   
   const handleForgotPassword = async () => {
@@ -158,7 +162,6 @@ export default function LoginPage() {
   const onSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
     if (!auth) {
-        toast({ variant: 'destructive', title: 'Erro de Autenticação', description: 'Serviço de autenticação não encontrado.' });
         setIsLoading(false);
         return;
     }
@@ -188,7 +191,6 @@ export default function LoginPage() {
   const handleGoogleSignIn = async () => {
     setIsGoogleLoading(true);
     if (!auth) {
-        toast({ variant: 'destructive', title: 'Erro de Autenticação', description: 'Serviço de autenticação não encontrado.' });
         setIsGoogleLoading(false);
         return;
     }
@@ -197,7 +199,6 @@ export default function LoginPage() {
       const result = await signInWithPopup(auth, provider);
       await handleAuthSuccess(result.user);
     } catch (error: any) {
-      console.error("Google Sign-In Error:", error);
       toast({ variant: 'destructive', title: 'Erro no Login com Google', description: 'Não foi possível autenticar. Tente novamente.' });
       setIsGoogleLoading(false);
     }
@@ -278,8 +279,8 @@ export default function LoginPage() {
                     )}
                 />
                 <Button type="submit" className="w-full h-11 text-base font-bold shadow-lg" disabled={isLoading || isGoogleLoading}>
-                    {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <KeyRound className="mr-2 h-5 w-5" />}
-                    {isLoading ? 'A entrar...' : 'Entrar no Sistema'}
+                    {isLoading || isGoogleLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <KeyRound className="mr-2 h-5 w-5" />}
+                    {isLoading || isGoogleLoading ? 'A entrar...' : 'Entrar no Sistema'}
                 </Button>
                 </form>
             </Form>

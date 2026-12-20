@@ -53,8 +53,10 @@ service cloud.firestore {
     // Regras específicas por coleção
 
     match /users/{userId} {
-      allow get, create, update: if isSignedIn() && (request.auth.uid == userId || hasPermission('manage:users'));
-      allow list, delete: if hasPermission('manage:users') || hasPermission('manage:database');
+      // Regra prioritária: utilizador pode gerir o seu próprio perfil sem verificações complexas
+      allow get, create, update: if isSignedIn() && request.auth.uid == userId;
+      // Administradores com permissão específica podem gerir qualquer utilizador
+      allow get, create, update, list, delete: if hasPermission('manage:users') || hasPermission('manage:database');
     }
     
     match /profiles/{profileId} {
