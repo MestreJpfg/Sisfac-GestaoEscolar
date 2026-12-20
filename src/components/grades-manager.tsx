@@ -149,7 +149,6 @@ export default function GradesManager() {
         if (!boletimNotas || !searchName) return null;
         const normalizedSearch = normalizeAcademicString(searchName);
         
-        // Mapeamento específico para lidar com variações mantendo a whitelist
         if (normalizedSearch.includes('portuguesa')) return 'lingua_portuguesa';
         if (normalizedSearch.includes('religioso')) return 'ensino_religioso';
         if (normalizedSearch.includes('literatura')) return 'arteliteratura';
@@ -544,58 +543,6 @@ export default function GradesManager() {
                 </CardContent>
             </Card>
 
-            {isDataVisible && (
-                <div className="flex flex-wrap items-center gap-2 px-1">
-                    <p className="text-[9px] font-black uppercase text-muted-foreground mr-2 tracking-widest">Filtrar Situação:</p>
-                    <div className="flex bg-muted/30 p-1 rounded-xl border border-primary/5">
-                        <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={() => setPerformanceFilter('all')}
-                            className={cn(
-                                "h-8 text-[10px] font-black uppercase px-4 rounded-lg transition-all",
-                                performanceFilter === 'all' ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            Todos
-                        </Button>
-                        <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={() => setPerformanceFilter('approved')}
-                            className={cn(
-                                "h-8 text-[10px] font-black uppercase px-4 rounded-lg transition-all gap-2",
-                                performanceFilter === 'approved' ? "bg-background text-green-600 shadow-sm" : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            <CheckCircle className="h-3 w-3" /> Aprovados
-                        </Button>
-                        <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={() => setPerformanceFilter('recovery')}
-                            className={cn(
-                                "h-8 text-[10px] font-black uppercase px-4 rounded-lg transition-all gap-2",
-                                performanceFilter === 'recovery' ? "bg-background text-destructive shadow-sm" : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            <AlertTriangle className="h-3 w-3" /> Recuperação
-                        </Button>
-                        <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={() => setPerformanceFilter('pending')}
-                            className={cn(
-                                "h-8 text-[10px] font-black uppercase px-4 rounded-lg transition-all gap-2",
-                                performanceFilter === 'pending' ? "bg-background text-orange-600 shadow-sm" : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            <FileQuestion className="h-3 w-3" /> Pendentes
-                        </Button>
-                    </div>
-                </div>
-            )}
-
             {isDataVisible ? (
                 isLoadingStudents ? (
                     <div className="flex flex-col items-center justify-center py-32">
@@ -604,11 +551,63 @@ export default function GradesManager() {
                     </div>
                 ) : (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+                        {/* Painel de Estatísticas Primeiro */}
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                             <StatCard icon={TrendingUp} label={selectedDiscipline === 'Resultado Final' ? "Média Global" : "Média Disciplina"} value={globalStats?.avgGlobal.toFixed(1).replace('.', ',') || '0,0'} color="text-primary" />
                             <StatCard icon={UserCheck} label="Aprovados" value={globalStats?.approved || 0} color="text-green-600" />
                             <StatCard icon={AlertTriangle} label="Recuperação" value={globalStats?.recovery || 0} color="text-destructive" />
                             <StatCard icon={GraduationCap} label="Taxa de Êxito" value={globalStats ? `${globalStats.successRate.toFixed(1)}%` : '0%'} color="text-blue-600" />
+                        </div>
+
+                        {/* Filtro de Situação Abaixo */}
+                        <div className="flex flex-wrap items-center gap-2 px-1">
+                            <p className="text-[9px] font-black uppercase text-muted-foreground mr-2 tracking-widest">Filtrar Situação:</p>
+                            <div className="flex bg-muted/30 p-1 rounded-xl border border-primary/5">
+                                <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    onClick={() => setPerformanceFilter('all')}
+                                    className={cn(
+                                        "h-8 text-[10px] font-black uppercase px-4 rounded-lg transition-all",
+                                        performanceFilter === 'all' ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    Todos
+                                </Button>
+                                <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    onClick={() => setPerformanceFilter('approved')}
+                                    className={cn(
+                                        "h-8 text-[10px] font-black uppercase px-4 rounded-lg transition-all gap-2",
+                                        performanceFilter === 'approved' ? "bg-background text-green-600 shadow-sm" : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    <CheckCircle className="h-3 w-3" /> Aprovados
+                                </Button>
+                                <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    onClick={() => setPerformanceFilter('recovery')}
+                                    className={cn(
+                                        "h-8 text-[10px] font-black uppercase px-4 rounded-lg transition-all gap-2",
+                                        performanceFilter === 'recovery' ? "bg-background text-destructive shadow-sm" : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    <AlertTriangle className="h-3 w-3" /> Recuperação
+                                </Button>
+                                <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    onClick={() => setPerformanceFilter('pending')}
+                                    className={cn(
+                                        "h-8 text-[10px] font-black uppercase px-4 rounded-lg transition-all gap-2",
+                                        performanceFilter === 'pending' ? "bg-background text-orange-600 shadow-sm" : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    <FileQuestion className="h-3 w-3" /> Pendentes
+                                </Button>
+                            </div>
                         </div>
 
                         <Card className="border-primary/10 overflow-hidden shadow-md">
