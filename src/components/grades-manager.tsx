@@ -157,6 +157,17 @@ export default function GradesManager() {
 
     const shouldIgnoreDisciplineForStudent = (key: string, studentEnsino: string) => {
         const normKey = normalizeAcademicString(key);
+        
+        // Lista expandida de chaves de metadados para ignorar no loop de disciplinas
+        const metadataKeys = [
+            'aluno', 'nome', 'rm', 'matricula', 'id', 'censo', 'cpf', 
+            'serie', 'classe', 'turma', 'turno', 'ensino', 'filiacao', 
+            'nascimento', 'telefone', 'endereco', 'responsavel', 
+            'mae', 'pai', 'situacao', 'status', 'data', 'resultado', 'info'
+        ];
+        
+        if (metadataKeys.some(m => normKey.includes(m))) return true;
+
         const ensino = (studentEnsino || '').toUpperCase();
         const isFund1 = ensino.includes('FUNDAMENTAL I') || ensino.includes('EFI');
         const isFund2 = ensino.includes('FUNDAMENTAL II') || ensino.includes('EFII');
@@ -202,7 +213,8 @@ export default function GradesManager() {
 
                     const isPending = Object.entries(notas).some(([key, n]: [string, any]) => {
                         if (shouldIgnoreDisciplineForStudent(key, ensino)) return false;
-                        return !n || n.etapa1 === null || n.etapa2 === null || n.etapa3 === null || n.etapa4 === null;
+                        // Uso de loose equality (== null) para capturar null ou undefined
+                        return !n || n.etapa1 == null || n.etapa2 == null || n.etapa3 == null || n.etapa4 == null;
                     });
 
                     if (performanceFilter === 'approved') return isEffectivelyApproved && annualAvg > 0;
@@ -213,7 +225,7 @@ export default function GradesManager() {
                     const discGrades = discKey ? notas?.[discKey] : null;
                     const avg = calculateSubjectAverage(discGrades);
                     
-                    const isPending = !discGrades || discGrades.etapa1 === null || discGrades.etapa2 === null || discGrades.etapa3 === null || discGrades.etapa4 === null;
+                    const isPending = !discGrades || discGrades.etapa1 == null || discGrades.etapa2 == null || discGrades.etapa3 == null || discGrades.etapa4 == null;
 
                     if (performanceFilter === 'approved') return avg !== null && avg >= 6.0;
                     if (performanceFilter === 'recovery') return avg !== null && avg < 6.0;

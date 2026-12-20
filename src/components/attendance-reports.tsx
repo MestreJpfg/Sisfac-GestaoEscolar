@@ -270,28 +270,28 @@ export default function AttendanceReports() {
                  <div className="flex flex-wrap items-center gap-3 bg-muted/20 p-3 rounded-xl border">
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
                         <Layers className="h-4 w-4 text-primary" />
-                        <Select value={dailyFilters.ensino} onValueChange={(v) => handleDailyFilterChange('ensino', v)} disabled={isLoadingStudentsOptions}>
+                        <Select value={dailyFilters.ensino || 'all'} onValueChange={(v) => handleDailyFilterChange('ensino', v)} disabled={isLoadingStudentsOptions}>
                             <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-32"><SelectValue placeholder="Ensino" /></SelectTrigger>
                             <SelectContent><SelectItem value="all">Todos</SelectItem>{uniqueFilterOptions.ensinos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
                     </div>
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
                         <BookOpen className="h-4 w-4 text-primary" />
-                        <Select value={dailyFilters.serie} onValueChange={(v) => handleDailyFilterChange('serie', v)} disabled={isLoadingStudentsOptions}>
+                        <Select value={dailyFilters.serie || 'all'} onValueChange={(v) => handleDailyFilterChange('serie', v)} disabled={isLoadingStudentsOptions}>
                             <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Série" /></SelectTrigger>
                             <SelectContent><SelectItem value="all">Todas</SelectItem>{uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>
                     </div>
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
                         <Users className="h-4 w-4 text-primary" />
-                        <Select value={dailyFilters.classe} onValueChange={(v) => handleDailyFilterChange('classe', v)} disabled={isLoadingStudentsOptions}>
+                        <Select value={dailyFilters.classe || 'all'} onValueChange={(v) => handleDailyFilterChange('classe', v)} disabled={isLoadingStudentsOptions}>
                             <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-20"><SelectValue placeholder="Turma" /></SelectTrigger>
                             <SelectContent><SelectItem value="all">Todas</SelectItem>{uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o}>TURMA {o}</SelectItem>)}</SelectContent>
                         </Select>
                     </div>
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
                         <Clock className="h-4 w-4 text-primary" />
-                        <Select value={dailyFilters.turno} onValueChange={(v) => handleDailyFilterChange('turno', v)} disabled={isLoadingStudentsOptions}>
+                        <Select value={dailyFilters.turno || 'all'} onValueChange={(v) => handleDailyFilterChange('turno', v)} disabled={isLoadingStudentsOptions}>
                             <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Turno" /></SelectTrigger>
                             <SelectContent><SelectItem value="all">Todos</SelectItem>{uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
                         </Select>

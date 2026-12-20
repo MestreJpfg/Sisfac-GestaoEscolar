@@ -84,7 +84,7 @@ export default function ServidorDataView() {
         processedServidores = processedServidores.filter(s => s.cargo === filters.cargo);
     }
     
-    processedUsers.sort((a, b) => {
+    processedServidores.sort((a, b) => {
         const aValue = a[sortConfig.key] || '';
         const bValue = b[sortConfig.key] || '';
 

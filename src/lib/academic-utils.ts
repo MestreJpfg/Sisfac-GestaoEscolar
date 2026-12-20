@@ -44,9 +44,17 @@ export const calculateAnnualAverage = (boletimAno: any): number => {
 
     const disciplineKeys = Object.keys(boletimAno.notas);
     const allSubjectAverages: number[] = [];
+    
+    // Lista de metadados para ignorar no cálculo da média anual
+    const metadataToIgnore = [
+        'aluno', 'nome', 'rm', 'matricula', 'id', 'censo', 
+        'cpf', 'serie', 'classe', 'turma', 'turno', 'ensino', 
+        'filiacao', 'nascimento', 'telefone', 'endereco', 'resultado'
+    ];
 
     disciplineKeys.forEach(key => {
-        if (['aluno', 'nome', 'rm', 'matricula'].includes(key.toLowerCase())) return;
+        const normKey = normalizeAcademicString(key);
+        if (metadataToIgnore.some(m => normKey.includes(m))) return;
         
         const average = calculateSubjectAverage(boletimAno.notas[key]);
         if (average !== null) {
