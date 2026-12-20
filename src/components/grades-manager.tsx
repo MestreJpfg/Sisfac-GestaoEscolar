@@ -159,7 +159,6 @@ export default function GradesManager() {
         if (isDataVisible && allStudents.length > 0) {
             setIsLoadingStudents(true);
             
-            // Base filtered list
             const baseList = allStudents.filter(s => {
                 const matchEnsino = normalize(s.ensino) === normalize(filters.ensino);
                 const matchSerie = !filters.serie || filters.serie === 'all' || normalize(s.serie) === normalize(filters.serie);
@@ -168,32 +167,40 @@ export default function GradesManager() {
                 return matchEnsino && matchSerie && matchClasse && matchTurno;
             });
 
-            // Apply Performance Filter
             const filteredByPerformance = baseList.filter(student => {
                 if (performanceFilter === 'all') return true;
 
                 const yearData = student.boletim?.[selectedYear];
+                const notas = yearData?.notas || {};
                 
                 if (selectedDiscipline === 'Resultado Final') {
                     const annualAvg = calculateAnnualAverage(yearData);
-                    const isApproved = annualAvg >= 6.0;
                     
-                    const notas = yearData?.notas || {};
-                    const hasPending = Object.values(notas).some((n: any) => 
+                    const hasRecoveryInSomeSubject = Object.values(notas).some((n: any) => {
+                        const m = calculateSubjectAverage(n);
+                        return m !== null && m < 6.0;
+                    });
+
+                    const isEffectivelyApproved = annualAvg >= 6.0 && !hasRecoveryInSomeSubject;
+                    const isEffectivelyInRecovery = annualAvg < 6.0 || hasRecoveryInSomeSubject;
+
+                    const isPending = Object.values(notas).some((n: any) => 
                         !n || n.etapa1 === null || n.etapa2 === null || n.etapa3 === null || n.etapa4 === null
                     );
 
-                    if (performanceFilter === 'approved') return isApproved && annualAvg > 0;
-                    if (performanceFilter === 'recovery') return annualAvg > 0 && annualAvg < 6.0;
-                    if (performanceFilter === 'pending') return hasPending || !yearData;
+                    if (performanceFilter === 'approved') return isEffectivelyApproved && annualAvg > 0;
+                    if (performanceFilter === 'recovery') return isEffectivelyInRecovery && annualAvg > 0;
+                    if (performanceFilter === 'pending') return isPending || !yearData;
                 } else {
-                    const discKey = findDisciplineKeyInBoletim(yearData?.notas, selectedDiscipline);
-                    const discGrades = discKey ? yearData?.notas?.[discKey] : null;
+                    const discKey = findDisciplineKeyInBoletim(notas, selectedDiscipline);
+                    const discGrades = discKey ? notas?.[discKey] : null;
                     const avg = calculateSubjectAverage(discGrades);
                     
+                    const isPending = !discGrades || discGrades.etapa1 === null || discGrades.etapa2 === null || discGrades.etapa3 === null || discGrades.etapa4 === null;
+
                     if (performanceFilter === 'approved') return avg !== null && avg >= 6.0;
                     if (performanceFilter === 'recovery') return avg !== null && avg < 6.0;
-                    if (performanceFilter === 'pending') return !discGrades || discGrades.etapa1 === null || discGrades.etapa2 === null || discGrades.etapa3 === null || discGrades.etapa4 === null;
+                    if (performanceFilter === 'pending') return isPending;
                 }
                 return true;
             });
@@ -244,6 +251,7 @@ export default function GradesManager() {
 
         baseStudents.forEach(student => {
             const yearData = student.boletim?.[selectedYear];
+            const notas = yearData?.notas || {};
             
             if (selectedDiscipline === 'Resultado Final') {
                 const avg = calculateAnnualAverage(yearData);
@@ -252,19 +260,17 @@ export default function GradesManager() {
                     countAverages++;
                 }
 
-                const notas = yearData?.notas || {};
                 const hasFailure = Object.values(notas).some((n: any) => {
                     if (!n) return false;
                     const m = calculateSubjectAverage(n);
                     return m !== null && m < 6.0;
                 });
 
-                if (hasFailure) totalRecovery++;
+                if (hasFailure || (avg > 0 && avg < 6.0)) totalRecovery++;
                 else if (avg >= 6.0) totalApproved++;
             } else {
-                const yearData = student.boletim?.[selectedYear];
-                const discKey = findDisciplineKeyInBoletim(yearData?.notas, selectedDiscipline);
-                const discGradesFromDb = discKey ? yearData?.notas?.[discKey] : null;
+                const discKey = findDisciplineKeyInBoletim(notas, selectedDiscipline);
+                const discGradesFromDb = discKey ? notas?.[discKey] : null;
                 const m = calculateSubjectAverage(discGradesFromDb);
 
                 if (m !== null) {
@@ -607,7 +613,7 @@ export default function GradesManager() {
                                 <div className="flex items-center gap-2">
                                      {performanceFilter !== 'all' && (
                                         <Badge variant="secondary" className="h-6 font-black text-[9px] uppercase bg-primary/10 text-primary border-none">
-                                            Exibindo: {performanceFilter === 'approved' ? 'Aprovados' : performanceFilter === 'recovery' ? 'Recuperação' : 'Pendentes'} ({studentsInView.length})
+                                            Exibindo: {performanceFilter === 'approved' ? 'Aprovados' : performanceFilter === 'recovery' ? 'RECUPERAÇÃO' : 'PENDENTES'} ({studentsInView.length})
                                         </Badge>
                                     )}
                                     <Badge variant="outline" className="h-6 font-black text-[9px] uppercase border-primary/20 bg-background text-primary">
@@ -651,7 +657,7 @@ export default function GradesManager() {
                                                         const m = calculateSubjectAverage(n);
                                                         return m !== null && m < 6.0;
                                                     });
-                                                    const isRecovery = failingSubjects.length > 0;
+                                                    const isRecovery = failingSubjects.length > 0 || (annualAvg > 0 && annualAvg < 6.0);
 
                                                     return (
                                                         <TableRow key={student.id} className="hover:bg-primary/5 transition-colors group h-12">
@@ -663,12 +669,12 @@ export default function GradesManager() {
                                                                 </div>
                                                             </TableCell>
                                                             <TableCell className="text-center">
-                                                                <span className={cn("text-sm font-black font-mono", annualAvg < 6.0 ? "text-destructive" : "text-primary")}>
+                                                                <span className={cn("text-sm font-black font-mono", annualAvg < 6.0 && annualAvg > 0 ? "text-destructive" : "text-primary")}>
                                                                     {annualAvg > 0 ? annualAvg.toFixed(1).replace('.', ',') : '-'}
                                                                 </span>
                                                             </TableCell>
                                                             <TableCell className="text-center">
-                                                                {isRecovery ? (
+                                                                {failingSubjects.length > 0 ? (
                                                                     <div className="flex flex-wrap justify-center gap-1">
                                                                         {failingSubjects.map(([k]) => (
                                                                             <Badge key={k} variant="outline" className="text-[8px] border-destructive text-destructive font-black uppercase px-1 h-4">
