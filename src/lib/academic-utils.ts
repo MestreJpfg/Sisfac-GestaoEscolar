@@ -38,40 +38,38 @@ export const calculateSubjectAverage = (notas: any): number | null => {
 };
 
 /**
- * Verifica se uma chave do objeto de notas é um metadado administrativo ou
- * uma disciplina que deve ser ignorada para o segmento específico.
+ * Filtro rigoroso: Só considera as 9 disciplinas oficiais.
+ * Tudo o resto (incluindo metadados ou variações) é considerado "Metadata" e ignorado.
  */
 export const isMetadataKey = (key: string, studentEnsino?: string): boolean => {
-    const normKey = normalizeAcademicString(key);
+    const n = normalizeAcademicString(key);
     
-    // Lista exaustiva de metadados que NÃO são disciplinas
-    const exactMetadata = [
-        'aluno', 'nome', 'rm', 'matricula', 'id', 'censo', 'id_censo', 'cpf', 
-        'cpf_aluno', 'serie', 'classe', 'turma', 'turno', 'ensino', 'filiacao', 
-        'filiacao_1', 'filiacao_2', 'cpffiliacao1', 'nascimento', 'data_nascimento',
-        'telefone', 'telefones', 'endereco', 'responsavel', 'mae', 'pai', 
-        'situacao', 'status', 'data', 'resultado', 'info', 'updatedat', 'createdat',
-        'transporte_escolar', 'carteira_estudante', 'nee', 'n', 'num', 'numero',
-        'seq', 'sequencial', 'frequencia', 'freq', 'faltas', 'total_faltas', 'media_global',
-        'resultado_final', 'parecer', 'conselho', 'situacao_final', 'idade', 'sexo',
-        'cor_raca', 'escola', 'unidade', 'observacoes', 'obs'
-    ];
+    // Whitelist das 9 disciplinas oficiais
+    const isLínguaPortuguesa = n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp';
+    const isMatematica = n === 'matematica' || n === 'mat';
+    const isCiencias = n === 'ciencias' || n === 'cn' || n === 'ci' || n === 'cien';
+    const isHistoria = n === 'historia' || n === 'his';
+    const isGeografia = n === 'geografia' || n === 'geo';
+    const isIngles = n === 'ingles' || n === 'ing' || n.includes('inglesa');
+    const isEdFisica = n.includes('fisica') || n === 'edf' || n === 'edfis';
+    const isReligiao = n.includes('religioso') || n === 'rel' || n === 'er' || n === 'religiao' || n === 'ensinoreligioso';
+    const isArte = n.includes('arte') || n.includes('literatura');
 
-    if (exactMetadata.includes(normKey)) return true;
-    
-    // Ignorar chaves muito curtas ou puramente numéricas (frequentemente lixo de Excel)
-    if (normKey.length <= 2 || /^\d+$/.test(normKey)) return true;
+    // Se NÃO for uma das 9 disciplinas, IGNORAR (é metadado)
+    if (!(isLínguaPortuguesa || isMatematica || isCiencias || isHistoria || isGeografia || isIngles || isEdFisica || isReligiao || isArte)) {
+        return true;
+    }
 
-    // Regras de segmentação de Arte
+    // Regras de segmentação de Arte (F1 vs F2)
     if (studentEnsino) {
         const ensino = studentEnsino.toUpperCase();
         const isFund1 = ensino.includes('FUNDAMENTAL I') || ensino.includes('EFI');
         const isFund2 = ensino.includes('FUNDAMENTAL II') || ensino.includes('EFII');
 
-        // Fundamental 1 usa "Arte", ignora variações de "Literatura"
-        if (isFund1 && (normKey.includes('literatura') || normKey.includes('arte-literatura'))) return true;
-        // Fundamental 2 usa "Arte/Literatura", ignora "Arte" simples
-        if (isFund2 && normKey === 'arte') return true;
+        // Fundamental 1 usa apenas "Arte", ignora "Literatura"
+        if (isFund1 && n.includes('literatura')) return true;
+        // Fundamental 2 usa obrigatoriamente "Arte/Literatura", ignora "Arte" simples
+        if (isFund2 && n === 'arte') return true;
     }
 
     return false;

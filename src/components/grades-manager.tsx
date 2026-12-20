@@ -52,7 +52,7 @@ const drawOfficialFooter = (doc: jsPDF) => {
 const getDisciplineAbbreviation = (key: string) => {
     const n = normalizeAcademicString(key);
     if (n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp') return "POR";
-    if (n.includes('religioso') || n === 'rel' || n === 'er' || n === 'ensrel') return "REL";
+    if (n.includes('religioso') || n === 'rel' || n === 'er' || n === 'ensrel' || n === 'religiao') return "REL";
     if (n === 'matematica' || n === 'mat') return "MAT";
     if (n === 'ciencias' || n === 'cien' || n === 'cn') return "CIE";
     if (n === 'geografia' || n === 'geo') return "GEO";
@@ -132,10 +132,6 @@ export default function GradesManager() {
         return { ensinos, series, classes, turnos };
     }, [allStudents, filters]);
     
-    const isClassSelected = useMemo(() => {
-        return !!(filters.ensino && filters.serie && filters.classe && filters.turno);
-    }, [filters]);
-
     const isDataVisible = useMemo(() => {
         return !!filters.ensino;
     }, [filters.ensino]);
@@ -188,8 +184,7 @@ export default function GradesManager() {
 
                     const isPending = Object.entries(notas).some(([key, n]: [string, any]) => {
                         if (isMetadataKey(key, ensino)) return false;
-                        // Metadados que sobraram e não são objetos de notas devem ser ignorados
-                        if (!n || typeof n !== 'object') return false; 
+                        if (!n || typeof n !== 'object') return true; 
                         return n.etapa1 == null || n.etapa2 == null || n.etapa3 == null || n.etapa4 == null;
                     });
 
@@ -299,7 +294,6 @@ export default function GradesManager() {
     }, [allStudents, filters, selectedYear, selectedDiscipline]);
 
     const handleGradeChange = (studentId: string, etapa: string, value: string) => {
-        if (!isClassSelected) return;
         const val = value.replace(',', '.');
         if (val === '') {
             setGrades(prev => ({ ...prev, [studentId]: { ...prev[studentId], [etapa]: null } }));
@@ -312,7 +306,7 @@ export default function GradesManager() {
     };
 
     const handleSaveChanges = async () => {
-        if (!firestore || !isClassSelected || selectedDiscipline === 'Resultado Final' || !selectedYear) return;
+        if (!firestore || selectedDiscipline === 'Resultado Final' || !selectedYear) return;
         setIsSaving(true);
         try {
             const batch = writeBatch(firestore);
@@ -528,7 +522,7 @@ export default function GradesManager() {
                                 <SelectContent>{availableDisciplines.map(d => <SelectItem key={d} value={d} className="text-[11px] font-bold uppercase">{d}</SelectItem>)}</SelectContent>
                             </Select>
                         </div>
-                        {isClassSelected && selectedDiscipline !== 'Resultado Final' && (
+                        {isDataVisible && selectedDiscipline !== 'Resultado Final' && (
                             <Button onClick={handleSaveChanges} disabled={isSaving} size="sm" className="h-9 px-6 font-black uppercase text-[10px] shadow-lg shadow-primary/20">
                                 {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> : <Save className="h-3.5 w-3.5 mr-2" />}
                                 Salvar Alterações
@@ -728,10 +722,8 @@ export default function GradesManager() {
                                                                     value={(sGrades?.[etapa] === null || sGrades?.[etapa] === undefined) ? '' : String(sGrades[etapa]).replace('.', ',')}
                                                                     onChange={(e) => handleGradeChange(student.id, etapa, e.target.value)}
                                                                     placeholder="-"
-                                                                    disabled={!isClassSelected}
                                                                     className={cn(
                                                                         "w-14 h-8 mx-auto text-center font-black text-[11px] p-0 border-none transition-all",
-                                                                        !isClassSelected && "bg-transparent cursor-default",
                                                                         (sGrades?.[etapa] !== null && sGrades?.[etapa] !== undefined && sGrades[etapa]! < 6.0) ? "text-destructive bg-destructive/5" : "text-foreground bg-muted/30",
                                                                         "focus:ring-2 focus:ring-primary focus:bg-background"
                                                                     )}
@@ -765,7 +757,7 @@ export default function GradesManager() {
                             <CardFooter className="bg-muted/20 border-t py-3 flex justify-between items-center">
                                 <p className="text-[10px] font-bold text-muted-foreground italic flex items-center gap-1.5">
                                     <InfoIcon className="h-3.5 w-3.5 text-primary" /> 
-                                    {!isClassSelected ? "Para editar notas, selecione uma Turma e Turno específicos." : "Critério: Média Final ≥ 6,0. As notas são sincronizadas ao clicar em 'Salvar Alterações'."}
+                                    Critério: Média Final ≥ 6,0. As notas são sincronizadas ao clicar em 'Salvar Alterações'.
                                 </p>
                             </CardFooter>
                         </Card>
@@ -797,6 +789,25 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any, label: strin
                 <div>
                     <p className="text-[9px] font-black uppercase text-muted-foreground tracking-[0.2em] mb-0.5">{label}</p>
                     <p className="text-2xl font-black tracking-tight">{value}</p>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+function StatBox({ icon: Icon, label, value, loading, color }: { icon: any, label: string, value: string | number, loading?: boolean, color: string }) {
+    return (
+        <Card className="border-primary/5 bg-background shadow-sm overflow-hidden relative">
+            <div className={cn("absolute top-0 left-0 w-1 h-full", color.replace('text', 'bg'))}></div>
+            <CardContent className="p-4 flex items-center gap-4">
+                <div className={cn("p-2 rounded-lg bg-muted/50", color)}>
+                    <Icon className="h-5 w-5" />
+                </div>
+                <div>
+                    <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">{label}</p>
+                    <div className="flex items-center gap-2">
+                        {loading ? <Loader2 className="h-4 w-4 animate-spin opacity-20" /> : <span className="text-xl font-black">{value}</span>}
+                    </div>
                 </div>
             </CardContent>
         </Card>
