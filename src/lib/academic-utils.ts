@@ -17,7 +17,7 @@ export const normalizeAcademicString = (str: string): string => {
 };
 
 export const calculateSubjectAverage = (notas: any): number | null => {
-    if (!notas) return null;
+    if (!notas || typeof notas !== 'object') return null;
     
     const etapaGrades = [notas.etapa1, notas.etapa2, notas.etapa3, notas.etapa4];
     const validGrades = etapaGrades
@@ -44,20 +44,23 @@ export const calculateSubjectAverage = (notas: any): number | null => {
 export const isMetadataKey = (key: string, studentEnsino?: string): boolean => {
     const normKey = normalizeAcademicString(key);
     
-    // Lista de chaves que são DEFINITIVAMENTE metadados (correspondência exata)
+    // Lista exaustiva de metadados que NÃO são disciplinas
     const exactMetadata = [
         'aluno', 'nome', 'rm', 'matricula', 'id', 'censo', 'id_censo', 'cpf', 
         'cpf_aluno', 'serie', 'classe', 'turma', 'turno', 'ensino', 'filiacao', 
         'filiacao_1', 'filiacao_2', 'cpffiliacao1', 'nascimento', 'data_nascimento',
         'telefone', 'telefones', 'endereco', 'responsavel', 'mae', 'pai', 
         'situacao', 'status', 'data', 'resultado', 'info', 'updatedat', 'createdat',
-        'transporte_escolar', 'carteira_estudante', 'nee'
+        'transporte_escolar', 'carteira_estudante', 'nee', 'n', 'num', 'numero',
+        'seq', 'sequencial', 'frequencia', 'freq', 'faltas', 'total_faltas', 'media_global',
+        'resultado_final', 'parecer', 'conselho', 'situacao_final', 'idade', 'sexo',
+        'cor_raca', 'escola', 'unidade', 'observacoes', 'obs'
     ];
 
     if (exactMetadata.includes(normKey)) return true;
     
-    // Verificação de segurança para a chave "ensino" (evitando conflito com "ensino_religioso")
-    if (normKey === 'ensino') return true;
+    // Ignorar chaves muito curtas ou puramente numéricas (frequentemente lixo de Excel)
+    if (normKey.length <= 2 || /^\d+$/.test(normKey)) return true;
 
     // Regras de segmentação de Arte
     if (studentEnsino) {
@@ -66,7 +69,7 @@ export const isMetadataKey = (key: string, studentEnsino?: string): boolean => {
         const isFund2 = ensino.includes('FUNDAMENTAL II') || ensino.includes('EFII');
 
         // Fundamental 1 usa "Arte", ignora variações de "Literatura"
-        if (isFund1 && (normKey.includes('literatura') || normKey === 'arteliteratura')) return true;
+        if (isFund1 && (normKey.includes('literatura') || normKey.includes('arte-literatura'))) return true;
         // Fundamental 2 usa "Arte/Literatura", ignora "Arte" simples
         if (isFund2 && normKey === 'arte') return true;
     }

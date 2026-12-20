@@ -188,7 +188,9 @@ export default function GradesManager() {
 
                     const isPending = Object.entries(notas).some(([key, n]: [string, any]) => {
                         if (isMetadataKey(key, ensino)) return false;
-                        return !n || n.etapa1 == null || n.etapa2 == null || n.etapa3 == null || n.etapa4 == null;
+                        // Metadados que sobraram e não são objetos de notas devem ser ignorados
+                        if (!n || typeof n !== 'object') return false; 
+                        return n.etapa1 == null || n.etapa2 == null || n.etapa3 == null || n.etapa4 == null;
                     });
 
                     if (performanceFilter === 'approved') return isEffectivelyApproved && annualAvg > 0;
@@ -266,7 +268,7 @@ export default function GradesManager() {
 
                 const hasFailure = Object.entries(notas).some(([key, n]: [string, any]) => {
                     if (isMetadataKey(key, ensino)) return false;
-                    if (!n) return false;
+                    if (!n || typeof n !== 'object') return false;
                     const m = calculateSubjectAverage(n);
                     return m !== null && m < 6.0;
                 });
@@ -381,7 +383,7 @@ export default function GradesManager() {
             const failingAverages: string[] = [];
 
             Object.entries(notas).forEach(([key, n]: [string, any]) => {
-                if (!n) return;
+                if (!n || typeof n !== 'object') return;
                 if (isMetadataKey(key, ensino)) return;
                 
                 const m = calculateSubjectAverage(n);
@@ -663,7 +665,7 @@ export default function GradesManager() {
                                                     const annualAvg = calculateAnnualAverage(yearData, ensino);
                                                     const failingSubjects = Object.entries(yearData?.notas || {}).filter(([k, n]: [string, any]) => {
                                                         if (isMetadataKey(k, ensino)) return false;
-                                                        if (!n) return false;
+                                                        if (!n || typeof n !== 'object') return false;
                                                         const m = calculateSubjectAverage(n);
                                                         return m !== null && m < 6.0;
                                                     });
