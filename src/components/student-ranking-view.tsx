@@ -261,7 +261,7 @@ export default function StudentRankingView() {
             const studentSerie = student.serie?.toUpperCase();
             if (!studentSerie || student.status === 'TRANSFERIDO') return;
 
-            const average = calculateAnnualAverage(student.boletim?.[currentYear]);
+            const average = calculateAnnualAverage(student.boletim?.[currentYear], student.ensino);
             if (average > 0) {
                 const rankedStudent: RankedStudent = {
                     id: student.id,
@@ -585,7 +585,7 @@ export default function StudentRankingView() {
 
     const stats = useMemo(() => {
         const highPerformers = allStudents.filter(s => {
-            const avg = calculateAnnualAverage(s.boletim?.[currentYear]);
+            const avg = calculateAnnualAverage(s.boletim?.[currentYear], s.ensino);
             return avg >= 9.0;
         }).length;
 

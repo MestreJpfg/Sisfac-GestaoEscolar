@@ -37,7 +37,44 @@ export const calculateSubjectAverage = (notas: any): number | null => {
     return validGrades.reduce((sum, grade) => sum + grade, 0) / validGrades.length;
 };
 
-export const calculateAnnualAverage = (boletimAno: any): number => {
+/**
+ * Verifica se uma chave do objeto de notas é um metadado administrativo ou
+ * uma disciplina que deve ser ignorada para o segmento específico.
+ */
+export const isMetadataKey = (key: string, studentEnsino?: string): boolean => {
+    const normKey = normalizeAcademicString(key);
+    
+    // Lista de chaves que são DEFINITIVAMENTE metadados (correspondência exata)
+    const exactMetadata = [
+        'aluno', 'nome', 'rm', 'matricula', 'id', 'censo', 'id_censo', 'cpf', 
+        'cpf_aluno', 'serie', 'classe', 'turma', 'turno', 'ensino', 'filiacao', 
+        'filiacao_1', 'filiacao_2', 'cpffiliacao1', 'nascimento', 'data_nascimento',
+        'telefone', 'telefones', 'endereco', 'responsavel', 'mae', 'pai', 
+        'situacao', 'status', 'data', 'resultado', 'info', 'updatedat', 'createdat',
+        'transporte_escolar', 'carteira_estudante', 'nee'
+    ];
+
+    if (exactMetadata.includes(normKey)) return true;
+    
+    // Verificação de segurança para a chave "ensino" (evitando conflito com "ensino_religioso")
+    if (normKey === 'ensino') return true;
+
+    // Regras de segmentação de Arte
+    if (studentEnsino) {
+        const ensino = studentEnsino.toUpperCase();
+        const isFund1 = ensino.includes('FUNDAMENTAL I') || ensino.includes('EFI');
+        const isFund2 = ensino.includes('FUNDAMENTAL II') || ensino.includes('EFII');
+
+        // Fundamental 1 usa "Arte", ignora variações de "Literatura"
+        if (isFund1 && (normKey.includes('literatura') || normKey === 'arteliteratura')) return true;
+        // Fundamental 2 usa "Arte/Literatura", ignora "Arte" simples
+        if (isFund2 && normKey === 'arte') return true;
+    }
+
+    return false;
+};
+
+export const calculateAnnualAverage = (boletimAno: any, studentEnsino?: string): number => {
     if (!boletimAno || !boletimAno.notas || typeof boletimAno.notas !== 'object') {
         return 0;
     }
@@ -45,16 +82,8 @@ export const calculateAnnualAverage = (boletimAno: any): number => {
     const disciplineKeys = Object.keys(boletimAno.notas);
     const allSubjectAverages: number[] = [];
     
-    // Lista de metadados para ignorar no cálculo da média anual
-    const metadataToIgnore = [
-        'aluno', 'nome', 'rm', 'matricula', 'id', 'censo', 
-        'cpf', 'serie', 'classe', 'turma', 'turno', 'ensino', 
-        'filiacao', 'nascimento', 'telefone', 'endereco', 'resultado'
-    ];
-
     disciplineKeys.forEach(key => {
-        const normKey = normalizeAcademicString(key);
-        if (metadataToIgnore.some(m => normKey.includes(m))) return;
+        if (isMetadataKey(key, studentEnsino)) return;
         
         const average = calculateSubjectAverage(boletimAno.notas[key]);
         if (average !== null) {

@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { disciplinas as rawDisciplines } from '@/lib/disciplinas.json';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { calculateAnnualAverage, calculateSubjectAverage, normalizeAcademicString } from '@/lib/academic-utils';
+import { calculateAnnualAverage, calculateSubjectAverage, normalizeAcademicString, isMetadataKey } from '@/lib/academic-utils';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import jsPDF from 'jspdf';
@@ -155,31 +155,6 @@ export default function GradesManager() {
         return Object.keys(boletimNotas).find(key => normalizeAcademicString(key) === normalizedSearch) || normalizedSearch;
     };
 
-    const shouldIgnoreDisciplineForStudent = (key: string, studentEnsino: string) => {
-        const normKey = normalizeAcademicString(key);
-        
-        // Lista expandida de chaves de metadados para ignorar no loop de disciplinas
-        const metadataKeys = [
-            'aluno', 'nome', 'rm', 'matricula', 'id', 'censo', 'cpf', 
-            'serie', 'classe', 'turma', 'turno', 'ensino', 'filiacao', 
-            'nascimento', 'telefone', 'endereco', 'responsavel', 
-            'mae', 'pai', 'situacao', 'status', 'data', 'resultado', 'info'
-        ];
-        
-        if (metadataKeys.some(m => normKey.includes(m))) return true;
-
-        const ensino = (studentEnsino || '').toUpperCase();
-        const isFund1 = ensino.includes('FUNDAMENTAL I') || ensino.includes('EFI');
-        const isFund2 = ensino.includes('FUNDAMENTAL II') || ensino.includes('EFII');
-
-        // Ignorar Arte/Literatura no Fund 1
-        if (isFund1 && normKey.includes('literatura')) return true;
-        // Ignorar Arte simples no Fund 2
-        if (isFund2 && normKey === 'arte') return true;
-        
-        return false;
-    };
-
     useEffect(() => {
         if (isDataVisible && allStudents.length > 0) {
             setIsLoadingStudents(true);
@@ -200,10 +175,10 @@ export default function GradesManager() {
                 const ensino = student.ensino || '';
                 
                 if (selectedDiscipline === 'Resultado Final') {
-                    const annualAvg = calculateAnnualAverage(yearData);
+                    const annualAvg = calculateAnnualAverage(yearData, ensino);
                     
                     const hasRecoveryInSomeSubject = Object.entries(notas).some(([key, n]: [string, any]) => {
-                        if (shouldIgnoreDisciplineForStudent(key, ensino)) return false;
+                        if (isMetadataKey(key, ensino)) return false;
                         const m = calculateSubjectAverage(n);
                         return m !== null && m < 6.0;
                     });
@@ -212,8 +187,7 @@ export default function GradesManager() {
                     const isEffectivelyInRecovery = annualAvg < 6.0 || hasRecoveryInSomeSubject;
 
                     const isPending = Object.entries(notas).some(([key, n]: [string, any]) => {
-                        if (shouldIgnoreDisciplineForStudent(key, ensino)) return false;
-                        // Uso de loose equality (== null) para capturar null ou undefined
+                        if (isMetadataKey(key, ensino)) return false;
                         return !n || n.etapa1 == null || n.etapa2 == null || n.etapa3 == null || n.etapa4 == null;
                     });
 
@@ -284,14 +258,14 @@ export default function GradesManager() {
             const ensino = student.ensino || '';
             
             if (selectedDiscipline === 'Resultado Final') {
-                const avg = calculateAnnualAverage(yearData);
+                const avg = calculateAnnualAverage(yearData, ensino);
                 if (avg > 0) {
                     sumAverages += avg;
                     countAverages++;
                 }
 
                 const hasFailure = Object.entries(notas).some(([key, n]: [string, any]) => {
-                    if (shouldIgnoreDisciplineForStudent(key, ensino)) return false;
+                    if (isMetadataKey(key, ensino)) return false;
                     if (!n) return false;
                     const m = calculateSubjectAverage(n);
                     return m !== null && m < 6.0;
@@ -407,8 +381,8 @@ export default function GradesManager() {
             const failingAverages: string[] = [];
 
             Object.entries(notas).forEach(([key, n]: [string, any]) => {
-                if (!n || ['aluno', 'nome', 'rm', 'matricula'].includes(key.toLowerCase())) return;
-                if (shouldIgnoreDisciplineForStudent(key, ensino)) return;
+                if (!n) return;
+                if (isMetadataKey(key, ensino)) return;
                 
                 const m = calculateSubjectAverage(n);
                 if (m !== null && m < 6.0) {
@@ -686,9 +660,9 @@ export default function GradesManager() {
                                                 const ensino = student.ensino || '';
                                                 
                                                 if (selectedDiscipline === 'Resultado Final') {
-                                                    const annualAvg = calculateAnnualAverage(yearData);
+                                                    const annualAvg = calculateAnnualAverage(yearData, ensino);
                                                     const failingSubjects = Object.entries(yearData?.notas || {}).filter(([k, n]: [string, any]) => {
-                                                        if (shouldIgnoreDisciplineForStudent(k, ensino)) return false;
+                                                        if (isMetadataKey(k, ensino)) return false;
                                                         if (!n) return false;
                                                         const m = calculateSubjectAverage(n);
                                                         return m !== null && m < 6.0;

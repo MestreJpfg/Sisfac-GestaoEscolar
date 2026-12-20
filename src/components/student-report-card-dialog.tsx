@@ -30,6 +30,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { ScrollArea } from "./ui/scroll-area";
 import StudentTranscript from "./student-transcript";
+import { calculateSubjectAverage, isMetadataKey } from "@/lib/academic-utils";
 
 
 interface Boletim {
@@ -97,10 +98,8 @@ export default function StudentReportCardDialog({
     
     return Object.entries(boletimForYear)
       .map(([disciplina, notas]: [string, any]) => {
-        const validGrades = [notas.etapa1, notas.etapa2, notas.etapa3, notas.etapa4].filter(
-          (nota): nota is number => nota !== null && nota !== undefined && !isNaN(nota)
-        );
-        const media = notas.mediaFinal ?? (validGrades.length > 0 ? validGrades.reduce((a, b) => a + b, 0) / validGrades.length : null);
+        if (isMetadataKey(disciplina, student.ensino)) return { disciplina, media: null };
+        const media = calculateSubjectAverage(notas);
         
         const cleanedDisciplina = disciplina.replace(/_/g, ' ').replace(/-/g, '/');
         const formattedDisciplina = cleanedDisciplina.charAt(0).toUpperCase() + cleanedDisciplina.slice(1);
@@ -109,7 +108,7 @@ export default function StudentReportCardDialog({
       })
       .filter(item => item.media !== null && item.media < 6.0)
       .map(item => item.disciplina);
-  }, [editableBoletim, viewedYear, isTranscriptView]);
+  }, [editableBoletim, viewedYear, isTranscriptView, student.ensino]);
 
 
   const handleGradeChange = (disciplina: string, etapa: string, value: string, year?: string) => {
