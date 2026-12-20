@@ -51,8 +51,8 @@ const drawOfficialFooter = (doc: jsPDF) => {
 
 const getDisciplineAbbreviation = (key: string) => {
     const n = normalizeAcademicString(key);
-    if (n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp') return "POR";
-    if (n.includes('religioso') || n === 'rel' || n === 'er' || n === 'ensrel' || n === 'religiao') return "REL";
+    if (n.includes('portuguesa')) return "POR";
+    if (n.includes('religioso')) return "REL";
     if (n === 'matematica' || n === 'mat') return "MAT";
     if (n === 'ciencias' || n === 'cien' || n === 'cn') return "CIE";
     if (n === 'geografia' || n === 'geo') return "GEO";

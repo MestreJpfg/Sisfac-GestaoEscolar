@@ -39,24 +39,25 @@ export const calculateSubjectAverage = (notas: any): number | null => {
 
 /**
  * Filtro rigoroso: Só considera as 9 disciplinas oficiais.
- * Tudo o resto (incluindo metadados ou variações de importação) é considerado "Metadata" e ignorado.
+ * Desconsidera nomes curtos como 'PORTUGUES' ou 'RELIGIAO' para evitar duplicidade.
  */
 export const isMetadataKey = (key: string, studentEnsino?: string): boolean => {
     if (!key) return true;
     const n = normalizeAcademicString(key);
     
-    // Whitelist das 9 disciplinas oficiais e suas variantes comuns
-    const isLinguaPortuguesa = n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp' || n.includes('gramatica');
+    // Whitelist das 9 disciplinas oficiais
+    // Removidas variações curtas (portugues, religiao) para priorizar os nomes formais
+    const isLinguaPortuguesa = n.includes('portuguesa') || n.includes('gramatica');
     const isMatematica = n === 'matematica' || n === 'mat';
     const isCiencias = n === 'ciencias' || n === 'cn' || n === 'ci' || n === 'cien' || n.includes('natureza');
     const isHistoria = n === 'historia' || n === 'his';
     const isGeografia = n === 'geografia' || n === 'geo';
     const isIngles = n === 'ingles' || n === 'ing' || n.includes('inglesa');
     const isEdFisica = n.includes('fisica') || n === 'edf' || n === 'edfis';
-    const isReligiao = n.includes('religioso') || n === 'rel' || n === 'er' || n === 'religiao' || n === 'ensinoreligioso';
+    const isReligiao = n.includes('religioso') || n === 'ensinoreligioso';
     const isArte = n.includes('arte') || n.includes('literatura');
 
-    // Se NÃO for uma das 9 disciplinas oficiais, IGNORAR (é metadado como "NOME DA ORIGEM", "NUMERO", etc)
+    // Se NÃO for uma das 9 disciplinas oficiais (ou for uma variante banida), IGNORAR
     if (!(isLinguaPortuguesa || isMatematica || isCiencias || isHistoria || isGeografia || isIngles || isEdFisica || isReligiao || isArte)) {
         return true;
     }
@@ -67,9 +68,7 @@ export const isMetadataKey = (key: string, studentEnsino?: string): boolean => {
         const isFund1 = ensino.includes('FUNDAMENTAL I') || ensino.includes('EFI') || ensino.includes('FUNDAMENTAL 1');
         const isFund2 = ensino.includes('FUNDAMENTAL II') || ensino.includes('EFII') || ensino.includes('FUNDAMENTAL 2');
 
-        // Fundamental 1 usa apenas "Arte", ignora "Literatura"
         if (isFund1 && n.includes('literatura')) return true;
-        // Fundamental 2 usa obrigatoriamente "Arte/Literatura", ignora "Arte" simples
         if (isFund2 && n === 'arte') return true;
     }
 

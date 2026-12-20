@@ -24,15 +24,16 @@ interface TranscriptPDFTemplateProps {
 
 const mapDbKeyToDiscipline = (dbKey: string): string | null => {
     if (!dbKey) return null;
-    const n = dbKey.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, '');
-    if (n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp') return "Língua Portuguesa";
+    const n = normalizeAcademicString(dbKey);
+    // Verificação rigorosa para evitar duplicidade de nomes curtos (Português/Religião)
+    if (n.includes('portuguesa')) return "Língua Portuguesa";
     if (n === 'matematica' || n === 'mat') return "Matemática";
     if (n === 'ciencias' || n === 'cien' || n === 'cn' || n === 'ci') return "Ciências";
     if (n === 'geografia' || n === 'geo') return "Geografia";
     if (n === 'historia' || n === 'his') return "História";
     if (n === 'ingles' || n === 'ing' || n.includes('inglesa')) return "Inglês";
     if (n.includes('fisica') || n === 'edf' || n === 'edfis') return "Educação Física";
-    if (n.includes('religioso') || n === 'rel' || n === 'er' || n === 'ensrel') return "Ensino Religioso";
+    if (n.includes('religioso') || n === 'ensinoreligioso') return "Ensino Religioso";
     if (n.includes('arte') || n.includes('artes') || n.includes('literatura')) return "Arte";
     return null;
 };
