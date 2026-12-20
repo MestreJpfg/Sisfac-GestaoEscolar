@@ -2,11 +2,11 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useFirestore } from '@/firebase';
-import { collection, query, doc, writeBatch, getDocs, getDoc } from 'firebase/firestore';
+import { collection, query, doc, writeBatch, getDocs } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Loader2, Save, NotebookPen, TrendingUp, AlertTriangle, GraduationCap, UserCheck, Info as InfoIcon, BookOpen, Layers, Clock, Calendar, Users, Printer, FileText, ChevronRight } from 'lucide-react';
+import { Loader2, Save, NotebookPen, TrendingUp, AlertTriangle, GraduationCap, UserCheck, Info as InfoIcon, BookOpen, Layers, Clock, Calendar, Users, Printer, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -53,7 +53,7 @@ const getDisciplineAbbreviation = (key: string) => {
     if (n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp') return "POR";
     if (n.includes('religioso') || n === 'rel' || n === 'er' || n === 'ensrel') return "REL";
     if (n === 'matematica' || n === 'mat') return "MAT";
-    if (n === 'ciencias' || n === 'cien') return "CIE";
+    if (n === 'ciencias' || n === 'cien' || n === 'cn') return "CIE";
     if (n === 'geografia' || n === 'geo') return "GEO";
     if (n === 'historia' || n === 'his') return "HIS";
     if (n === 'ingles' || n === 'ing') return "ING";
@@ -261,30 +261,51 @@ export default function GradesManager() {
         try {
             const batch = writeBatch(firestore);
             const normDiscKey = normalizeAcademicString(selectedDiscipline);
+            let updateCount = 0;
 
             for (const student of studentsInView) {
                 const studentId = student.id;
-                const studentRef = doc(firestore, 'alunos', studentId);
                 const sGrades = grades[studentId];
                 if (!sGrades) continue;
 
-                const sSnap = await getDoc(studentRef);
-                const sData = sSnap.exists() ? sSnap.data() : {};
-                const currentBoletim = JSON.parse(JSON.stringify(sData.boletim || {}));
+                // Comparar com o que já temos em memória (allStudents) para evitar re-escrita
+                const yearData = student.boletim?.[selectedYear];
+                const discKey = findDisciplineKeyInBoletim(yearData?.notas, selectedDiscipline) || normDiscKey;
+                const currentGradesInDb = yearData?.notas?.[discKey] || {};
 
-                if (!currentBoletim[selectedYear]) currentBoletim[selectedYear] = { info: {}, notas: {} };
-                if (!currentBoletim[selectedYear].notas) currentBoletim[selectedYear].notas = {};
-                
-                const targetKey = findDisciplineKeyInBoletim(currentBoletim[selectedYear].notas, selectedDiscipline) || normDiscKey;
-                
+                // Dirty check: só salva se houver diferença real
+                const hasChanged = 
+                    sGrades.etapa1 !== (currentGradesInDb.etapa1 ?? null) ||
+                    sGrades.etapa2 !== (currentGradesInDb.etapa2 ?? null) ||
+                    sGrades.etapa3 !== (currentGradesInDb.etapa3 ?? null) ||
+                    sGrades.etapa4 !== (currentGradesInDb.etapa4 ?? null);
+
+                if (!hasChanged) continue;
+
+                const studentRef = doc(firestore, 'alunos', studentId);
                 const avg = calculateSubjectAverage(sGrades);
-                currentBoletim[selectedYear].notas[targetKey] = { ...sGrades, mediaFinal: avg };
                 
-                batch.update(studentRef, { boletim: currentBoletim, updatedAt: new Date().toISOString() });
+                // Usando Dot Notation para atualizar APENAS o campo necessário, economizando banda e processamento
+                const gradePath = `boletim.${selectedYear}.notas.${discKey}`;
+                const infoPath = `boletim.${selectedYear}.info`;
+                
+                batch.update(studentRef, {
+                    [gradePath]: { ...sGrades, mediaFinal: avg },
+                    [`${infoPath}.serie`]: student.serie || null,
+                    [`${infoPath}.classe`]: student.classe || null,
+                    [`${infoPath}.turno`]: student.turno || null,
+                    updatedAt: new Date().toISOString()
+                });
+                
+                updateCount++;
             }
             
-            await batch.commit();
-            toast({ title: "Notas Sincronizadas" });
+            if (updateCount > 0) {
+                await batch.commit();
+                toast({ title: "Notas Sincronizadas", description: `${updateCount} fichas foram atualizadas.` });
+            } else {
+                toast({ title: "Nenhuma alteração detectada" });
+            }
         } catch (error) {
             console.error(error);
             toast({ variant: "destructive", title: "Erro ao Salvar" });
@@ -297,9 +318,7 @@ export default function GradesManager() {
         if (studentsInView.length === 0) return;
         
         const doc = new jsPDF();
-        const timestamp = format(new Date(), "dd/MM/yyyy HH:mm", { locale: ptBR });
         const title = `LISTA DE ALUNOS EM RECUPERAÇÃO - ${selectedYear}`;
-        
         const recoveryDataByClass: Record<string, any[]> = {};
         
         studentsInView.forEach(student => {
@@ -354,7 +373,7 @@ export default function GradesManager() {
 
         currentY = 35;
 
-        classKeys.forEach((classKey, idx) => {
+        classKeys.forEach((classKey) => {
             const rows = recoveryDataByClass[classKey];
             
             if (currentY > 250) {
@@ -415,7 +434,7 @@ export default function GradesManager() {
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
                         <BookOpen className="h-4 w-4 text-primary" />
                         <Select value={filters.serie} onValueChange={v => setFilters({...filters, serie: v, classe: '', turno: ''})} disabled={!filters.ensino}>
-                            <SelectTrigger className="h-7 w-28 border-none p-0 focus:ring-0 text-[11px] font-black uppercase"><SelectValue placeholder="Série" /></SelectTrigger>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Série" /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all" className="text-[11px] font-bold">TODAS AS SÉRIES</SelectItem>
                                 {uniqueFilterOptions.series.map(o => <SelectItem key={o} value={o} className="text-[11px] font-bold">{o}</SelectItem>)}
@@ -437,7 +456,7 @@ export default function GradesManager() {
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
                         <Clock className="h-4 w-4 text-primary" />
                         <Select value={filters.turno} onValueChange={v => setFilters({...filters, turno: v})} disabled={!filters.classe || filters.classe === 'all'}>
-                            <SelectTrigger className="h-7 w-28 border-none p-0 focus:ring-0 text-[11px] font-black uppercase"><SelectValue placeholder="Turno" /></SelectTrigger>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-28"><SelectValue placeholder="Turno" /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all" className="text-[11px] font-bold">TODOS</SelectItem>
                                 {uniqueFilterOptions.turnos.map(o => <SelectItem key={o} value={o} className="text-[11px] font-bold">{o}</SelectItem>)}
