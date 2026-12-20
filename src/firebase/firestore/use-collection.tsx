@@ -9,6 +9,7 @@ import {
   QuerySnapshot,
   CollectionReference,
 } from 'firebase/firestore';
+import { getAuth } from 'firebase/auth';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -37,7 +38,6 @@ export function useCollection<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
-    // Se não houver consulta, não estamos a carregar nada.
     if (!targetRefOrQuery) {
       setData(null);
       setError(null);
@@ -61,10 +61,15 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (err: FirestoreError) => {
+        // Silencia erros de permissão se o utilizador já não estiver logado (comum em logouts)
+        const auth = getAuth();
+        if (err.code === 'permission-denied' && !auth.currentUser) {
+          setIsLoading(false);
+          return;
+        }
+
         console.error("Firestore useCollection error:", err);
         
-        // Only trigger global visual error if it's a permission issue.
-        // Connectivity issues should be handled gracefully by the local state.
         if (err.code === 'permission-denied') {
           const contextualError = new FirestorePermissionError({
             operation: 'list',
@@ -82,7 +87,7 @@ export function useCollection<T = any>(
     );
 
     return () => unsubscribe();
-  }, [targetRefOrQuery]); // Confia na estabilidade da consulta via useMemo do chamador
+  }, [targetRefOrQuery]);
 
   return { data, isLoading, error };
 }

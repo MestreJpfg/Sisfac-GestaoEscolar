@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -23,7 +22,7 @@ export function NotificationCenter() {
   const { user } = useUser();
   const firestore = useFirestore();
 
-  // 1. Verificar se o utilizador atual é admin para ver notificações
+  // Bloqueio imediato se o utilizador for nulo (logout)
   const userDocRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
     return doc(firestore, 'users', user.uid);
@@ -31,26 +30,25 @@ export function NotificationCenter() {
   const { data: userProfile } = useDoc(userDocRef);
 
   const profileDocRef = useMemoFirebase(() => {
-    if (!userProfile?.profileId || !firestore) return null;
+    if (!user || !userProfile?.profileId || !firestore) return null;
     return doc(firestore, 'profiles', userProfile.profileId);
-  }, [userProfile, firestore]);
+  }, [user, userProfile, firestore]);
   const { data: profileDetails } = useDoc(profileDocRef);
 
   const canSeeNotifications = useMemo(() => {
-    if (!userProfile) return false;
+    if (!user || !userProfile) return false;
     if (userProfile.profileId === 'Administrador' || userProfile.profileId === 'Administrador(a)') return true;
     return profileDetails?.permissions?.['manage:users'] || userProfile.customPermissions?.includes('manage:users');
-  }, [userProfile, profileDetails]);
+  }, [user, userProfile, profileDetails]);
 
-  // 2. Buscar utilizadores que ainda não completaram o perfil (novos)
   const newUsersQuery = useMemo(() => {
-    if (!firestore || !canSeeNotifications) return null;
+    if (!user || !firestore || !canSeeNotifications) return null;
     return query(collection(firestore, 'users'), where('profileCompleted', '==', false));
-  }, [firestore, canSeeNotifications]);
+  }, [user, firestore, canSeeNotifications]);
 
   const { data: newUsers, isLoading } = useCollection(newUsersQuery);
 
-  if (!canSeeNotifications || isLoading) return null;
+  if (!user || !canSeeNotifications || isLoading) return null;
 
   const count = newUsers?.length || 0;
 
