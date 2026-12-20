@@ -11,7 +11,6 @@ import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { disciplinas as rawDisciplines } from '@/lib/disciplinas.json';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { calculateAnnualAverage, calculateSubjectAverage, normalizeAcademicString, isMetadataKey } from '@/lib/academic-utils';
@@ -53,12 +52,12 @@ const getDisciplineAbbreviation = (key: string) => {
     const n = normalizeAcademicString(key);
     if (n.includes('portuguesa')) return "POR";
     if (n.includes('religioso')) return "REL";
-    if (n === 'matematica' || n === 'mat') return "MAT";
-    if (n === 'ciencias' || n === 'cien' || n === 'cn') return "CIE";
-    if (n === 'geografia' || n === 'geo') return "GEO";
-    if (n === 'historia' || n === 'his') return "HIS";
-    if (n === 'ingles' || n === 'ing') return "ING";
-    if (n.includes('fisica') || n === 'edf') return "EDF";
+    if (n === 'matematica') return "MAT";
+    if (n === 'ciencias') return "CIE";
+    if (n === 'geografia') return "GEO";
+    if (n === 'historia') return "HIS";
+    if (n === 'ingles' || n.includes('inglesa')) return "ING";
+    if (n.includes('fisica')) return "EDF";
     if (n.includes('arte')) return "ART";
     return key.substring(0, 3).toUpperCase();
 };
@@ -87,8 +86,18 @@ export default function GradesManager() {
             .replace(/[\u0300-\u036f]/g, "");
 
     const availableDisciplines = useMemo(() => {
-        const base = rawDisciplines.filter(d => d !== "Arte/Literatura");
-        return ["Resultado Final", ...base];
+        return [
+            "Resultado Final",
+            "Língua Portuguesa",
+            "Matemática",
+            "Ciências",
+            "História",
+            "Geografia",
+            "Inglês",
+            "Arte/Literatura",
+            "Educação Física",
+            "Ensino Religioso"
+        ];
     }, []);
 
     const availableYears = useMemo(() => {
@@ -140,14 +149,11 @@ export default function GradesManager() {
         if (!boletimNotas || !searchName) return null;
         const normalizedSearch = normalizeAcademicString(searchName);
         
-        if (normalizedSearch === 'arte') {
-            return Object.keys(boletimNotas).find(key => {
-                const k = normalizeAcademicString(key);
-                return k === 'arte' || k === 'artes' || k === 'arteliteratura' || k === 'arte_literatura' || k === 'arte-literatura';
-            }) || 'arte';
-        }
+        // Mapeamento específico para lidar com variações mantendo a whitelist
+        if (normalizedSearch.includes('portuguesa')) return 'lingua_portuguesa';
+        if (normalizedSearch.includes('religioso')) return 'ensino_religioso';
+        if (normalizedSearch.includes('literatura')) return 'arteliteratura';
 
-        if (boletimNotas[normalizedSearch]) return normalizedSearch;
         return Object.keys(boletimNotas).find(key => normalizeAcademicString(key) === normalizedSearch) || normalizedSearch;
     };
 
@@ -495,7 +501,7 @@ export default function GradesManager() {
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-lg border shadow-sm">
                         <Users className="h-4 w-4 text-primary" />
                         <Select value={filters.classe} onValueChange={v => setFilters({...filters, classe: v, turno: ''})} disabled={!filters.serie || filters.serie === 'all'}>
-                            <SelectTrigger className="h-7 w-20 border-none p-0 focus:ring-0 text-[11px] font-black uppercase"><SelectValue placeholder="Turma" /></SelectTrigger>
+                            <SelectTrigger className="h-7 border-none p-0 focus:ring-0 text-[11px] font-black uppercase w-20"><SelectValue placeholder="Turma" /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all" className="text-[11px] font-bold">TODAS</SelectItem>
                                 {uniqueFilterOptions.classes.map(o => <SelectItem key={o} value={o} className="text-[11px] font-bold">TURMA {o}</SelectItem>)}
@@ -789,25 +795,6 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any, label: strin
                 <div>
                     <p className="text-[9px] font-black uppercase text-muted-foreground tracking-[0.2em] mb-0.5">{label}</p>
                     <p className="text-2xl font-black tracking-tight">{value}</p>
-                </div>
-            </CardContent>
-        </Card>
-    );
-}
-
-function StatBox({ icon: Icon, label, value, loading, color }: { icon: any, label: string, value: string | number, loading?: boolean, color: string }) {
-    return (
-        <Card className="border-primary/5 bg-background shadow-sm overflow-hidden relative">
-            <div className={cn("absolute top-0 left-0 w-1 h-full", color.replace('text', 'bg'))}></div>
-            <CardContent className="p-4 flex items-center gap-4">
-                <div className={cn("p-2 rounded-lg bg-muted/50", color)}>
-                    <Icon className="h-5 w-5" />
-                </div>
-                <div>
-                    <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">{label}</p>
-                    <div className="flex items-center gap-2">
-                        {loading ? <Loader2 className="h-4 w-4 animate-spin opacity-20" /> : <span className="text-xl font-black">{value}</span>}
-                    </div>
                 </div>
             </CardContent>
         </Card>

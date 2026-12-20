@@ -38,41 +38,49 @@ export const calculateSubjectAverage = (notas: any): number | null => {
 };
 
 /**
- * Filtro rigoroso: Só considera as 9 disciplinas oficiais.
- * Desconsidera nomes curtos como 'PORTUGUES' ou 'RELIGIAO' para evitar duplicidade.
+ * FILTRO RIGOROSO DE DISCIPLINAS (Whitelist)
+ * Considera apenas as 9 disciplinas oficiais conforme anexo.
+ * Ignora variações curtas (Portugues, Religiao) e metadados (Nome da Origem).
  */
 export const isMetadataKey = (key: string, studentEnsino?: string): boolean => {
     if (!key) return true;
     const n = normalizeAcademicString(key);
     
-    // Whitelist das 9 disciplinas oficiais
-    // Removidas variações curtas (portugues, religiao) para priorizar os nomes formais
-    const isLinguaPortuguesa = n.includes('portuguesa') || n.includes('gramatica');
-    const isMatematica = n === 'matematica' || n === 'mat';
-    const isCiencias = n === 'ciencias' || n === 'cn' || n === 'ci' || n === 'cien' || n.includes('natureza');
-    const isHistoria = n === 'historia' || n === 'his';
-    const isGeografia = n === 'geografia' || n === 'geo';
-    const isIngles = n === 'ingles' || n === 'ing' || n.includes('inglesa');
-    const isEdFisica = n.includes('fisica') || n === 'edf' || n === 'edfis';
-    const isReligiao = n.includes('religioso') || n === 'ensinoreligioso';
-    const isArte = n.includes('arte') || n.includes('literatura');
+    // 1. Bloqueio explícito de chaves curtas e metadados comuns de importação
+    const banned = ['portugues', 'religiao', 'nome_da_origem', 'situacao', 'numero', 'idade', 'origem'];
+    if (banned.includes(n)) return true;
 
-    // Se NÃO for uma das 9 disciplinas oficiais (ou for uma variante banida), IGNORAR
-    if (!(isLinguaPortuguesa || isMatematica || isCiencias || isHistoria || isGeografia || isIngles || isEdFisica || isReligiao || isArte)) {
-        return true;
-    }
+    // 2. Definição da Whitelist Base (9 Disciplinas do Anexo)
+    const isLinguaPortuguesa = n === 'lingua_portuguesa';
+    const isMatematica = n === 'matematica';
+    const isCiencias = n === 'ciencias';
+    const isHistoria = n === 'historia';
+    const isGeografia = n === 'geografia';
+    const isIngles = n === 'ingles' || n === 'lingua_inglesa';
+    const isEdFisica = n === 'educacao_fisica';
+    const isReligiao = n === 'ensino_religioso';
+    const isArte = n === 'arte';
+    const isArteLiteratura = n === 'arteliteratura' || n === 'arte_literatura';
 
-    // Regras de segmentação de Arte (F1 vs F2)
+    const isAuthorizedSubject = isLinguaPortuguesa || isMatematica || isCiencias || isHistoria || 
+                               isGeografia || isIngles || isEdFisica || isReligiao || 
+                               isArte || isArteLiteratura;
+
+    if (!isAuthorizedSubject) return true;
+
+    // 3. Regra de Segmentação para ARTE vs ARTE/LITERATURA
     if (studentEnsino) {
         const ensino = studentEnsino.toUpperCase();
         const isFund1 = ensino.includes('FUNDAMENTAL I') || ensino.includes('EFI') || ensino.includes('FUNDAMENTAL 1');
         const isFund2 = ensino.includes('FUNDAMENTAL II') || ensino.includes('EFII') || ensino.includes('FUNDAMENTAL 2');
 
-        if (isFund1 && n.includes('literatura')) return true;
-        if (isFund2 && n === 'arte') return true;
+        // Fundamental 1: Apenas "ARTE". Ignora "ARTE/LITERATURA".
+        if (isFund1 && isArteLiteratura) return true;
+        // Fundamental 2: Apenas "ARTE/LITERATURA". Ignora "ARTE".
+        if (isFund2 && isArte) return true;
     }
 
-    return false;
+    return false; // É uma disciplina válida
 };
 
 export const calculateAnnualAverage = (boletimAno: any, studentEnsino?: string): number => {
