@@ -6,7 +6,7 @@ import { collection, query, doc, writeBatch, getDocs } from 'firebase/firestore'
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Loader2, Save, NotebookPen, TrendingUp, AlertTriangle, GraduationCap, UserCheck, Info as InfoIcon, BookOpen, Layers, Clock, Calendar, Users, Printer, X } from 'lucide-react';
+import { Loader2, Save, NotebookPen, TrendingUp, AlertTriangle, GraduationCap, UserCheck, Info as InfoIcon, BookOpen, Layers, Clock, Calendar, Users, Printer, X, FileQuestion, CheckCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,6 +28,7 @@ type EtapaGrade = {
     mediaFinal?: number | null;
 };
 type GradesMap = { [studentId: string]: EtapaGrade };
+type PerformanceStatus = 'all' | 'approved' | 'recovery' | 'pending';
 
 const drawOfficialFooter = (doc: jsPDF) => {
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -69,6 +70,8 @@ export default function GradesManager() {
     const [filters, setFilters] = useState({ ensino: '', serie: '', classe: '', turno: '' });
     const [selectedDiscipline, setSelectedDiscipline] = useState('Resultado Final');
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString());
+    const [performanceFilter, setPerformanceFilter] = useState<PerformanceStatus>('all');
+    
     const [allStudents, setAllStudents] = useState<any[]>([]);
     const [isLoadingOptions, setIsLoadingOptions] = useState(true);
     const [studentsInView, setStudentsInView] = useState<any[]>([]);
@@ -137,23 +140,6 @@ export default function GradesManager() {
         return !!filters.ensino;
     }, [filters.ensino]);
 
-    useEffect(() => {
-        if (isDataVisible && allStudents.length > 0) {
-            setIsLoadingStudents(true);
-            const filtered = allStudents.filter(s => {
-                const matchEnsino = normalize(s.ensino) === normalize(filters.ensino);
-                const matchSerie = !filters.serie || filters.serie === 'all' || normalize(s.serie) === normalize(filters.serie);
-                const matchClasse = !filters.classe || filters.classe === 'all' || normalize(s.classe) === normalize(filters.classe);
-                const matchTurno = !filters.turno || filters.turno === 'all' || normalize(s.turno) === normalize(filters.turno);
-                return matchEnsino && matchSerie && matchClasse && matchTurno;
-            }).sort((a,b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR'));
-            setStudentsInView(filtered);
-            setIsLoadingStudents(false);
-        } else {
-            setStudentsInView([]);
-        }
-    }, [isDataVisible, filters, allStudents]);
-
     const findDisciplineKeyInBoletim = (boletimNotas: any, searchName: string) => {
         if (!boletimNotas || !searchName) return null;
         const normalizedSearch = normalizeAcademicString(searchName);
@@ -168,6 +154,56 @@ export default function GradesManager() {
         if (boletimNotas[normalizedSearch]) return normalizedSearch;
         return Object.keys(boletimNotas).find(key => normalizeAcademicString(key) === normalizedSearch) || normalizedSearch;
     };
+
+    useEffect(() => {
+        if (isDataVisible && allStudents.length > 0) {
+            setIsLoadingStudents(true);
+            
+            // Base filtered list
+            const baseList = allStudents.filter(s => {
+                const matchEnsino = normalize(s.ensino) === normalize(filters.ensino);
+                const matchSerie = !filters.serie || filters.serie === 'all' || normalize(s.serie) === normalize(filters.serie);
+                const matchClasse = !filters.classe || filters.classe === 'all' || normalize(s.classe) === normalize(filters.classe);
+                const matchTurno = !filters.turno || filters.turno === 'all' || normalize(s.turno) === normalize(filters.turno);
+                return matchEnsino && matchSerie && matchClasse && matchTurno;
+            });
+
+            // Apply Performance Filter
+            const filteredByPerformance = baseList.filter(student => {
+                if (performanceFilter === 'all') return true;
+
+                const yearData = student.boletim?.[selectedYear];
+                
+                if (selectedDiscipline === 'Resultado Final') {
+                    const annualAvg = calculateAnnualAverage(yearData);
+                    const isApproved = annualAvg >= 6.0;
+                    
+                    const notas = yearData?.notas || {};
+                    const hasPending = Object.values(notas).some((n: any) => 
+                        !n || n.etapa1 === null || n.etapa2 === null || n.etapa3 === null || n.etapa4 === null
+                    );
+
+                    if (performanceFilter === 'approved') return isApproved && annualAvg > 0;
+                    if (performanceFilter === 'recovery') return annualAvg > 0 && annualAvg < 6.0;
+                    if (performanceFilter === 'pending') return hasPending || !yearData;
+                } else {
+                    const discKey = findDisciplineKeyInBoletim(yearData?.notas, selectedDiscipline);
+                    const discGrades = discKey ? yearData?.notas?.[discKey] : null;
+                    const avg = calculateSubjectAverage(discGrades);
+                    
+                    if (performanceFilter === 'approved') return avg !== null && avg >= 6.0;
+                    if (performanceFilter === 'recovery') return avg !== null && avg < 6.0;
+                    if (performanceFilter === 'pending') return !discGrades || discGrades.etapa1 === null || discGrades.etapa2 === null || discGrades.etapa3 === null || discGrades.etapa4 === null;
+                }
+                return true;
+            });
+
+            setStudentsInView(filteredByPerformance.sort((a,b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR')));
+            setIsLoadingStudents(false);
+        } else {
+            setStudentsInView([]);
+        }
+    }, [isDataVisible, filters, allStudents, performanceFilter, selectedDiscipline, selectedYear]);
 
     useEffect(() => {
         if (studentsInView.length > 0 && selectedDiscipline !== 'Resultado Final' && selectedYear) {
@@ -191,14 +227,22 @@ export default function GradesManager() {
     }, [studentsInView, selectedDiscipline, selectedYear]);
 
     const globalStats = useMemo(() => {
-        if (studentsInView.length === 0) return null;
+        const baseStudents = allStudents.filter(s => {
+            const matchEnsino = normalize(s.ensino) === normalize(filters.ensino);
+            const matchSerie = !filters.serie || filters.serie === 'all' || normalize(s.serie) === normalize(filters.serie);
+            const matchClasse = !filters.classe || filters.classe === 'all' || normalize(s.classe) === normalize(filters.classe);
+            const matchTurno = !filters.turno || filters.turno === 'all' || normalize(s.turno) === normalize(filters.turno);
+            return matchEnsino && matchSerie && matchClasse && matchTurno;
+        });
+
+        if (baseStudents.length === 0) return null;
 
         let totalApproved = 0;
         let totalRecovery = 0;
         let sumAverages = 0;
         let countAverages = 0;
 
-        studentsInView.forEach(student => {
+        baseStudents.forEach(student => {
             const yearData = student.boletim?.[selectedYear];
             
             if (selectedDiscipline === 'Resultado Final') {
@@ -221,8 +265,7 @@ export default function GradesManager() {
                 const yearData = student.boletim?.[selectedYear];
                 const discKey = findDisciplineKeyInBoletim(yearData?.notas, selectedDiscipline);
                 const discGradesFromDb = discKey ? yearData?.notas?.[discKey] : null;
-                const sGrades = grades[student.id] || discGradesFromDb;
-                const m = calculateSubjectAverage(sGrades);
+                const m = calculateSubjectAverage(discGradesFromDb);
 
                 if (m !== null) {
                     sumAverages += m;
@@ -237,10 +280,10 @@ export default function GradesManager() {
             avgGlobal: countAverages > 0 ? sumAverages / countAverages : 0,
             approved: totalApproved,
             recovery: totalRecovery,
-            total: studentsInView.length,
+            total: baseStudents.length,
             successRate: countAverages > 0 ? (totalApproved / countAverages) * 100 : 0
         };
-    }, [studentsInView, selectedYear, selectedDiscipline, grades]);
+    }, [allStudents, filters, selectedYear, selectedDiscipline]);
 
     const handleGradeChange = (studentId: string, etapa: string, value: string) => {
         if (!isClassSelected) return;
@@ -268,12 +311,10 @@ export default function GradesManager() {
                 const sGrades = grades[studentId];
                 if (!sGrades) continue;
 
-                // Comparar com o que já temos em memória (allStudents) para evitar re-escrita
                 const yearData = student.boletim?.[selectedYear];
                 const discKey = findDisciplineKeyInBoletim(yearData?.notas, selectedDiscipline) || normDiscKey;
                 const currentGradesInDb = yearData?.notas?.[discKey] || {};
 
-                // Dirty check: só salva se houver diferença real
                 const hasChanged = 
                     sGrades.etapa1 !== (currentGradesInDb.etapa1 ?? null) ||
                     sGrades.etapa2 !== (currentGradesInDb.etapa2 ?? null) ||
@@ -285,7 +326,6 @@ export default function GradesManager() {
                 const studentRef = doc(firestore, 'alunos', studentId);
                 const avg = calculateSubjectAverage(sGrades);
                 
-                // Usando Dot Notation para atualizar APENAS o campo necessário, economizando banda e processamento
                 const gradePath = `boletim.${selectedYear}.notas.${discKey}`;
                 const infoPath = `boletim.${selectedYear}.info`;
                 
@@ -488,6 +528,58 @@ export default function GradesManager() {
                 </CardContent>
             </Card>
 
+            {isDataVisible && (
+                <div className="flex flex-wrap items-center gap-2 px-1">
+                    <p className="text-[9px] font-black uppercase text-muted-foreground mr-2 tracking-widest">Filtrar Situação:</p>
+                    <div className="flex bg-muted/30 p-1 rounded-xl border border-primary/5">
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => setPerformanceFilter('all')}
+                            className={cn(
+                                "h-8 text-[10px] font-black uppercase px-4 rounded-lg transition-all",
+                                performanceFilter === 'all' ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"
+                            )}
+                        >
+                            Todos
+                        </Button>
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => setPerformanceFilter('approved')}
+                            className={cn(
+                                "h-8 text-[10px] font-black uppercase px-4 rounded-lg transition-all gap-2",
+                                performanceFilter === 'approved' ? "bg-background text-green-600 shadow-sm" : "text-muted-foreground hover:text-foreground"
+                            )}
+                        >
+                            <CheckCircle className="h-3 w-3" /> Aprovados
+                        </Button>
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => setPerformanceFilter('recovery')}
+                            className={cn(
+                                "h-8 text-[10px] font-black uppercase px-4 rounded-lg transition-all gap-2",
+                                performanceFilter === 'recovery' ? "bg-background text-destructive shadow-sm" : "text-muted-foreground hover:text-foreground"
+                            )}
+                        >
+                            <AlertTriangle className="h-3 w-3" /> Recuperação
+                        </Button>
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => setPerformanceFilter('pending')}
+                            className={cn(
+                                "h-8 text-[10px] font-black uppercase px-4 rounded-lg transition-all gap-2",
+                                performanceFilter === 'pending' ? "bg-background text-orange-600 shadow-sm" : "text-muted-foreground hover:text-foreground"
+                            )}
+                        >
+                            <FileQuestion className="h-3 w-3" /> Pendentes
+                        </Button>
+                    </div>
+                </div>
+            )}
+
             {isDataVisible ? (
                 isLoadingStudents ? (
                     <div className="flex flex-col items-center justify-center py-32">
@@ -512,9 +604,16 @@ export default function GradesManager() {
                                     </CardTitle>
                                     <p className="text-[10px] text-muted-foreground font-bold uppercase">Ciclo de Avaliação {selectedYear}</p>
                                 </div>
-                                <Badge variant="outline" className="h-6 font-black text-[9px] uppercase border-primary/20 bg-background text-primary">
-                                    Meta Mínima: 6,0
-                                </Badge>
+                                <div className="flex items-center gap-2">
+                                     {performanceFilter !== 'all' && (
+                                        <Badge variant="secondary" className="h-6 font-black text-[9px] uppercase bg-primary/10 text-primary border-none">
+                                            Exibindo: {performanceFilter === 'approved' ? 'Aprovados' : performanceFilter === 'recovery' ? 'Recuperação' : 'Pendentes'} ({studentsInView.length})
+                                        </Badge>
+                                    )}
+                                    <Badge variant="outline" className="h-6 font-black text-[9px] uppercase border-primary/20 bg-background text-primary">
+                                        Meta Mínima: 6,0
+                                    </Badge>
+                                </div>
                             </CardHeader>
                             <CardContent className="p-0">
                                 <div className="overflow-x-auto">
