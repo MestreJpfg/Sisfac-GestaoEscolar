@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -389,7 +388,7 @@ export default function AttendanceReports() {
                                     {individualDateRange?.from ? (individualDateRange.to ? (<>{format(individualDateRange.from, "dd/MM/yy")} - {format(individualDateRange.to, "dd/MM/yy")}</>) : (format(individualDateRange.from, "dd/MM/yy"))) : ("Período...")}
                                 </Button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0" align="end"><Calendar initialFocus mode="range" defaultMonth={individualDateRange?.from} selected={individualDateRange} onSelect={setIndividualDateRange} numberOfMonths={2}/></PopoverContent>
+                            <PopoverContent className="w-auto p-0" align="start"><Calendar initialFocus mode="range" defaultMonth={individualDateRange?.from} selected={individualDateRange} onSelect={setIndividualDateRange} numberOfMonths={2}/></PopoverContent>
                         </Popover>
                     </div>
                     <Button onClick={generateIndividualReport} disabled={isLoadingIndividual || !selectedStudent} className="h-11 px-8 shadow-lg shadow-primary/20 font-black uppercase text-xs">

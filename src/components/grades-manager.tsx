@@ -50,7 +50,7 @@ const drawOfficialFooter = (doc: jsPDF) => {
 };
 
 const getDisciplineAbbreviation = (key: string) => {
-    const n = key.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, '');
+    const n = normalizeAcademicString(key);
     if (n.includes('portuguesa') || n === 'portugues' || n === 'port' || n === 'lp') return "POR";
     if (n.includes('religioso') || n === 'rel' || n === 'er' || n === 'ensrel') return "REL";
     if (n === 'matematica' || n === 'mat') return "MAT";
@@ -155,6 +155,20 @@ export default function GradesManager() {
         return Object.keys(boletimNotas).find(key => normalizeAcademicString(key) === normalizedSearch) || normalizedSearch;
     };
 
+    const shouldIgnoreDisciplineForStudent = (key: string, studentEnsino: string) => {
+        const normKey = normalizeAcademicString(key);
+        const ensino = (studentEnsino || '').toUpperCase();
+        const isFund1 = ensino.includes('FUNDAMENTAL I') || ensino.includes('EFI');
+        const isFund2 = ensino.includes('FUNDAMENTAL II') || ensino.includes('EFII');
+
+        // Ignorar Arte/Literatura no Fund 1
+        if (isFund1 && normKey.includes('literatura')) return true;
+        // Ignorar Arte simples no Fund 2
+        if (isFund2 && normKey === 'arte') return true;
+        
+        return false;
+    };
+
     useEffect(() => {
         if (isDataVisible && allStudents.length > 0) {
             setIsLoadingStudents(true);
@@ -172,11 +186,13 @@ export default function GradesManager() {
 
                 const yearData = student.boletim?.[selectedYear];
                 const notas = yearData?.notas || {};
+                const ensino = student.ensino || '';
                 
                 if (selectedDiscipline === 'Resultado Final') {
                     const annualAvg = calculateAnnualAverage(yearData);
                     
-                    const hasRecoveryInSomeSubject = Object.values(notas).some((n: any) => {
+                    const hasRecoveryInSomeSubject = Object.entries(notas).some(([key, n]: [string, any]) => {
+                        if (shouldIgnoreDisciplineForStudent(key, ensino)) return false;
                         const m = calculateSubjectAverage(n);
                         return m !== null && m < 6.0;
                     });
@@ -184,9 +200,10 @@ export default function GradesManager() {
                     const isEffectivelyApproved = annualAvg >= 6.0 && !hasRecoveryInSomeSubject;
                     const isEffectivelyInRecovery = annualAvg < 6.0 || hasRecoveryInSomeSubject;
 
-                    const isPending = Object.values(notas).some((n: any) => 
-                        !n || n.etapa1 === null || n.etapa2 === null || n.etapa3 === null || n.etapa4 === null
-                    );
+                    const isPending = Object.entries(notas).some(([key, n]: [string, any]) => {
+                        if (shouldIgnoreDisciplineForStudent(key, ensino)) return false;
+                        return !n || n.etapa1 === null || n.etapa2 === null || n.etapa3 === null || n.etapa4 === null;
+                    });
 
                     if (performanceFilter === 'approved') return isEffectivelyApproved && annualAvg > 0;
                     if (performanceFilter === 'recovery') return isEffectivelyInRecovery && annualAvg > 0;
@@ -252,6 +269,7 @@ export default function GradesManager() {
         baseStudents.forEach(student => {
             const yearData = student.boletim?.[selectedYear];
             const notas = yearData?.notas || {};
+            const ensino = student.ensino || '';
             
             if (selectedDiscipline === 'Resultado Final') {
                 const avg = calculateAnnualAverage(yearData);
@@ -260,7 +278,8 @@ export default function GradesManager() {
                     countAverages++;
                 }
 
-                const hasFailure = Object.values(notas).some((n: any) => {
+                const hasFailure = Object.entries(notas).some(([key, n]: [string, any]) => {
+                    if (shouldIgnoreDisciplineForStudent(key, ensino)) return false;
                     if (!n) return false;
                     const m = calculateSubjectAverage(n);
                     return m !== null && m < 6.0;
@@ -370,12 +389,15 @@ export default function GradesManager() {
         studentsInView.forEach(student => {
             const yearData = student.boletim?.[selectedYear];
             const notas = yearData?.notas || {};
+            const ensino = student.ensino || '';
             
             const failingSubjects: string[] = [];
             const failingAverages: string[] = [];
 
             Object.entries(notas).forEach(([key, n]: [string, any]) => {
                 if (!n || ['aluno', 'nome', 'rm', 'matricula'].includes(key.toLowerCase())) return;
+                if (shouldIgnoreDisciplineForStudent(key, ensino)) return;
+                
                 const m = calculateSubjectAverage(n);
                 if (m !== null && m < 6.0) {
                     const cleanName = getDisciplineAbbreviation(key);
@@ -649,10 +671,12 @@ export default function GradesManager() {
                                         <TableBody>
                                             {studentsInView.map((student, index) => {
                                                 const yearData = student.boletim?.[selectedYear];
+                                                const ensino = student.ensino || '';
                                                 
                                                 if (selectedDiscipline === 'Resultado Final') {
                                                     const annualAvg = calculateAnnualAverage(yearData);
                                                     const failingSubjects = Object.entries(yearData?.notas || {}).filter(([k, n]: [string, any]) => {
+                                                        if (shouldIgnoreDisciplineForStudent(k, ensino)) return false;
                                                         if (!n) return false;
                                                         const m = calculateSubjectAverage(n);
                                                         return m !== null && m < 6.0;
