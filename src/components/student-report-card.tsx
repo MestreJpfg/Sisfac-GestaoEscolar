@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { Input } from "./ui/input";
-import { calculateSubjectAverage, isMetadataKey } from "@/lib/academic-utils";
+import { calculateSubjectAverage, isMetadataKey, getCanonicalSubjectName, getCanonicalGradesMap } from "@/lib/academic-utils";
 
 interface Boletim {
   [disciplina: string]: {
@@ -62,25 +62,16 @@ export default function StudentReportCard({
     );
   }
 
-  // Filtragem rigorosa baseada na whitelist de 9 disciplinas
-  const processedBoletim = Object.entries(boletim)
-    .filter(([disciplina, notas]) => {
-      // Ignora metadados como "NOME DA ORIGEM"
-      if (isMetadataKey(disciplina, ensino)) return false;
-      return notas && typeof notas === 'object';
-    })
+  // Agrupamento canônico para evitar duplicidades na exibição
+  const canonicalMap = getCanonicalGradesMap(boletim, ensino);
+
+  const processedBoletim = Object.entries(canonicalMap)
     .map(([disciplina, notas]) => {
       const mediaCalculada = calculateSubjectAverage(notas);
 
-      const cleanedDisciplina = disciplina
-          .replace(/_/g, ' ')
-          .replace(/-/g, '/');
-      
-      const formattedDisciplina = cleanedDisciplina.charAt(0).toUpperCase() + cleanedDisciplina.slice(1);
-
       return {
         originalDisciplina: disciplina,
-        disciplina: formattedDisciplina,
+        disciplina: disciplina,
         etapa1: notas?.etapa1,
         etapa2: notas?.etapa2,
         etapa3: notas?.etapa3,

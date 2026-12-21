@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -14,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { calculateAnnualAverage, calculateSubjectAverage, normalizeAcademicString, isMetadataKey } from '@/lib/academic-utils';
+import { calculateAnnualAverage, calculateSubjectAverage, normalizeAcademicString, isMetadataKey, getCanonicalGradesMap, getCanonicalSubjectName } from '@/lib/academic-utils';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import jsPDF from 'jspdf';
@@ -146,17 +145,6 @@ export default function GradesManager() {
         return !!filters.ensino;
     }, [filters.ensino]);
 
-    const findDisciplineKeyInBoletim = (boletimNotas: any, searchName: string) => {
-        if (!boletimNotas || !searchName) return null;
-        const normalizedSearch = normalizeAcademicString(searchName);
-        
-        if (normalizedSearch.includes('portuguesa')) return 'lingua_portuguesa';
-        if (normalizedSearch.includes('religioso')) return 'ensino_religioso';
-        if (normalizedSearch.includes('literatura')) return 'arteliteratura';
-
-        return Object.keys(boletimNotas).find(key => normalizeAcademicString(key) === normalizedSearch) || normalizedSearch;
-    };
-
     useEffect(() => {
         if (isDataVisible && allStudents.length > 0) {
             setIsLoadingStudents(true);
@@ -173,35 +161,27 @@ export default function GradesManager() {
                 if (performanceFilter === 'all') return true;
 
                 const yearData = student.boletim?.[selectedYear];
-                const notas = yearData?.notas || {};
                 const ensino = student.ensino || '';
+                const canonicalMap = getCanonicalGradesMap(yearData?.notas || {}, ensino);
                 
                 if (selectedDiscipline === 'Resultado Final') {
                     const annualAvg = calculateAnnualAverage(yearData, ensino);
-                    
-                    const hasRecoveryInSomeSubject = Object.entries(notas).some(([key, n]: [string, any]) => {
-                        if (isMetadataKey(key, ensino)) return false;
+                    const hasRecovery = Object.values(canonicalMap).some(n => {
                         const m = calculateSubjectAverage(n);
                         return m !== null && m < 6.0;
                     });
-
-                    const isEffectivelyApproved = annualAvg >= 6.0 && !hasRecoveryInSomeSubject;
-                    const isEffectivelyInRecovery = annualAvg < 6.0 || hasRecoveryInSomeSubject;
-
-                    const isPending = Object.entries(notas).some(([key, n]: [string, any]) => {
-                        if (isMetadataKey(key, ensino)) return false;
-                        if (!n || typeof n !== 'object') return true; 
+                    
+                    const isPending = Object.values(canonicalMap).some(n => {
                         return n.etapa1 == null || n.etapa2 == null || n.etapa3 == null || n.etapa4 == null;
                     });
 
-                    if (performanceFilter === 'approved') return isEffectivelyApproved && annualAvg > 0;
-                    if (performanceFilter === 'recovery') return isEffectivelyInRecovery && annualAvg > 0;
+                    if (performanceFilter === 'approved') return annualAvg >= 6.0 && !hasRecovery && annualAvg > 0;
+                    if (performanceFilter === 'recovery') return annualAvg < 6.0 || hasRecovery && annualAvg > 0;
                     if (performanceFilter === 'pending') return isPending || !yearData;
                 } else {
-                    const discKey = findDisciplineKeyInBoletim(notas, selectedDiscipline);
-                    const discGrades = discKey ? notas?.[discKey] : null;
+                    const canonKey = getCanonicalSubjectName(selectedDiscipline, ensino);
+                    const discGrades = canonKey ? canonicalMap[canonKey] : null;
                     const avg = calculateSubjectAverage(discGrades);
-                    
                     const isPending = !discGrades || discGrades.etapa1 == null || discGrades.etapa2 == null || discGrades.etapa3 == null || discGrades.etapa4 == null;
 
                     if (performanceFilter === 'approved') return avg !== null && avg >= 6.0;
@@ -223,8 +203,9 @@ export default function GradesManager() {
             const newGrades: GradesMap = {};
             studentsInView.forEach(student => {
                 const yearData = student.boletim?.[selectedYear];
-                const discKey = findDisciplineKeyInBoletim(yearData?.notas, selectedDiscipline);
-                const discGrades = discKey ? yearData?.notas?.[discKey] : null;
+                const canonKey = getCanonicalSubjectName(selectedDiscipline, student.ensino);
+                const canonicalMap = getCanonicalGradesMap(yearData?.notas || {}, student.ensino);
+                const discGrades = canonKey ? canonicalMap[canonKey] : null;
 
                 newGrades[student.id] = {
                     etapa1: discGrades?.etapa1 ?? null,
@@ -257,8 +238,8 @@ export default function GradesManager() {
 
         baseStudents.forEach(student => {
             const yearData = student.boletim?.[selectedYear];
-            const notas = yearData?.notas || {};
             const ensino = student.ensino || '';
+            const canonicalMap = getCanonicalGradesMap(yearData?.notas || {}, ensino);
             
             if (selectedDiscipline === 'Resultado Final') {
                 const avg = calculateAnnualAverage(yearData, ensino);
@@ -267,9 +248,7 @@ export default function GradesManager() {
                     countAverages++;
                 }
 
-                const hasFailure = Object.entries(notas).some(([key, n]: [string, any]) => {
-                    if (isMetadataKey(key, ensino)) return false;
-                    if (!n || typeof n !== 'object') return false;
+                const hasFailure = Object.values(canonicalMap).some(n => {
                     const m = calculateSubjectAverage(n);
                     return m !== null && m < 6.0;
                 });
@@ -277,9 +256,9 @@ export default function GradesManager() {
                 if (hasFailure || (avg > 0 && avg < 6.0)) totalRecovery++;
                 else if (avg >= 6.0) totalApproved++;
             } else {
-                const discKey = findDisciplineKeyInBoletim(notas, selectedDiscipline);
-                const discGradesFromDb = discKey ? notas?.[discKey] : null;
-                const m = calculateSubjectAverage(discGradesFromDb);
+                const canonKey = getCanonicalSubjectName(selectedDiscipline, ensino);
+                const discGrades = canonKey ? canonicalMap[canonKey] : null;
+                const m = calculateSubjectAverage(discGrades);
 
                 if (m !== null) {
                     sumAverages += m;
@@ -316,7 +295,6 @@ export default function GradesManager() {
         setIsSaving(true);
         try {
             const batch = writeBatch(firestore);
-            const normDiscKey = normalizeAcademicString(selectedDiscipline);
             let updateCount = 0;
 
             for (const student of studentsInView) {
@@ -325,21 +303,27 @@ export default function GradesManager() {
                 if (!sGrades) continue;
 
                 const yearData = student.boletim?.[selectedYear];
-                const discKey = findDisciplineKeyInBoletim(yearData?.notas, selectedDiscipline) || normDiscKey;
-                const currentGradesInDb = yearData?.notas?.[discKey] || {};
+                const ensino = student.ensino || '';
+                const canonKey = getCanonicalSubjectName(selectedDiscipline, ensino);
+                if (!canonKey) continue;
+
+                const canonicalMap = getCanonicalGradesMap(yearData?.notas || {}, ensino);
+                const currentGrades = canonicalMap[canonKey] || {};
 
                 const hasChanged = 
-                    sGrades.etapa1 !== (currentGradesInDb.etapa1 ?? null) ||
-                    sGrades.etapa2 !== (currentGradesInDb.etapa2 ?? null) ||
-                    sGrades.etapa3 !== (currentGradesInDb.etapa3 ?? null) ||
-                    sGrades.etapa4 !== (currentGradesInDb.etapa4 ?? null);
+                    sGrades.etapa1 !== (currentGrades.etapa1 ?? null) ||
+                    sGrades.etapa2 !== (currentGrades.etapa2 ?? null) ||
+                    sGrades.etapa3 !== (currentGrades.etapa3 ?? null) ||
+                    sGrades.etapa4 !== (currentGrades.etapa4 ?? null);
 
                 if (!hasChanged) continue;
 
                 const studentRef = doc(firestore, 'alunos', studentId);
                 const avg = calculateSubjectAverage(sGrades);
                 
-                const gradePath = `boletim.${selectedYear}.notas.${discKey}`;
+                // Usamos o canonKey para salvar, garantindo que "portugues" vira "lingua_portuguesa" se mapeado
+                const dbKey = normalizeAcademicString(canonKey);
+                const gradePath = `boletim.${selectedYear}.notas.${dbKey}`;
                 const infoPath = `boletim.${selectedYear}.info`;
                 
                 batch.update(studentRef, {
@@ -376,20 +360,17 @@ export default function GradesManager() {
         
         studentsInView.forEach(student => {
             const yearData = student.boletim?.[selectedYear];
-            const notas = yearData?.notas || {};
             const ensino = student.ensino || '';
+            const canonicalMap = getCanonicalGradesMap(yearData?.notas || {}, ensino);
             
             const failingSubjects: string[] = [];
             const failingAverages: string[] = [];
 
-            Object.entries(notas).forEach(([key, n]: [string, any]) => {
-                if (!n || typeof n !== 'object') return;
-                if (isMetadataKey(key, ensino)) return;
-                
+            Object.entries(canonicalMap).forEach(([key, n]) => {
                 const m = calculateSubjectAverage(n);
                 if (m !== null && m < 6.0) {
-                    const cleanName = getDisciplineAbbreviation(key);
-                    failingSubjects.push(cleanName);
+                    const abbr = getDisciplineAbbreviation(key);
+                    failingSubjects.push(abbr);
                     failingAverages.push(m.toFixed(1).replace('.', ','));
                 }
             });
@@ -552,7 +533,6 @@ export default function GradesManager() {
                     </div>
                 ) : (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
-                        {/* Painel de Estatísticas Primeiro */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                             <StatCard icon={TrendingUp} label={selectedDiscipline === 'Resultado Final' ? "Média Global" : "Média Disciplina"} value={globalStats?.avgGlobal.toFixed(1).replace('.', ',') || '0,0'} color="text-primary" />
                             <StatCard icon={UserCheck} label="Aprovados" value={globalStats?.approved || 0} color="text-green-600" />
@@ -560,7 +540,6 @@ export default function GradesManager() {
                             <StatCard icon={GraduationCap} label="Taxa de Êxito" value={globalStats ? `${globalStats.successRate.toFixed(1)}%` : '0%'} color="text-blue-600" />
                         </div>
 
-                        {/* Filtro de Situação Abaixo */}
                         <div className="flex flex-wrap items-center gap-2 px-1">
                             <p className="text-[9px] font-black uppercase text-muted-foreground mr-2 tracking-widest">Filtrar Situação:</p>
                             <div className="flex flex-wrap bg-muted/30 p-1 rounded-xl border border-primary/5">
@@ -660,12 +639,11 @@ export default function GradesManager() {
                                             {studentsInView.map((student, index) => {
                                                 const yearData = student.boletim?.[selectedYear];
                                                 const ensino = student.ensino || '';
+                                                const canonicalMap = getCanonicalGradesMap(yearData?.notas || {}, ensino);
                                                 
                                                 if (selectedDiscipline === 'Resultado Final') {
                                                     const annualAvg = calculateAnnualAverage(yearData, ensino);
-                                                    const failingSubjects = Object.entries(yearData?.notas || {}).filter(([k, n]: [string, any]) => {
-                                                        if (isMetadataKey(k, ensino)) return false;
-                                                        if (!n || typeof n !== 'object') return false;
+                                                    const failingSubjects = Object.entries(canonicalMap).filter(([k, n]) => {
                                                         const m = calculateSubjectAverage(n);
                                                         return m !== null && m < 6.0;
                                                     });

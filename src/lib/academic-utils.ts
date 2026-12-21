@@ -16,6 +16,47 @@ export const normalizeAcademicString = (str: string): string => {
     .replace(/\s+/g, '_');
 };
 
+/**
+ * Retorna o nome formatado oficial de uma disciplina se ela pertencer à whitelist de 9 disciplinas.
+ * Agrupa variações (ex: PORTUGUES -> LÍNGUA PORTUGUESA) para evitar duplicidade.
+ */
+export const getCanonicalSubjectName = (key: string, studentEnsino?: string): string | null => {
+    if (!key) return null;
+    const n = normalizeAcademicString(key);
+
+    // 1. Mapeamento de variações para nomes oficiais
+    if (n === 'lingua_portuguesa' || n === 'portugues' || n === 'portuguesa') return "Língua Portuguesa";
+    if (n === 'matematica' || n === 'mat') return "Matemática";
+    if (n === 'ciencias' || n === 'cien' || n === 'cn') return "Ciências";
+    if (n === 'historia' || n === 'his') return "História";
+    if (n === 'geografia' || n === 'geo') return "Geografia";
+    if (n === 'ingles' || n === 'lingua_inglesa' || n === 'ing') return "Inglês";
+    if (n === 'educacao_fisica' || n === 'ed_fisica' || n === 'edf') return "Educação Física";
+    if (n === 'ensino_religioso' || n === 'religiao' || n === 'ens_religioso') return "Ensino Religioso";
+    
+    // 2. Regra de Artes por Segmento
+    const isArte = n === 'arte';
+    const isArteLit = n === 'arteliteratura' || n === 'arte_literatura' || n === 'arte-literatura';
+
+    if (studentEnsino) {
+        const ensino = studentEnsino.toUpperCase();
+        const isF1 = ensino.includes('FUNDAMENTAL I') || ensino.includes('EFI') || ensino.includes('1');
+        const isF2 = ensino.includes('FUNDAMENTAL II') || ensino.includes('EFII') || ensino.includes('2');
+
+        if (isF1 && isArte) return "Arte";
+        if (isF2 && isArteLit) return "Arte/Literatura";
+        
+        // Se cair aqui, é uma disciplina de arte do segmento errado
+        if (isArte || isArteLit) return null;
+    } else {
+        // Fallback se não houver ensino definido
+        if (isArte) return "Arte";
+        if (isArteLit) return "Arte/Literatura";
+    }
+
+    return null;
+};
+
 export const calculateSubjectAverage = (notas: any): number | null => {
     if (!notas || typeof notas !== 'object') return null;
     
@@ -38,49 +79,31 @@ export const calculateSubjectAverage = (notas: any): number | null => {
 };
 
 /**
- * FILTRO RIGOROSO DE DISCIPLINAS (Whitelist)
- * Considera apenas as 9 disciplinas oficiais conforme anexo.
- * Ignora variações curtas (Portugues, Religiao) e metadados (Nome da Origem).
+ * Agrupa as notas brutas em um mapa canônico de 9 disciplinas para evitar duplicidades.
  */
-export const isMetadataKey = (key: string, studentEnsino?: string): boolean => {
-    if (!key) return true;
-    const n = normalizeAcademicString(key);
+export const getCanonicalGradesMap = (notas: any, studentEnsino?: string): Record<string, any> => {
+    if (!notas || typeof notas !== 'object') return {};
     
-    // 1. Bloqueio explícito de chaves curtas e metadados comuns de importação
-    const banned = ['portugues', 'religiao', 'nome_da_origem', 'situacao', 'numero', 'idade', 'origem'];
-    if (banned.includes(n)) return true;
+    const mapped: Record<string, any> = {};
+    
+    Object.keys(notas).forEach(key => {
+        const canonName = getCanonicalSubjectName(key, studentEnsino);
+        if (!canonName) return;
 
-    // 2. Definição da Whitelist Base (9 Disciplinas do Anexo)
-    const isLinguaPortuguesa = n === 'lingua_portuguesa';
-    const isMatematica = n === 'matematica';
-    const isCiencias = n === 'ciencias';
-    const isHistoria = n === 'historia';
-    const isGeografia = n === 'geografia';
-    const isIngles = n === 'ingles' || n === 'lingua_inglesa';
-    const isEdFisica = n === 'educacao_fisica';
-    const isReligiao = n === 'ensino_religioso';
-    const isArte = n === 'arte';
-    const isArteLiteratura = n === 'arteliteratura' || n === 'arte_literatura';
+        const currentData = notas[key];
+        const currentAvg = calculateSubjectAverage(currentData);
 
-    const isAuthorizedSubject = isLinguaPortuguesa || isMatematica || isCiencias || isHistoria || 
-                               isGeografia || isIngles || isEdFisica || isReligiao || 
-                               isArte || isArteLiteratura;
+        // Se já existe uma entrada para esta disciplina canônica, priorizamos a que tem média calculada
+        if (!mapped[canonName] || (currentAvg !== null && calculateSubjectAverage(mapped[canonName]) === null)) {
+            mapped[canonName] = currentData;
+        }
+    });
+    
+    return mapped;
+};
 
-    if (!isAuthorizedSubject) return true;
-
-    // 3. Regra de Segmentação para ARTE vs ARTE/LITERATURA
-    if (studentEnsino) {
-        const ensino = studentEnsino.toUpperCase();
-        const isFund1 = ensino.includes('FUNDAMENTAL I') || ensino.includes('EFI') || ensino.includes('FUNDAMENTAL 1');
-        const isFund2 = ensino.includes('FUNDAMENTAL II') || ensino.includes('EFII') || ensino.includes('FUNDAMENTAL 2');
-
-        // Fundamental 1: Apenas "ARTE". Ignora "ARTE/LITERATURA".
-        if (isFund1 && isArteLiteratura) return true;
-        // Fundamental 2: Apenas "ARTE/LITERATURA". Ignora "ARTE".
-        if (isFund2 && isArte) return true;
-    }
-
-    return false; // É uma disciplina válida
+export const isMetadataKey = (key: string, studentEnsino?: string): boolean => {
+    return getCanonicalSubjectName(key, studentEnsino) === null;
 };
 
 export const calculateAnnualAverage = (boletimAno: any, studentEnsino?: string): number => {
@@ -88,22 +111,11 @@ export const calculateAnnualAverage = (boletimAno: any, studentEnsino?: string):
         return 0;
     }
 
-    const disciplineKeys = Object.keys(boletimAno.notas);
-    const allSubjectAverages: number[] = [];
-    
-    disciplineKeys.forEach(key => {
-        if (isMetadataKey(key, studentEnsino)) return;
-        
-        const average = calculateSubjectAverage(boletimAno.notas[key]);
-        if (average !== null) {
-            allSubjectAverages.push(average);
-        }
-    });
+    const canonicalMap = getCanonicalGradesMap(boletimAno.notas, studentEnsino);
+    const values = Object.values(canonicalMap)
+        .map(n => calculateSubjectAverage(n))
+        .filter((m): m is number => m !== null);
 
-    if (allSubjectAverages.length === 0) {
-        return 0;
-    }
-
-    const sum = allSubjectAverages.reduce((acc, curr) => acc + curr, 0);
-    return sum / allSubjectAverages.length;
+    if (values.length === 0) return 0;
+    return values.reduce((acc, curr) => acc + curr, 0) / values.length;
 };
