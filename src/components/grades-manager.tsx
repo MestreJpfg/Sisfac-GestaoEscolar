@@ -321,7 +321,6 @@ export default function GradesManager() {
                 const studentRef = doc(firestore, 'alunos', studentId);
                 const avg = calculateSubjectAverage(sGrades);
                 
-                // Usamos o canonKey para salvar, garantindo que "portugues" vira "lingua_portuguesa" se mapeado
                 const dbKey = normalizeAcademicString(canonKey);
                 const gradePath = `boletim.${selectedYear}.notas.${dbKey}`;
                 const infoPath = `boletim.${selectedYear}.info`;
@@ -500,28 +499,6 @@ export default function GradesManager() {
                             </SelectContent>
                         </Select>
                     </div>
-
-                    <div className="ml-auto flex items-center gap-3">
-                         <div className="flex items-center gap-2 px-4 py-1.5 bg-primary/5 rounded-lg border border-primary/20 shadow-sm">
-                            <NotebookPen className="h-4 w-4 text-primary" />
-                            <Select value={selectedDiscipline} onValueChange={setSelectedDiscipline}>
-                                <SelectTrigger className="h-7 w-48 border-none p-0 focus:ring-0 text-[11px] font-black uppercase text-primary"><SelectValue /></SelectTrigger>
-                                <SelectContent>{availableDisciplines.map(d => <SelectItem key={d} value={d} className="text-[11px] font-bold uppercase">{d}</SelectItem>)}</SelectContent>
-                            </Select>
-                        </div>
-                        {isDataVisible && selectedDiscipline !== 'Resultado Final' && (
-                            <Button onClick={handleSaveChanges} disabled={isSaving} size="sm" className="h-9 px-6 font-black uppercase text-[10px] shadow-lg shadow-primary/20">
-                                {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> : <Save className="h-3.5 w-3.5 mr-2" />}
-                                Salvar Alterações
-                            </Button>
-                        )}
-                        {isDataVisible && (
-                            <Button onClick={handlePrintRecoveryList} variant="outline" size="sm" className="h-9 px-6 font-black uppercase text-[10px] border-destructive text-destructive hover:bg-destructive/5">
-                                <Printer className="h-3.5 w-3.5 mr-2" />
-                                Lista de Recuperação
-                            </Button>
-                        )}
-                    </div>
                 </CardContent>
             </Card>
 
@@ -588,6 +565,29 @@ export default function GradesManager() {
                                     <FileQuestion className="h-3 w-3" /> Pendentes
                                 </Button>
                             </div>
+                        </div>
+
+                        {/* Nova Seção de Seleção de Disciplina e Ações */}
+                        <div className="flex flex-wrap items-center gap-3 px-1">
+                             <div className="flex items-center gap-2 px-4 py-1.5 bg-primary/5 rounded-lg border border-primary/20 shadow-sm w-full sm:w-auto">
+                                <NotebookPen className="h-4 w-4 text-primary" />
+                                <Select value={selectedDiscipline} onValueChange={setSelectedDiscipline}>
+                                    <SelectTrigger className="h-7 w-full sm:w-48 border-none p-0 focus:ring-0 text-[11px] font-black uppercase text-primary"><SelectValue /></SelectTrigger>
+                                    <SelectContent>{availableDisciplines.map(d => <SelectItem key={d} value={d} className="text-[11px] font-bold uppercase">{d}</SelectItem>)}</SelectContent>
+                                </Select>
+                            </div>
+                            {isDataVisible && selectedDiscipline !== 'Resultado Final' && (
+                                <Button onClick={handleSaveChanges} disabled={isSaving} size="sm" className="h-9 px-6 font-black uppercase text-[10px] shadow-lg shadow-primary/20 flex-1 sm:flex-none">
+                                    {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> : <Save className="h-3.5 w-3.5 mr-2" />}
+                                    Salvar Alterações
+                                </Button>
+                            )}
+                            {isDataVisible && (
+                                <Button onClick={handlePrintRecoveryList} variant="outline" size="sm" className="h-9 px-6 font-black uppercase text-[10px] border-destructive text-destructive hover:bg-destructive/5 flex-1 sm:flex-none">
+                                    <Printer className="h-3.5 w-3.5 mr-2" />
+                                    Lista de Recuperação
+                                </Button>
+                            )}
                         </div>
 
                         <Card className="border-primary/10 overflow-hidden shadow-md">
