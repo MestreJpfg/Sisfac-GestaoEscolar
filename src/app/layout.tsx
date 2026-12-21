@@ -40,6 +40,8 @@ export default function RootLayout({
         <meta name="theme-color" content="#00857F" />
         <link rel="preconnect" href="https://firestore.googleapis.com" />
         <link rel="preconnect" href="https://firebasestorage.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {process.env.NODE_ENV === "production" && (
           <GoogleAnalytics ga_id="GA_MEASUREMENT_ID" />
         )}

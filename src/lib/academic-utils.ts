@@ -17,22 +17,22 @@ export const normalizeAcademicString = (str: string): string => {
 };
 
 /**
- * Retorna o nome formatado oficial de uma disciplina se ela pertencer à whitelist de 9 disciplinas.
- * Agrupa variações e respeita a regra de ARTE vs ARTE/LITERATURA por ciclo.
+ * Retorna o nome formatado oficial de uma disciplina se ela pertencer à whitelist estrita de 9 disciplinas.
+ * Agrupa variações e respeita rigorosamente a segmentação por ciclo escolar.
  */
 export const getCanonicalSubjectName = (key: string, studentEnsino?: string): string | null => {
     if (!key) return null;
     const n = normalizeAcademicString(key);
 
-    // 1. Whitelist e Mapeamento Rigoroso
+    // 1. Whitelist e Mapeamento Rigoroso (Seguindo o anexo solicitado)
     if (n === 'lingua_portuguesa' || n === 'portugues' || n === 'portuguesa') return "Língua Portuguesa";
     if (n === 'matematica' || n === 'mat') return "Matemática";
-    if (n === 'ciencias' || n === 'cien' || n === 'cn') return "Ciências";
+    if (n === 'ciencias' || n === 'cien' || n === 'cn' || n === 'cie') return "Ciências";
     if (n === 'historia' || n === 'his') return "História";
     if (n === 'geografia' || n === 'geo') return "Geografia";
     if (n === 'ingles' || n === 'lingua_inglesa' || n === 'ing') return "Inglês";
-    if (n === 'educacao_fisica' || n === 'ed_fisica' || n === 'edf') return "Educação Física";
-    if (n === 'ensino_religioso' || n === 'religiao' || n === 'ens_religioso') return "Ensino Religioso";
+    if (n === 'educacao_fisica' || n === 'ed_fisica' || n === 'edf' || n === 'ed-fisica') return "Educação Física";
+    if (n === 'ensino_religioso' || n === 'religiao' || n === 'ens_religioso' || n === 'rel') return "Ensino Religioso";
     
     // 2. Regra de Artes por Segmento (Fundamental 1 vs Fundamental 2)
     const isArteSimple = n === 'arte' || n === 'artes';
@@ -46,10 +46,10 @@ export const getCanonicalSubjectName = (key: string, studentEnsino?: string): st
         if (isF1 && isArteSimple) return "Arte";
         if (isF2 && isArteLit) return "Arte/Literatura";
         
-        // Desconsiderar a versão errada do componente de artes para o ciclo atual
+        // Bloqueia qualquer versão de arte que não pertença ao ciclo correto
         if (isArteSimple || isArteLit) return null;
     } else {
-        // Fallback genérico se o ciclo não estiver definido
+        // Fallback genérico para casos onde o ensino não foi passado
         if (isArteSimple) return "Arte";
         if (isArteLit) return "Arte/Literatura";
     }
@@ -79,7 +79,8 @@ export const calculateSubjectAverage = (notas: any): number | null => {
 };
 
 /**
- * Agrupa as notas brutas em um mapa canônico para evitar duplicidades na exibição e cálculos.
+ * Agrupa as notas brutas em um mapa canônico baseado apenas na whitelist.
+ * Impede que lixo administrativo interfira nos cálculos.
  */
 export const getCanonicalGradesMap = (notas: any, studentEnsino?: string): Record<string, any> => {
     if (!notas || typeof notas !== 'object') return {};
@@ -93,7 +94,7 @@ export const getCanonicalGradesMap = (notas: any, studentEnsino?: string): Recor
         const currentData = notas[key];
         const currentAvg = calculateSubjectAverage(currentData);
 
-        // Se já existe uma entrada para esta disciplina canônica (ex: port/portugues), priorizamos a que tem média calculada
+        // Prioridade para chaves que possuam dados de notas preenchidos
         if (!mapped[canonName] || (currentAvg !== null && calculateSubjectAverage(mapped[canonName]) === null)) {
             mapped[canonName] = currentData;
         }
