@@ -1,9 +1,10 @@
+
 'use client';
 
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { cn } from "@/lib/utils";
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useEffect } from "react";
 import { municipios } from "@/lib/municipios";
 import escolasData from "@/lib/escolas.json";
 import { Card, CardContent } from "./ui/card";
@@ -25,7 +26,6 @@ interface TranscriptPDFTemplateProps {
 const mapDbKeyToDiscipline = (dbKey: string): string | null => {
     if (!dbKey) return null;
     const n = normalizeAcademicString(dbKey);
-    // Verificação rigorosa para evitar duplicidade de nomes curtos (Português/Religião)
     if (n.includes('portuguesa')) return "Língua Portuguesa";
     if (n === 'matematica' || n === 'mat') return "Matemática";
     if (n === 'ciencias' || n === 'cien' || n === 'cn' || n === 'ci') return "Ciências";
@@ -36,6 +36,26 @@ const mapDbKeyToDiscipline = (dbKey: string): string | null => {
     if (n.includes('religioso') || n === 'ensinoreligioso') return "Ensino Religioso";
     if (n.includes('arte') || n.includes('artes') || n.includes('literatura')) return "Arte";
     return null;
+};
+
+// Input otimizado para não perder a vírgula durante a digitação
+const GradeInput = ({ value, onChange, className }: { value: string, onChange: (val: string) => void, className?: string }) => {
+    const [localValue, setLocalValue] = useState(value);
+
+    useEffect(() => {
+        setLocalValue(value);
+    }, [value]);
+
+    return (
+        <Input
+            className={className}
+            value={localValue}
+            onChange={(e) => {
+                setLocalValue(e.target.value);
+                onChange(e.target.value);
+            }}
+        />
+    );
 };
 
 const DetailItem = ({ label, value, isEditing, field, onUpdate }: { label: string, value: any, isEditing?: boolean, field: string, onUpdate: (field: string, val: string) => void }) => {
@@ -155,9 +175,6 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                             )}
                         </div>
                     </TooltipProvider>
-                    <div className="ml-auto flex items-center gap-1.5 text-[8px] font-black text-blue-600/60 uppercase">
-                        <ShieldCheck className="h-3 w-3" /> Proteção Ativa de Dados
-                    </div>
                 </div>
             )}
             <table className="w-full text-[9px] border-collapse" style={{ border: '1px solid black' }}>
@@ -174,13 +191,10 @@ const GradeMatrix = React.memo(({ student, isEditing, onGradeChange, onSmartFill
                             {anosSeries.map(serie => (
                                 <td key={`${disciplina}-${serie}`} className="border border-black p-0 text-center align-middle">
                                     {isEditing ? (
-                                        <Input
-                                            className={cn(
-                                                "h-full w-full text-[10px] p-0.5 text-center border-none rounded-none focus:ring-0 font-bold",
-                                                "bg-white text-black"
-                                            )}
+                                        <GradeInput
+                                            className="h-full w-full text-[10px] p-0.5 text-center border-none rounded-none focus:ring-0 font-bold bg-white text-black"
                                             value={gradeData[disciplina]?.[serie] || ''}
-                                            onChange={(e) => onGradeChange?.(serie, disciplina, e.target.value)}
+                                            onChange={(val) => onGradeChange?.(serie, disciplina, val)}
                                         />
                                     ) : ( 
                                         <div className="p-0.5 text-center w-full font-bold text-[9px]">{gradeData[disciplina]?.[serie] || '-'}</div> 

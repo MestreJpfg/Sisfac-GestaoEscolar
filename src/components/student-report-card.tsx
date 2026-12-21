@@ -1,5 +1,7 @@
+
 "use client";
 
+import React, { useState, useEffect } from "react";
 import {
   Table,
   TableBody,
@@ -31,6 +33,33 @@ interface StudentReportCardProps {
   onGradeChange?: (disciplina: string, etapa: string, value: string) => void;
   showRecoveryStatus?: boolean;
 }
+
+// Componente interno para gerir o estado da digitação sem perder a vírgula
+const GradeInput = ({ value, onChange, className }: { value: number | null | undefined, onChange: (val: string) => void, className?: string }) => {
+    const [displayValue, setDisplayValue] = useState('');
+
+    useEffect(() => {
+        const formatted = (value === null || value === undefined) ? '' : String(value).replace('.', ',');
+        // Só atualizamos o estado local se o valor numérico mudar drasticamente 
+        // (evita resetar enquanto o user digita "7,")
+        if (parseFloat(displayValue.replace(',', '.')) !== value) {
+            setDisplayValue(formatted);
+        }
+    }, [value]);
+
+    return (
+        <Input
+            type="text"
+            value={displayValue}
+            onChange={(e) => {
+                const val = e.target.value;
+                setDisplayValue(val);
+                onChange(val);
+            }}
+            className={cn("w-14 h-8 text-center mx-auto font-bold", className)}
+        />
+    );
+};
 
 const formatGrade = (grade: number | null | undefined, isEditing = false) => {
     if (grade === null || grade === undefined) return isEditing ? '' : "-";
@@ -118,11 +147,9 @@ export default function StudentReportCard({
                         ].map(etapa => (
                             <TableCell key={etapa.key} className={cn("text-center", cellPadding)}>
                             {isEditing ? (
-                                <Input
-                                    type="text"
-                                    value={formatGrade(etapa.value, true)}
-                                    onChange={(e) => onGradeChange(originalDisciplina, etapa.key, e.target.value)}
-                                    className="w-14 h-8 text-center mx-auto font-bold"
+                                <GradeInput
+                                    value={etapa.value}
+                                    onChange={(val) => onGradeChange(originalDisciplina, etapa.key, val)}
                                 />
                             ) : (
                                 <span className={getGradeColor(etapa.value, isPrintMode)}>
