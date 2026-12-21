@@ -55,7 +55,6 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
 
-  // Inicialização do formulário
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
@@ -77,45 +76,44 @@ export default function LoginPage() {
   
     const userDocRef = doc(firestore, 'users', user.uid);
     
-    getDoc(userDocRef)
-      .then((userDoc) => {
-        const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com', 'mestrejp@hotmail.com']; 
-        const userEmail = user.email?.toLowerCase() || '';
-        const isMasterAdmin = adminEmails.includes(userEmail);
+    try {
+      const userDoc = await getDoc(userDocRef);
+      const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com', 'mestrejp@hotmail.com']; 
+      const userEmail = user.email?.toLowerCase() || '';
+      const isMasterAdmin = adminEmails.includes(userEmail);
 
-        if (userDoc.exists()) {
-            const userData = userDoc.data();
-            const updates: any = {};
-            
-            if (!userData.createdAt) updates.createdAt = new Date().toISOString();
-            
-            if (isMasterAdmin && (userData.profileId !== 'Administrador' || !userData.profileCompleted)) {
-                updates.profileId = 'Administrador';
-                updates.profileCompleted = true; 
-            }
+      if (userDoc.exists()) {
+          const userData = userDoc.data();
+          const updates: any = {};
+          
+          if (!userData.createdAt) updates.createdAt = new Date().toISOString();
+          
+          if (isMasterAdmin && (userData.profileId !== 'Administrador' || !userData.profileCompleted)) {
+              updates.profileId = 'Administrador';
+              updates.profileCompleted = true; 
+          }
 
-            if (Object.keys(updates).length > 0) {
-                setDocumentNonBlocking(userDocRef, updates, { merge: true });
-            }
-            
-            router.push(userData?.profileCompleted || isMasterAdmin ? '/dashboard' : '/profile');
-        } else {
-            const newUserData = {
-                uid: user.uid,
-                name: user.displayName || userEmail.split('@')[0] || 'Novo Utilizador',
-                email: userEmail,
-                profileId: isMasterAdmin ? 'Administrador' : 'Aluno',
-                customPermissions: [],
-                createdAt: new Date().toISOString(),
-                photoURL: user.photoURL || null,
-                profileCompleted: isMasterAdmin, 
-            };
-        
-            setDocumentNonBlocking(userDocRef, newUserData);
-            router.push(isMasterAdmin ? '/dashboard' : '/profile');
-        }
-      })
-      .catch((error) => {
+          if (Object.keys(updates).length > 0) {
+              setDocumentNonBlocking(userDocRef, updates, { merge: true });
+          }
+          
+          router.push(userData?.profileCompleted || isMasterAdmin ? '/dashboard' : '/profile');
+      } else {
+          const newUserData = {
+              uid: user.uid,
+              name: user.displayName || userEmail.split('@')[0] || 'Novo Utilizador',
+              email: userEmail,
+              profileId: isMasterAdmin ? 'Administrador' : 'Aluno',
+              customPermissions: [],
+              createdAt: new Date().toISOString(),
+              photoURL: user.photoURL || null,
+              profileCompleted: isMasterAdmin, 
+          };
+      
+          setDocumentNonBlocking(userDocRef, newUserData);
+          router.push(isMasterAdmin ? '/dashboard' : '/profile');
+      }
+    } catch (error: any) {
         if (auth.currentUser) {
             const permissionError = new FirestorePermissionError({
               path: userDocRef.path,
@@ -125,7 +123,7 @@ export default function LoginPage() {
         }
         setIsLoading(false);
         setIsGoogleLoading(false);
-      });
+    }
   };
   
   const handleForgotPassword = async () => {
@@ -199,7 +197,22 @@ export default function LoginPage() {
       const result = await signInWithPopup(auth, provider);
       await handleAuthSuccess(result.user);
     } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Erro no Login com Google', description: 'Não foi possível autenticar. Tente novamente.' });
+      console.error("Google Sign-In Error:", error);
+      let message = 'Não foi possível autenticar. Tente novamente.';
+      
+      if (error.code === 'auth/popup-closed-by-user') {
+          message = 'A janela de autenticação foi fechada antes da conclusão.';
+      } else if (error.code === 'auth/operation-not-allowed') {
+          message = 'O login com Google não está ativado no seu projeto Firebase.';
+      } else if (error.code === 'auth/unauthorized-domain') {
+          message = 'Este domínio não está autorizado para autenticação no Firebase.';
+      }
+
+      toast({ 
+        variant: 'destructive', 
+        title: 'Erro no Login com Google', 
+        description: message 
+      });
       setIsGoogleLoading(false);
     }
   };
