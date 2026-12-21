@@ -24,7 +24,7 @@ export const getCanonicalSubjectName = (key: string, studentEnsino?: string): st
     if (!key) return null;
     const n = normalizeAcademicString(key);
 
-    // 1. Whitelist e Mapeamento Rigoroso (Seguindo o anexo solicitado)
+    // Whitelist Estrita (Nomes oficiais seguindo anexo)
     if (n === 'lingua_portuguesa' || n === 'portugues' || n === 'portuguesa') return "Língua Portuguesa";
     if (n === 'matematica' || n === 'mat') return "Matemática";
     if (n === 'ciencias' || n === 'cien' || n === 'cn' || n === 'cie') return "Ciências";
@@ -34,7 +34,7 @@ export const getCanonicalSubjectName = (key: string, studentEnsino?: string): st
     if (n === 'educacao_fisica' || n === 'ed_fisica' || n === 'edf' || n === 'ed-fisica') return "Educação Física";
     if (n === 'ensino_religioso' || n === 'religiao' || n === 'ens_religioso' || n === 'rel') return "Ensino Religioso";
     
-    // 2. Regra de Artes por Segmento (Fundamental 1 vs Fundamental 2)
+    // Regra de Artes por Segmento
     const isArteSimple = n === 'arte' || n === 'artes';
     const isArteLit = n === 'arteliteratura' || n === 'arte_literatura' || n === 'arte-literatura';
 
@@ -46,15 +46,14 @@ export const getCanonicalSubjectName = (key: string, studentEnsino?: string): st
         if (isF1 && isArteSimple) return "Arte";
         if (isF2 && isArteLit) return "Arte/Literatura";
         
-        // Bloqueia qualquer versão de arte que não pertença ao ciclo correto
-        if (isArteSimple || isArteLit) return null;
-    } else {
-        // Fallback genérico para casos onde o ensino não foi passado
-        if (isArteSimple) return "Arte";
-        if (isArteLit) return "Arte/Literatura";
+        return null; // Bloqueia Arte no segmento errado
     }
 
-    return null;
+    // Fallback se ensino for desconhecido
+    if (isArteSimple) return "Arte";
+    if (isArteLit) return "Arte/Literatura";
+
+    return null; // Qualquer metadado administrativo (NOME DA ORIGEM, etc) é ignorado
 };
 
 export const calculateSubjectAverage = (notas: any): number | null => {
@@ -80,7 +79,6 @@ export const calculateSubjectAverage = (notas: any): number | null => {
 
 /**
  * Agrupa as notas brutas em um mapa canônico baseado apenas na whitelist.
- * Impede que lixo administrativo interfira nos cálculos.
  */
 export const getCanonicalGradesMap = (notas: any, studentEnsino?: string): Record<string, any> => {
     if (!notas || typeof notas !== 'object') return {};

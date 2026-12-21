@@ -197,11 +197,12 @@ export default function LoginPage() {
       const result = await signInWithPopup(auth, provider);
       await handleAuthSuccess(result.user);
     } catch (error: any) {
-      console.error("Google Sign-In Error:", error);
       let message = 'Não foi possível autenticar. Tente novamente.';
       
       if (error.code === 'auth/popup-closed-by-user') {
           message = 'A janela de autenticação foi fechada antes da conclusão.';
+      } else if (error.code === 'auth/popup-blocked') {
+          message = 'O navegador bloqueou a janela de autenticação. Por favor, permita pop-ups para este site e tente novamente.';
       } else if (error.code === 'auth/operation-not-allowed') {
           message = 'O login com Google não está ativado no seu projeto Firebase.';
       } else if (error.code === 'auth/unauthorized-domain') {
