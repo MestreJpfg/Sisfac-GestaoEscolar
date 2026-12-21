@@ -55,6 +55,15 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
 
+  // Inicialização do formulário
+  const form = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: '',
+      password: '',
+    },
+  });
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
@@ -211,7 +220,7 @@ export default function LoginPage() {
         <Card className="w-full max-w-md mx-auto shadow-2xl border-primary/10">
             <CardHeader className="text-center pb-2">
               <div className="mx-auto mb-4 w-24 h-24 relative">
-                <Image src="/logoyuri.png" alt="Logo Yuri" fill className="object-contain rounded-xl" priority />
+                <Image src="/logoyuri.png" alt="Logo Yuri" width={96} height={96} className="object-contain rounded-xl" priority />
               </div>
               <CardTitle className="text-3xl font-bold tracking-tight">Bem-vindo!</CardTitle>
               <CardDescription className="text-base">Gestão Escolar Eficiente e Segura</CardDescription>
