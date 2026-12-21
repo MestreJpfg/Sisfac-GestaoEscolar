@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -60,14 +59,6 @@ export default function LoginPage() {
     setIsMounted(true);
   }, []);
 
-  const form = useForm<LoginFormValues>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: {
-      email: '',
-      password: '',
-    },
-  });
-
   const handleAuthSuccess = async (user: User) => {
     if (!firestore || !user) {
       setIsLoading(false);
@@ -77,7 +68,6 @@ export default function LoginPage() {
   
     const userDocRef = doc(firestore, 'users', user.uid);
     
-    // getDoc is awaited because we need to know where to redirect
     getDoc(userDocRef)
       .then((userDoc) => {
         const adminEmails = ['mestrejpfg@gmail.com', 'fortalezaem@gmail.com', 'mestrejp@hotmail.com']; 
@@ -117,12 +107,13 @@ export default function LoginPage() {
         }
       })
       .catch((error) => {
-        // Emit rich contextual error for debugging
-        const permissionError = new FirestorePermissionError({
-          path: userDocRef.path,
-          operation: 'get'
-        });
-        errorEmitter.emit('permission-error', permissionError);
+        if (auth.currentUser) {
+            const permissionError = new FirestorePermissionError({
+              path: userDocRef.path,
+              operation: 'get'
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
         setIsLoading(false);
         setIsGoogleLoading(false);
       });
@@ -220,7 +211,7 @@ export default function LoginPage() {
         <Card className="w-full max-w-md mx-auto shadow-2xl border-primary/10">
             <CardHeader className="text-center pb-2">
               <div className="mx-auto mb-4 w-24 h-24 relative">
-                <Image src="/logoyuri.png" alt="Logo" fill className="object-contain rounded-xl" priority />
+                <Image src="/logoyuri.png" alt="Logo Yuri" fill className="object-contain rounded-xl" priority />
               </div>
               <CardTitle className="text-3xl font-bold tracking-tight">Bem-vindo!</CardTitle>
               <CardDescription className="text-base">Gestão Escolar Eficiente e Segura</CardDescription>

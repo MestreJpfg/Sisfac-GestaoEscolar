@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo, useEffect, useState } from 'react';
@@ -280,7 +279,7 @@ export default function DashboardPage() {
             <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
                 <div className="container flex h-16 items-center space-x-2 sm:justify-between sm:space-x-0">
                     <div className="flex items-center gap-2">
-                        <Image src="/logoyuri.png" alt="Logo" width={32} height={32} className="rounded-md shrink-0" />
+                        <Image src="/logoyuri.png" alt="Logo" width={32} height={32} className="rounded-md shrink-0" priority />
                         <h1 className="text-base sm:text-xl font-bold text-primary hidden xs:block">Gestão Escolar</h1>
                     </div>
                     <div className="flex flex-1 items-center justify-end space-x-2 sm:space-x-4">

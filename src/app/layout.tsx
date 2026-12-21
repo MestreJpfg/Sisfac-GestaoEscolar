@@ -1,6 +1,5 @@
-'use client'; // Adicionado para permitir o uso de hooks e providers no cliente
+'use client';
 
-import type { Metadata } from 'next';
 import { Inter, Poppins, Dancing_Script } from 'next/font/google';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
@@ -11,17 +10,20 @@ import { FirebaseClientProvider } from '@/firebase';
 const inter = Inter({
   subsets: ['latin'],
   variable: '--font-inter',
+  display: 'swap',
 });
 
 const poppins = Poppins({
   subsets: ['latin'],
   weight: ['400', '600', '700'],
   variable: '--font-poppins',
+  display: 'swap',
 });
 
 const dancingScript = Dancing_Script({
   subsets: ['latin'],
   variable: '--font-dancing-script',
+  display: 'swap',
 });
 
 export default function RootLayout({
@@ -30,12 +32,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${poppins.variable} ${dancingScript.variable}`} suppressHydrationWarning>
+    <html lang="pt" className={`${inter.variable} ${poppins.variable} ${dancingScript.variable}`} suppressHydrationWarning>
       <head>
-        <title>Gestão de Alunos</title>
-        <meta name="description" content="Upload e visualização de arquivos para gestão de alunos" />
+        <title>Gestão Escolar Pro</title>
+        <meta name="description" content="Sistema de Gestão Escolar Eficiente" />
         <link rel="manifest" href="/manifest.webmanifest" />
-        <meta name="theme-color" content="#1e88e5" />
+        <meta name="theme-color" content="#00857F" />
+        <link rel="preconnect" href="https://firestore.googleapis.com" />
+        <link rel="preconnect" href="https://firebasestorage.googleapis.com" />
         {process.env.NODE_ENV === "production" && (
           <GoogleAnalytics ga_id="GA_MEASUREMENT_ID" />
         )}
