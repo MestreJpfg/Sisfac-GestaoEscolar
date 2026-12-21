@@ -3,19 +3,17 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useFirestore } from '@/firebase';
 import { collection, query, doc, writeBatch, getDocs } from 'firebase/firestore';
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Loader2, Save, NotebookPen, TrendingUp, AlertTriangle, GraduationCap, UserCheck, Info as InfoIcon, BookOpen, Layers, Clock, Calendar, Users, Printer, X, FileQuestion, CheckCircle } from 'lucide-react';
+import { Loader2, Save, NotebookPen, TrendingUp, AlertTriangle, GraduationCap, UserCheck, Info as InfoIcon, BookOpen, Layers, Clock, Calendar, Users, Printer, X, FileQuestion, CheckCircle, ShieldAlert } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { calculateAnnualAverage, calculateSubjectAverage, normalizeAcademicString, isMetadataKey, getCanonicalGradesMap, getCanonicalSubjectName } from '@/lib/academic-utils';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { calculateAnnualAverage, calculateSubjectAverage, normalizeAcademicString, getCanonicalGradesMap, getCanonicalSubjectName } from '@/lib/academic-utils';
 
 type EtapaGrade = {
     etapa1?: number | null;
@@ -131,15 +129,20 @@ export default function GradesManager() {
                         const m = calculateSubjectAverage(n);
                         return m !== null && m < 6.0;
                     });
-                    const isPending = Object.values(canonicalMap).some(n => n.etapa1 == null || n.etapa2 == null || n.etapa3 == null || n.etapa4 == null);
-                    if (performanceFilter === 'approved') return annualAvg >= 6.0 && !hasRecovery && annualAvg > 0;
-                    if (performanceFilter === 'recovery') return annualAvg < 6.0 || hasRecovery && annualAvg > 0;
-                    if (performanceFilter === 'pending') return isPending || !yearData;
+                    
+                    const requiredCount = ensino.toUpperCase().includes('FUNDAMENTAL II') ? 9 : 8; // Ajuste conforme regra de Arte
+                    const actualCount = Object.keys(canonicalMap).length;
+                    const isPending = actualCount < requiredCount || Object.values(canonicalMap).some(n => n.etapa1 == null || n.etapa2 == null || n.etapa3 == null || n.etapa4 == null);
+
+                    if (performanceFilter === 'approved') return annualAvg >= 6.0 && !hasRecovery;
+                    if (performanceFilter === 'recovery') return hasRecovery;
+                    if (performanceFilter === 'pending') return isPending;
                 } else {
                     const canonKey = getCanonicalSubjectName(selectedDiscipline, ensino);
                     const discGrades = canonKey ? canonicalMap[canonKey] : null;
                     const avg = calculateSubjectAverage(discGrades);
                     const isPending = !discGrades || discGrades.etapa1 == null || discGrades.etapa2 == null || discGrades.etapa3 == null || discGrades.etapa4 == null;
+                    
                     if (performanceFilter === 'approved') return avg !== null && avg >= 6.0;
                     if (performanceFilter === 'recovery') return avg !== null && avg < 6.0;
                     if (performanceFilter === 'pending') return isPending;
@@ -311,11 +314,11 @@ export default function GradesManager() {
                                     <TableHeader className="bg-muted/50">
                                         <TableRow className="h-10">
                                             <TableHead className="w-12 text-center text-[9px]">Nº</TableHead>
-                                            <TableHead className="font-black uppercase text-[9px]">Estudante</TableHead>
+                                            <TableHead className="font-black uppercase text-[9px]">Estudante / Identificação</TableHead>
                                             {selectedDiscipline === 'Resultado Final' ? (
                                                 <>
                                                     <TableHead className="text-center text-[9px]">Média Anual</TableHead>
-                                                    <TableHead className="text-right pr-6 text-[9px]">Situação</TableHead>
+                                                    <TableHead className="text-right pr-6 text-[9px]">Situação Académica</TableHead>
                                                 </>
                                             ) : (
                                                 <>
@@ -332,12 +335,43 @@ export default function GradesManager() {
                                             const yearData = student.boletim?.[selectedYear];
                                             if (selectedDiscipline === 'Resultado Final') {
                                                 const avg = calculateAnnualAverage(yearData, student.ensino);
+                                                const canonicalMap = getCanonicalGradesMap(yearData?.notas || {}, student.ensino);
+                                                const failingSubjects: string[] = [];
+                                                Object.entries(canonicalMap).forEach(([key, n]) => {
+                                                    const m = calculateSubjectAverage(n);
+                                                    if (m !== null && m < 6.0) failingSubjects.push(getDisciplineAbbreviation(key));
+                                                });
+
                                                 return (
-                                                    <TableRow key={student.id} className="h-12">
+                                                    <TableRow key={student.id} className="h-14">
                                                         <TableCell className="text-center text-[10px]">{idx + 1}</TableCell>
-                                                        <TableCell className="font-bold text-xs uppercase">{student.nome}</TableCell>
-                                                        <TableCell className="text-center font-black">{avg > 0 ? avg.toFixed(1).replace('.', ',') : '-'}</TableCell>
-                                                        <TableCell className="text-right pr-6"><Badge variant={avg >= 6 ? 'default' : 'destructive'}>{avg >= 6 ? 'APROVADO' : 'RECUPERAÇÃO'}</Badge></TableCell>
+                                                        <TableCell>
+                                                            <div className="flex flex-col">
+                                                                <span className="font-bold text-sm uppercase">{student.nome}</span>
+                                                                <span className="text-[10px] text-muted-foreground uppercase font-semibold">
+                                                                    {student.serie} {student.classe} • {student.turno}
+                                                                </span>
+                                                            </div>
+                                                        </TableCell>
+                                                        <TableCell className="text-center">
+                                                            <span className={cn("text-lg font-black", avg >= 9 ? "text-primary" : avg >= 6 ? "text-foreground" : "text-destructive")}>
+                                                                {avg > 0 ? avg.toFixed(1).replace('.', ',') : '-'}
+                                                            </span>
+                                                        </TableCell>
+                                                        <TableCell className="text-right pr-6">
+                                                            <div className="flex flex-col items-end gap-1.5">
+                                                                <Badge variant={avg >= 6 && failingSubjects.length === 0 ? 'default' : 'destructive'} className="uppercase font-black text-[9px] px-3">
+                                                                    {avg >= 6 && failingSubjects.length === 0 ? 'APROVADO' : 'RECUPERAÇÃO'}
+                                                                </Badge>
+                                                                {failingSubjects.length > 0 && (
+                                                                    <div className="flex flex-wrap justify-end gap-1 max-w-[200px]">
+                                                                        {failingSubjects.map(s => (
+                                                                            <Badge key={s} variant="outline" className="text-[8px] h-4 py-0 leading-none bg-destructive/5 text-destructive border-destructive/20">{s}</Badge>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </TableCell>
                                                     </TableRow>
                                                 );
                                             }
@@ -346,7 +380,12 @@ export default function GradesManager() {
                                             return (
                                                 <TableRow key={student.id} className="h-12">
                                                     <TableCell className="text-center text-[10px]">{idx + 1}</TableCell>
-                                                    <TableCell className="font-bold text-xs uppercase">{student.nome}</TableCell>
+                                                    <TableCell>
+                                                        <div className="flex flex-col">
+                                                            <span className="font-bold text-xs uppercase">{student.nome}</span>
+                                                            <span className="text-[9px] text-muted-foreground uppercase">{student.serie} {student.classe}</span>
+                                                        </div>
+                                                    </TableCell>
                                                     {(['etapa1', 'etapa2', 'etapa3', 'etapa4'] as const).map(e => (
                                                         <TableCell key={e} className="p-1"><Input value={(sGrades?.[e] === null) ? '' : String(sGrades?.[e]).replace('.', ',')} onChange={(ev) => handleGradeChange(student.id, e, ev.target.value)} className="w-12 h-7 text-center mx-auto text-[10px] font-bold" /></TableCell>
                                                     ))}

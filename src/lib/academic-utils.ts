@@ -46,14 +46,18 @@ export const getCanonicalSubjectName = (key: string, studentEnsino?: string): st
         if (isF1 && isArteSimple) return "Arte";
         if (isF2 && isArteLit) return "Arte/Literatura";
         
-        return null; // Bloqueia Arte no segmento errado
+        // Se for F1 e vier Arte/Literatura, unifica para Arte
+        if (isF1 && isArteLit) return "Arte";
+        // Se for F2 e vier Arte, unifica para Arte/Literatura
+        if (isF2 && isArteSimple) return "Arte/Literatura";
+
+        return null; 
     }
 
-    // Fallback se ensino for desconhecido
     if (isArteSimple) return "Arte";
     if (isArteLit) return "Arte/Literatura";
 
-    return null; // Qualquer metadado administrativo (NOME DA ORIGEM, etc) é ignorado
+    return null;
 };
 
 export const calculateSubjectAverage = (notas: any): number | null => {
