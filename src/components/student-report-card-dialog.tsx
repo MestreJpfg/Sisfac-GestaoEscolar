@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { ScrollArea } from "./ui/scroll-area";
-import { calculateSubjectAverage, isMetadataKey } from "@/lib/academic-utils";
+import { calculateSubjectAverage, isMetadataKey, getCanonicalSubjectName, normalizeAcademicString } from "@/lib/academic-utils";
 
 
 interface Boletim {
@@ -120,11 +120,16 @@ export default function StudentReportCardDialog({
         if(isTranscriptView) {
             if (!newBoletim[targetYear]) newBoletim[targetYear] = { info: {}, notas: {} };
             if (!newBoletim[targetYear].notas) newBoletim[targetYear].notas = {};
-            if (!newBoletim[targetYear].notas[disciplina]) newBoletim[targetYear].notas[disciplina] = {};
-            newBoletim[targetYear].notas[disciplina][etapa] = isNaN(numericValue!) ? null : numericValue;
+            
+            const yearNotas = newBoletim[targetYear].notas;
+            const existingKey = Object.keys(yearNotas).find(k => getCanonicalSubjectName(k, student.ensino) === disciplina) || normalizeAcademicString(disciplina);
+            
+            if (!yearNotas[existingKey]) yearNotas[existingKey] = {};
+            yearNotas[existingKey][etapa] = isNaN(numericValue!) ? null : numericValue;
         } else {
-             if (!newBoletim[disciplina]) newBoletim[disciplina] = {};
-             newBoletim[disciplina][etapa] = isNaN(numericValue!) ? null : numericValue;
+             const existingKey = Object.keys(newBoletim).find(k => getCanonicalSubjectName(k, student.ensino) === disciplina) || normalizeAcademicString(disciplina);
+             if (!newBoletim[existingKey]) newBoletim[existingKey] = {};
+             newBoletim[existingKey][etapa] = isNaN(numericValue!) ? null : numericValue;
         }
         
         return newBoletim;

@@ -130,7 +130,8 @@ export default function GradesManager() {
                         return m !== null && m < 6.0;
                     });
                     
-                    const requiredCount = ensino.toUpperCase().includes('FUNDAMENTAL II') ? 9 : 8; // Ajuste conforme regra de Arte
+                    const isF2 = ensino.toUpperCase().includes('FUNDAMENTAL II');
+                    const requiredCount = isF2 ? 9 : 8; 
                     const actualCount = Object.keys(canonicalMap).length;
                     const isPending = actualCount < requiredCount || Object.values(canonicalMap).some(n => n.etapa1 == null || n.etapa2 == null || n.etapa3 == null || n.etapa4 == null);
 
@@ -215,7 +216,9 @@ export default function GradesManager() {
                 const sGrades = grades[student.id]; if (!sGrades) continue;
                 const yearData = student.boletim?.[selectedYear];
                 const canonKey = getCanonicalSubjectName(selectedDiscipline, student.ensino); if (!canonKey) continue;
-                const currentGrades = getCanonicalGradesMap(yearData?.notas || {}, student.ensino)[canonKey] || {};
+                const canonicalMap = getCanonicalGradesMap(yearData?.notas || {}, student.ensino);
+                const currentGrades = canonicalMap[canonKey] || {};
+                
                 if (sGrades.etapa1 === (currentGrades.etapa1 ?? null) && sGrades.etapa2 === (currentGrades.etapa2 ?? null) && sGrades.etapa3 === (currentGrades.etapa3 ?? null) && sGrades.etapa4 === (currentGrades.etapa4 ?? null)) continue;
                 const avg = calculateSubjectAverage(sGrades);
                 const dbKey = normalizeAcademicString(canonKey);
@@ -333,6 +336,8 @@ export default function GradesManager() {
                                     <TableBody>
                                         {studentsInView.map((student, idx) => {
                                             const yearData = student.boletim?.[selectedYear];
+                                            const studentInfoLabel = `${student.serie} ${student.classe} • ${student.turno}`.toUpperCase();
+
                                             if (selectedDiscipline === 'Resultado Final') {
                                                 const avg = calculateAnnualAverage(yearData, student.ensino);
                                                 const canonicalMap = getCanonicalGradesMap(yearData?.notas || {}, student.ensino);
@@ -349,7 +354,7 @@ export default function GradesManager() {
                                                             <div className="flex flex-col">
                                                                 <span className="font-bold text-sm uppercase">{student.nome}</span>
                                                                 <span className="text-[10px] text-muted-foreground uppercase font-semibold">
-                                                                    {student.serie} {student.classe} • {student.turno}
+                                                                    {studentInfoLabel}
                                                                 </span>
                                                             </div>
                                                         </TableCell>
@@ -383,7 +388,7 @@ export default function GradesManager() {
                                                     <TableCell>
                                                         <div className="flex flex-col">
                                                             <span className="font-bold text-xs uppercase">{student.nome}</span>
-                                                            <span className="text-[9px] text-muted-foreground uppercase">{student.serie} {student.classe}</span>
+                                                            <span className="text-[9px] text-muted-foreground uppercase">{studentInfoLabel}</span>
                                                         </div>
                                                     </TableCell>
                                                     {(['etapa1', 'etapa2', 'etapa3', 'etapa4'] as const).map(e => (

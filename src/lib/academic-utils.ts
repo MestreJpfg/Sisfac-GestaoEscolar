@@ -43,15 +43,8 @@ export const getCanonicalSubjectName = (key: string, studentEnsino?: string): st
         const isF1 = ensino.includes('FUNDAMENTAL I') || ensino.includes('EFI') || ensino.includes('1');
         const isF2 = ensino.includes('FUNDAMENTAL II') || ensino.includes('EFII') || ensino.includes('2');
 
-        if (isF1 && isArteSimple) return "Arte";
-        if (isF2 && isArteLit) return "Arte/Literatura";
-        
-        // Se for F1 e vier Arte/Literatura, unifica para Arte
-        if (isF1 && isArteLit) return "Arte";
-        // Se for F2 e vier Arte, unifica para Arte/Literatura
-        if (isF2 && isArteSimple) return "Arte/Literatura";
-
-        return null; 
+        if (isF1) return (isArteSimple || isArteLit) ? "Arte" : null;
+        if (isF2) return (isArteSimple || isArteLit) ? "Arte/Literatura" : null;
     }
 
     if (isArteSimple) return "Arte";
@@ -83,23 +76,38 @@ export const calculateSubjectAverage = (notas: any): number | null => {
 
 /**
  * Agrupa as notas brutas em um mapa canônico baseado apenas na whitelist.
+ * Resolve conflitos de nomes (ex: PORTUGUES vs LINGUA PORTUGUESA) priorizando 
+ * dados reais e nomes oficiais através de um sistema de pontuação.
  */
 export const getCanonicalGradesMap = (notas: any, studentEnsino?: string): Record<string, any> => {
     if (!notas || typeof notas !== 'object') return {};
     
     const mapped: Record<string, any> = {};
-    
+    const groups: Record<string, { key: string, data: any, score: number }[]> = {};
+
     Object.keys(notas).forEach(key => {
         const canonName = getCanonicalSubjectName(key, studentEnsino);
         if (!canonName) return;
 
-        const currentData = notas[key];
-        const currentAvg = calculateSubjectAverage(currentData);
+        const data = notas[key];
+        const avg = calculateSubjectAverage(data);
+        
+        // Sistema de pontuação para desempate:
+        // 1. Tem dados reais (média calculada ou final)? +100
+        // 2. O nome da chave bate exatamente com o oficial normalizado? +10
+        // 3. Preferência para chaves mais longas (evita siglas)? +comprimento
+        let score = (avg !== null) ? 100 : 0;
+        if (normalizeAcademicString(key) === normalizeAcademicString(canonName)) score += 10;
+        score += key.length * 0.1;
 
-        // Prioridade para chaves que possuam dados de notas preenchidos
-        if (!mapped[canonName] || (currentAvg !== null && calculateSubjectAverage(mapped[canonName]) === null)) {
-            mapped[canonName] = currentData;
-        }
+        if (!groups[canonName]) groups[canonName] = [];
+        groups[canonName].push({ key, data, score });
+    });
+
+    // Resolve o vencedor para cada disciplina do grupo
+    Object.keys(groups).forEach(canonName => {
+        const candidates = groups[canonName].sort((a, b) => b.score - a.score);
+        mapped[canonName] = candidates[0].data;
     });
     
     return mapped;
