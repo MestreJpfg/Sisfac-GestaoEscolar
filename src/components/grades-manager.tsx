@@ -14,6 +14,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { calculateAnnualAverage, calculateSubjectAverage, normalizeAcademicString, getCanonicalGradesMap, getCanonicalSubjectName } from '@/lib/academic-utils';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
 type EtapaGrade = {
     etapa1?: number | null;
@@ -233,31 +235,123 @@ export default function GradesManager() {
         if (studentsInView.length === 0) return;
         const { default: jsPDF } = await import('jspdf');
         const { default: autoTable } = await import('jspdf-autotable');
+        
         const doc = new jsPDF();
+        const timestamp = format(new Date(), "dd/MM/yyyy HH:mm", { locale: ptBR });
+        
+        const drawHeader = (pdf: any) => {
+            const pageWidth = pdf.internal.pageSize.getWidth();
+            
+            pdf.setFontSize(10);
+            pdf.setFont('helvetica', 'bold');
+            pdf.text('E.M. PROFESSORA FERNANDA MARIA DE ALENCAR COLARES', pageWidth / 2, 12, { align: 'center' });
+            
+            pdf.setFontSize(14);
+            pdf.setTextColor(198, 40, 40); // Vermelho institucional de alerta
+            pdf.text(`RELATÓRIO DE RECUPERAÇÃO - ${selectedYear}`, pageWidth / 2, 20, { align: 'center' });
+            
+            pdf.setTextColor(0, 0, 0);
+            pdf.setFontSize(8);
+            pdf.setFont('helvetica', 'normal');
+            pdf.text(`EMISSÃO: ${timestamp}`, pageWidth - 14, 26, { align: 'right' });
+            pdf.text(`SEGMENTO: ${filters.ensino}`, 14, 26);
+        };
+
         const recoveryDataByClass: Record<string, any[]> = {};
+        
+        // Coletar alunos em recuperação na visão atual
         studentsInView.forEach(student => {
-            const canonicalMap = getCanonicalGradesMap(student.boletim?.[selectedYear]?.notas || {}, student.ensino);
+            const yearData = student.boletim?.[selectedYear];
+            const canonicalMap = getCanonicalGradesMap(yearData?.notas || {}, student.ensino);
             const failingSubjects: string[] = [], failingAverages: string[] = [];
+            
             Object.entries(canonicalMap).forEach(([key, n]) => {
                 const m = calculateSubjectAverage(n);
-                if (m !== null && m < 6.0) { failingSubjects.push(getDisciplineAbbreviation(key)); failingAverages.push(m.toFixed(1).replace('.', ',')); }
+                if (m !== null && m < 6.0) { 
+                    failingSubjects.push(getDisciplineAbbreviation(key)); 
+                    failingAverages.push(m.toFixed(1).replace('.', ',')); 
+                }
             });
+
             if (failingSubjects.length > 0) {
                 const classKey = `${student.serie || 'SEM SÉRIE'} ${student.classe || ''} (${student.turno || 'S/T'})`.toUpperCase();
                 if (!recoveryDataByClass[classKey]) recoveryDataByClass[classKey] = [];
-                recoveryDataByClass[classKey].push([student.nome.toUpperCase(), failingSubjects.join(' • '), failingAverages.join('\n')]);
+                recoveryDataByClass[classKey].push([
+                    student.nome.toUpperCase(), 
+                    failingSubjects.join(' • '), 
+                    failingAverages.join(' / ')
+                ]);
             }
         });
+
         const classKeys = Object.keys(recoveryDataByClass).sort();
-        if (classKeys.length === 0) { toast({ title: "Tudo em Ordem" }); return; }
-        let currentY = 35;
-        doc.setFontSize(14); doc.text(`LISTA DE RECUPERAÇÃO - ${selectedYear}`, 105, 20, { align: 'center' });
+        if (classKeys.length === 0) { 
+            toast({ title: "Tudo em Ordem", description: "Nenhum aluno em recuperação nesta listagem." }); 
+            return; 
+        }
+
+        let currentY = 32;
+        drawHeader(doc);
+
         classKeys.forEach((key) => {
-            doc.setFontSize(10); doc.text(`TURMA: ${key}`, 14, currentY);
-            autoTable(doc, { startY: currentY + 4, head: [['NOME', 'DISCIPLINAS', 'MÉDIAS']], body: recoveryDataByClass[key], theme: 'grid', styles: { fontSize: 7 } });
+            const pageHeight = doc.internal.pageSize.getHeight();
+            
+            // Verificar quebra de página antes do título da turma
+            if (currentY > pageHeight - 40) {
+                doc.addPage();
+                drawHeader(doc);
+                currentY = 32;
+            }
+
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(198, 40, 40);
+            doc.text(`TURMA: ${key}`, 14, currentY);
+            doc.setTextColor(0, 0, 0);
+
+            autoTable(doc, { 
+                startY: currentY + 4, 
+                head: [['NOME DO ESTUDANTE', 'DISCIPLINAS EM DÉBITO', 'MÉDIAS']], 
+                body: recoveryDataByClass[key], 
+                theme: 'grid', 
+                headStyles: { 
+                    fillColor: [198, 40, 40], 
+                    textColor: [255, 255, 255], 
+                    fontStyle: 'bold',
+                    fontSize: 8,
+                    halign: 'center'
+                }, 
+                styles: { 
+                    fontSize: 7, 
+                    cellPadding: 2,
+                    valign: 'middle'
+                },
+                columnStyles: {
+                    0: { cellWidth: 'auto' },
+                    1: { cellWidth: 55, halign: 'left' },
+                    2: { cellWidth: 20, halign: 'center' }
+                }
+            });
+            
             currentY = (doc as any).lastAutoTable.finalY + 12;
         });
-        doc.save(`Recuperacao_${selectedYear}.pdf`);
+
+        // Rodapé em todas as páginas
+        const pageCount = doc.internal.pages.length - 1;
+        for (let i = 1; i <= pageCount; i++) {
+            doc.setPage(i);
+            const pageWidth = doc.internal.pageSize.getWidth();
+            const pageHeight = doc.internal.pageSize.getHeight();
+            doc.setFontSize(7);
+            doc.setTextColor(150, 150, 150);
+            doc.text(`Página ${i} de ${pageCount}`, pageWidth / 2, pageHeight - 10, { align: 'center' });
+            
+            // Barra institucional no rodapé
+            doc.setFillColor(198, 40, 40);
+            doc.rect(14, pageHeight - 15, pageWidth - 28, 0.5, 'F');
+        }
+
+        doc.save(`Relatorio_Recuperacao_${selectedYear}_${filters.ensino.replace(/\s+/g, '_')}.pdf`);
     };
 
     return (
